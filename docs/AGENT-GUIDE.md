@@ -90,3 +90,18 @@ The reusable package provides schemas and controls, not a configured agent.
 The deployer must supply a public origin, TLS termination, the principals file
 and any optional AI gateway. Model calls are disabled unless the AI gateway is
 explicitly enabled and configured.
+
+## Experimental Engagement Hub
+
+When `KEVENOS_ENGAGEMENT_V2=1`, the `engagement.state` resource reads a page of
+activities or runs; choose `collection`, `limit`, and `offset`. The separate
+`engagement:read` grant is required. The response contains drafts and correct
+answers, but excludes individual responses. Treat it as Organizer-only data.
+
+`engagement.control` requires both `engagement:read` and `engagement:write`.
+Read current state and the command schema, prepare the exact action and obtain
+explicit operator confirmation. Reuse the returned idempotency key when checking
+a receipt; do not invent another key for an uncertain result. Opening, resending,
+closing, revealing and sharing on the hall are distinct actions. The hub is still
+experimental; keep it disabled until the implementation and release gates in
+`ENGAGEMENT-IMPLEMENTATION-PLAN.md` have passed.
