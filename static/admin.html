@@ -619,7 +619,7 @@ function showIssued(issued, title = 'New passwords') {
 
 
 function roleName(role) {
-  return ({guest: 'Guest', participant: 'Participant', desk: 'Legacy Desk', organizer: 'Organizer', scoring: 'Scoring Desk',
+  return ({guest: 'Guest', participant: 'Participant', desk: 'Legacy Desk', organizer: 'Organizer', operator: 'Engagement Operator', scoring: 'Scoring Desk',
     admin: 'Admin', judge: 'Judge', registration: 'Registration', anonymous: 'Anonymous'})[role] || role || 'Unknown';
 }
 
@@ -1041,12 +1041,12 @@ async function vAccess(message = '') {
   if (!active || generation !== sectionKey) return;
   staffDirty = false;
   const rehearsal = KEV.workspaceMode === 'rehearsal';
-  const staff = accounts.filter(a => a.account_type === 'staff' || a.grants.some(g => ['admin','organizer','scoring','registration','judge'].includes(g.role)));
+  const staff = accounts.filter(a => a.account_type === 'staff' || a.grants.some(g => ['admin','organizer','operator','scoring','registration','judge'].includes(g.role)));
   const visible = new Set(data.credentials.map(c => c.id));
   const rows = staff.flatMap(a => a.credentials.filter(c => visible.has(c.id)).map(c => ({...data.credentials.find(v=>v.id===c.id), account:a})));
   const used = new Set(accounts.filter(a=>a.credentials.some(c=>c.active)).flatMap(a=>a.grants.filter(g=>g.role==='judge').map(g=>g.station)));
   const stations = DS.stations.map(s=>s.station).filter(station=>!used.has(station));
-  const roles = ['judge','registration','organizer','scoring','admin'];
+  const roles = ['judge','registration','organizer',...(DS.engagement_v2?['operator']:[]),'scoring','admin'];
   $('main').innerHTML = '<section class="card"><h2>Staff accounts</h2><p>Create one named staff account and choose the dashboards they need. You get an invite link for them: it signs them in once, then they add a passkey or choose their own password. Staff passwords are never shown to Admin. Participants are added through the team roster.</p>' +
     '<form id="staff-access-form"><div class="form-row"><label class="field">Staff name<input type="text" name="label" required maxlength="80" autocomplete="off"></label></div>' +
     '<fieldset class="kevenos-account-roles"><legend>Staff roles</legend>' + roles.map(role=>'<div class="kevenos-account-role"><label><input type="checkbox" name="role" value="' + role + '"> <span><strong>' + roleName(role) + '</strong> <span class="small mut">' + KEV.esc(KEV.accounts.descriptions[role]) + '</span></span></label></div>').join('') + '</fieldset>' +
