@@ -112,7 +112,8 @@ class OperatorHTTP(unittest.TestCase):
         with patch.dict('os.environ', {'KEVENOS_ENGAGEMENT_V2':'1'}):
             created, _ = self.call('POST', '/api/admin/credentials', {'action':'create-staff',
                 'label':'Synthetic Operator', 'grants':[{'role':'operator'}]})
-            me, headers = self.call('POST', '/api/access/login', {'password':created['password']}, cookie='other-browser')
+            password = multi_role.access.give_test_password(created['credential']['id'])
+            me, headers = self.call('POST', '/api/access/login', {'password':password}, cookie='other-browser')
             self.assertEqual([item['role'] for item in me['dashboards']], ['operator'])
             cookie = next(item for item in headers['set-cookie'] if item.startswith('pp_access=')).split(';')[0]
             state, _ = self.call('GET', '/api/desk/engagement', cookie=cookie, dashboard='operator')
