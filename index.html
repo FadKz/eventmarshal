@@ -4,29 +4,252 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07111f">
-  <meta name="description" content="KevenOS is an open event-day operating system for teams, participants, judges and live audiences.">
-  <meta property="og:title" content="KevenOS — The event-day operating system">
-  <meta property="og:description" content="Prepare, operate, engage and measure every live event from one role-aware platform.">
-  <meta property="og:image" content="https://kevenos.hostme.fyi/social-card.png">
-  <title>KevenOS — The event-day operating system</title>
+  <meta name="description" content="RoomMarshal is the open-source control room for in-person events. One cue moves the hall screen, every participant's phone and every staff station together.">
+  <meta property="og:title" content="RoomMarshal — Run the room, not the chaos">
+  <meta property="og:description" content="The open-source control room for in-person events with a live audience.">
+  <meta property="og:image" content="https://roommarshal.hostme.fyi/social-card.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <title>RoomMarshal — Run the room, not the chaos</title>
   <link rel="icon" href="/logo-mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/responsive.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
+
   <header class="nav wrap">
-    <a class="brand" href="#top" aria-label="KevenOS home"><img src="/logo-mark.svg" alt=""><strong>KevenOS</strong></a>
-    <nav aria-label="Primary"><a href="#capabilities">Capabilities</a><a href="#roles">Roles</a><a href="#open">Open source</a><a class="button small" href="https://github.com/FadKz/kevenos">GitHub</a></nav>
+    <a class="brand" href="#top" aria-label="RoomMarshal home"><img src="/logo-mark.svg" alt="" width="36" height="36"><strong>RoomMarshal</strong></a>
+    <nav aria-label="Primary">
+      <a href="#day">Event day</a>
+      <a href="#screens">In the room</a>
+      <a href="#calm">Under pressure</a>
+      <a href="#open">Open source</a>
+      <a class="button small" href="https://demo-roommarshal.hostme.fyi">Try the demo</a>
+    </nav>
   </header>
-  <main id="top">
-    <section class="hero wrap">
-      <div class="hero-copy"><p class="eyebrow">The event-day operating system</p><h1>One live event.<br><span>Every role in sync.</span></h1><p class="lede">KevenOS brings registration, participants, staff, scoring, audience interaction, live displays and agent controls into one coordinated platform.</p><div class="actions"><a class="button" href="https://github.com/FadKz/kevenos">Explore the project</a><a class="button ghost" href="#capabilities">See how it works</a></div><p class="open-note">Open source · self-hosted · responsive by design</p></div>
-      <div class="stage" aria-label="Illustration of coordinated event roles"><div class="pulse"></div><div class="stage-head"><span class="live-dot"></span> Event running <b>10:32</b></div><div class="role-grid"><article><span>01</span><strong>Desk</strong><small>Programme live</small></article><article><span>02</span><strong>Participants</strong><small>Pitch prep</small></article><article><span>03</span><strong>Staff</strong><small>Stations ready</small></article><article><span>04</span><strong>Live</strong><small>Hall in sync</small></article></div><div class="timeline"><i></i><b></b><b></b><b></b></div></div>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> For in-person events with a live audience</p>
+        <h1>Run the room,<br><span>not the chaos.</span></h1>
+        <p class="lede">RoomMarshal is the open-source control room for event day. Press one cue and the hall screen, every participant's phone and every staff station move with you.</p>
+        <div class="actions">
+          <a class="button" href="https://demo-roommarshal.hostme.fyi">Try the live demo</a>
+          <a class="button ghost" href="https://github.com/FadKz/roommarshal">View on GitHub</a>
+        </div>
+        <ul class="facts" aria-label="At a glance">
+          <li>Free and MIT licensed</li>
+          <li>Self-hosted with Docker</li>
+          <li>Rehearse before you go live</li>
+        </ul>
+      </div>
+
+      <div class="console" role="img" aria-label="The RoomMarshal run of show. The current cue, Audience quiz, is live on the hall screen, 214 phones and 6 staff stations.">
+        <div class="console-bar">
+          <span class="live-pill"><span class="live-dot"></span> LIVE</span>
+          <span>Run of show</span>
+          <b>14:32</b>
+        </div>
+        <ol class="cues">
+          <li class="done"><time>13:30</time><span>Keynote · Main hall</span></li>
+          <li class="done"><time>14:10</time><span>Panel: building in public</span></li>
+          <li class="now"><time>14:30</time><span>Audience quiz · Round 2</span><em>On air</em></li>
+          <li><time>14:45</time><span>Coffee break</span></li>
+          <li><time>15:05</time><span>Pitches · Track A</span></li>
+        </ol>
+        <div class="next-cue"><span>Next cue</span><strong>Coffee break</strong><kbd>Space</kbd></div>
+        <div class="outputs">
+          <div><i class="ok"></i><strong>Hall screen</strong><small>Quiz · question 3</small></div>
+          <div><i class="ok"></i><strong>214 phones</strong><small>Answering now</small></div>
+          <div><i class="ok"></i><strong>6 stations</strong><small>Ready</small></div>
+        </div>
+      </div>
     </section>
-    <section id="capabilities" class="section wrap"><p class="eyebrow">Built for the room</p><h2>From arrival to final reveal.</h2><div class="cards"><article><em>Prepare</em><h3>Registration and participant workspaces</h3><p>Check people in, build teams, issue direct sign-in QR codes and give every participant a clear mobile guide.</p></article><article><em>Operate</em><h3>Programme, judging and live control</h3><p>Keep the desk, staff stations and hall display aligned while schedules and conditions change.</p></article><article><em>Engage</em><h3>Quizzes, announcements and push</h3><p>Send timed interactions that appear when they matter, without exposing answers before the reveal.</p></article><article><em>Measure</em><h3>Scoring, feedback and analytics</h3><p>Collect structured decisions, publish controlled results and retain an accountable event record.</p></article></div></section>
-    <section id="roles" class="section split wrap"><div><p class="eyebrow">Role-aware by default</p><h2>One platform. The right view for each person.</h2><p class="lede compact">Guests see the moment. Participants see what to do next. Staff see their assignment. Organizers control the day. Administrators configure and support every role.</p></div><div class="roles"><span>Guest</span><span>Participant</span><span>Staff</span><span>Registration</span><span>Organizer</span><span>Scoring</span><span>Admin</span><span>Live display</span></div></section>
-    <section id="open" class="section wrap"><div class="open"><div><p class="eyebrow">Own your event stack</p><h2>Open, portable and agent-ready.</h2><p>Run KevenOS with Docker, configure it for your event and connect authorized local or remote agents through its API and MCP surface.</p><p class="license-note">Released under the MIT License. Developed with assistance from AI coding tools and reviewed by human contributors.</p></div><a class="button" href="https://github.com/FadKz/kevenos">View source on GitHub</a></div></section>
+
+    <!-- Problem -->
+    <section class="problem wrap" aria-labelledby="problem-title">
+      <h2 id="problem-title" class="problem-title">Most event days still run on a group chat, a spreadsheet and someone shouting the time.</h2>
+      <div class="pains">
+        <p><strong>The schedule moves.</strong> The slides, the signs and the people don't hear about it.</p>
+        <p><strong>The audience sits still.</strong> Questions and energy have nowhere to go.</p>
+        <p><strong>The desk is swamped.</strong> Every lost participant walks up to the same three staff.</p>
+      </div>
+      <p class="pivot">RoomMarshal gives the whole room one source of truth, and gives each person only the part they need.</p>
+    </section>
+
+    <!-- The day -->
+    <section id="day" class="section wrap" aria-labelledby="day-title">
+      <p class="eyebrow">A day with RoomMarshal</p>
+      <h2 id="day-title">From the first arrival to the final reveal.</h2>
+
+      <ol class="day">
+        <li>
+          <div class="step-copy">
+            <span class="time">08:30 · Doors open</span>
+            <h3>Arrivals without a queue.</h3>
+            <p>The Registration desk checks people in, hands out direct sign-in QR codes and builds teams on the spot. Passkeys, email codes and one-time invites keep sign-in simple for guests and secure for staff.</p>
+          </div>
+          <div class="vignette checkin" aria-hidden="true">
+            <div class="row head"><span>Arrivals</span><b>128 / 160</b></div>
+            <div class="bar"><i style="width:80%"></i></div>
+            <div class="row"><span class="avatar">AM</span><span>Amira M.</span><em class="tag ok">Checked in</em></div>
+            <div class="row"><span class="avatar">JL</span><span>Jonas L.</span><em class="tag ok">Checked in</em></div>
+            <div class="row"><span class="avatar">PR</span><span>Priya R.</span><em class="tag">Show QR</em></div>
+          </div>
+        </li>
+
+        <li>
+          <div class="step-copy">
+            <span class="time">10:00 · The programme runs</span>
+            <h3>One cue moves the whole room.</h3>
+            <p>Advance the run of show and the hall display changes with you. Move a session in the agenda and every participant's phone shows the new time, with an alert if they turned them on.</p>
+          </div>
+          <div class="vignette agenda" aria-hidden="true">
+            <div class="row head"><span>Agenda change</span><em class="tag cyan">Sent</em></div>
+            <p class="change"><s>11:00</s> <b>11:20</b> Pitch prep moves to Room B</p>
+            <div class="notif"><img src="/logo-mark.svg" alt=""><div><strong>Schedule update</strong><span>Your next session has a new time.</span></div></div>
+          </div>
+        </li>
+
+        <li>
+          <div class="step-copy">
+            <span class="time">14:30 · The audience joins in</span>
+            <h3>Turn a seated audience into a live one.</h3>
+            <p>Open a timed quiz or take audience questions from any phone. Answers stay hidden until you reveal them on the big screen, so the moment lands when you choose.</p>
+          </div>
+          <div class="vignette quiz" aria-hidden="true">
+            <div class="row head"><span>Question 3 of 8</span><b class="timer">0:12</b></div>
+            <p class="q">Which city hosted the first edition of this event?</p>
+            <div class="opt"><span>Lisbon</span><i style="width:22%"></i></div>
+            <div class="opt win"><span>Rotterdam</span><i style="width:61%"></i></div>
+            <div class="opt"><span>Tallinn</span><i style="width:17%"></i></div>
+          </div>
+        </li>
+
+        <li>
+          <div class="step-copy">
+            <span class="time">16:00 · Sessions and judging</span>
+            <h3>Clocks and scores, when you need them.</h3>
+            <p>Running a pitch competition or an awards round? Start session clocks, collect structured score sheets from judges and keep every decision on record. If you don't judge, it stays out of the way.</p>
+          </div>
+          <div class="vignette clock" aria-hidden="true">
+            <div class="row head"><span>Track A · Pitch 4</span><em class="tag">3 judges</em></div>
+            <div class="big-clock">04:51</div>
+            <div class="ring"><i></i></div>
+          </div>
+        </li>
+
+        <li>
+          <div class="step-copy">
+            <span class="time">17:30 · The finale</span>
+            <h3>Reveal the result, then keep the record.</h3>
+            <p>Publish winners to the hall screen and to phones at the same moment. Afterwards you still have arrivals, answers, feedback and results in one accountable event record.</p>
+          </div>
+          <div class="vignette finale" aria-hidden="true">
+            <span class="kicker">And the winner is</span>
+            <strong>Team Northwind</strong>
+            <span class="confetti"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- Screens -->
+    <section id="screens" class="section wrap" aria-labelledby="screens-title">
+      <p class="eyebrow">Every screen in the room</p>
+      <h2 id="screens-title">The right view for every person.</h2>
+      <p class="lede compact">Guests see the moment. Participants see what to do next. Staff see their assignment. Organizers control the day. Access is enforced on the server, not just hidden in the interface.</p>
+
+      <div class="devices">
+        <figure class="device hall">
+          <div class="screen">
+            <span class="kicker">Up next · Main hall</span>
+            <strong>Pitches · Track A</strong>
+            <span class="sub">Starts at 15:05 — grab a coffee, we'll call you back in.</span>
+            <div class="hall-foot"><img src="/logo-mark.svg" alt=""><span>Ask a question at roommarshal.example/q</span></div>
+          </div>
+          <figcaption><strong>Hall display</strong> Driven by the run of show. Nobody touches the laptop on stage.</figcaption>
+        </figure>
+
+        <figure class="device phone">
+          <div class="screen">
+            <span class="kicker">Today</span>
+            <div class="card accent"><small>Next for you</small><strong>Pitch at 15:20</strong><span>Room B · arrive 10 min early</span></div>
+            <div class="card"><small>Live now</small><strong>Audience quiz</strong><span>Tap to answer</span></div>
+            <div class="card ghosted"><small>Need help?</small><strong>Ask the desk</strong></div>
+          </div>
+          <figcaption><strong>Participant phone</strong> What to do next, where to be, and help one tap away.</figcaption>
+        </figure>
+
+        <figure class="device tablet">
+          <div class="screen">
+            <span class="kicker">Help requests</span>
+            <div class="ticket"><em class="tag cyan">Access</em><span>Can't sign in on my laptop</span><b>Claimed</b></div>
+            <div class="ticket"><em class="tag">Room</em><span>Where is Room B?</span><b>Reply</b></div>
+            <div class="ticket"><em class="tag ok">Judging</em><span>Score sheet submitted twice</span><b>Resolved</b></div>
+          </div>
+          <figcaption><strong>Staff station</strong> A shared queue for help, with handover notes between shifts.</figcaption>
+        </figure>
+      </div>
+
+      <ul class="roles" aria-label="Roles">
+        <li>Guest</li><li>Participant</li><li>Registration</li><li>Event operations</li><li>Judge</li><li>Scoring desk</li><li>Organizer</li><li>Admin</li><li>Hall display</li>
+      </ul>
+    </section>
+
+    <!-- Calm under pressure -->
+    <section id="calm" class="section wrap" aria-labelledby="calm-title">
+      <p class="eyebrow">Built for when things change</p>
+      <h2 id="calm-title">Calm under pressure.</h2>
+      <div class="grid">
+        <article><h3>Rehearse first</h3><p>A full Rehearsal workspace, kept separate from Live. Test the run of show, the quiz and real phone alerts, then start Live fresh.</p></article>
+        <article><h3>Works without extras</h3><p>No AI service, mail server or push provider is required. Each one is optional, and the day still runs if one is missing.</p></article>
+        <article><h3>Secure sign-in</h3><p>Passkeys, email codes, one-time staff invites and optional single sign-on with Google, Microsoft Entra ID or Authentik.</p></article>
+        <article><h3>Help that's tracked</h3><p>Participants ask for help from their phone. Staff claim it, reply and resolve it, so nothing is lost between shifts.</p></article>
+        <article><h3>Push when it matters</h3><p>Announcements, schedule changes, new quiz questions and results reach phones that opted in, with generic lock-screen text.</p></article>
+        <article><h3>An honest record</h3><p>Arrivals, answers, scores and results stay with the event. Admins can review sign-ins and site activity when something needs explaining.</p></article>
+      </div>
+    </section>
+
+    <!-- Open source -->
+    <section id="open" class="section wrap" aria-labelledby="open-title">
+      <div class="open">
+        <div>
+          <p class="eyebrow">Own your event</p>
+          <h2 id="open-title">Open source, self-hosted and agent-ready.</h2>
+          <p>Run RoomMarshal on a laptop at the venue or on your own server. It stores data in SQLite, PostgreSQL or Supabase, and exposes an API and MCP server so authorized agents can help run the day.</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/FadKz/roommarshal">Get the source</a>
+            <a class="button ghost" href="https://github.com/FadKz/roommarshal/blob/main/docs/SELF-HOSTING.md">Self-hosting guide</a>
+          </div>
+        </div>
+        <pre class="terminal" aria-label="Example: start RoomMarshal with Docker"><code><span class="c"># one container, one volume</span>
+<span class="p">$</span> docker build -t roommarshal .
+<span class="p">$</span> docker run -p 8080:8080 \
+    -v roommarshal_data:/data roommarshal
+
+<span class="ok">✓</span> RoomMarshal ready on :8080</code></pre>
+      </div>
+    </section>
+
+    <!-- Closing -->
+    <section class="closing wrap" aria-labelledby="closing-title">
+      <img src="/logo-mark.svg" alt="" width="72" height="72">
+      <h2 id="closing-title">Rehearse your next event tonight.</h2>
+      <p class="lede compact">Open the disposable demo, press a few cues and watch the room follow.</p>
+      <div class="actions center">
+        <a class="button" href="https://demo-roommarshal.hostme.fyi">Try the live demo</a>
+        <a class="button ghost" href="https://github.com/FadKz/roommarshal">Star on GitHub</a>
+      </div>
+    </section>
   </main>
-  <footer class="wrap"><img src="/logo-mark.svg" alt=""><p><strong>KevenOS</strong><br>The event-day operating system.</p><span>© 2026 KevenOS contributors · <a href="https://github.com/FadKz/kevenos/blob/main/LICENSE" style="color:inherit">MIT License</a></span></footer>
+
+  <footer class="wrap">
+    <a class="brand" href="#top" aria-label="Back to top"><img src="/logo-mark.svg" alt="" width="32" height="32"><strong>RoomMarshal</strong></a>
+    <p>The control room for in-person events.</p>
+    <span>© 2026 RoomMarshal contributors · <a href="https://github.com/FadKz/roommarshal/blob/main/LICENSE">MIT License</a> · Built with help from AI coding tools and reviewed by people.</span>
+  </footer>
 </body>
 </html>
