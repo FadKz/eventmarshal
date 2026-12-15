@@ -31,8 +31,8 @@ def check(source: Path, data: Path) -> None:
 
 
 if __name__=='__main__':
-    source=Path(os.environ.get('KEVENOS_SERVER_SOURCE','/app/server.py'))
-    try:check(source,Path(os.environ.get('KEVENOS_DATA','/data')))
+    source=Path(os.environ.get('ROOMMARSHAL_SERVER_SOURCE','/app/server.py'))
+    try:check(source,Path(os.environ.get('ROOMMARSHAL_DATA','/data')))
     except (OSError,ValueError,RuntimeError,sqlite3.Error) as error:
         print(str(error),file=sys.stderr);sys.exit(1)
     os.execv(sys.executable,[sys.executable,str(source),*sys.argv[1:]])

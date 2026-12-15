@@ -47,7 +47,7 @@ async function open(mode, verify) {
     await wait();
     const doc=dom.window.document;
     assert.equal(doc.querySelectorAll('#main tbody tr').length,2);
-    const types=doc.getElementById('kevenos-account-type');
+    const types=doc.getElementById('roommarshal-account-type');
     types.value='participant';types.dispatchEvent(new dom.window.Event('change'));
     assert.equal(doc.querySelectorAll('#main tbody tr:not([hidden])').length,1);
     assert.equal(doc.querySelector('#main tbody tr:not([hidden])').dataset.accountType,'participant');
@@ -59,7 +59,7 @@ async function open(mode, verify) {
 
 (async()=>{
   await open('live',async(window,doc,mutations)=>{
-    const roles = doc.getElementById('kevenos-account-grants');
+    const roles = doc.getElementById('roommarshal-account-grants');
     const station = roles.elements.namedItem('judge');
     assert.equal(station.value,'3');
     station.value='4';
@@ -71,7 +71,7 @@ async function open(mode, verify) {
     assert.deepEqual(mutations,[{action:'roles',id:'judge-alex',revision:2,reason:'Assign during arrival cover',grants:[{role:'judge',station:4},{role:'registration'}]}]);
 
     doc.querySelector('[data-account-index="0"]').click();
-    const link = doc.getElementById('kevenos-account-link');
+    const link = doc.getElementById('roommarshal-account-link');
     assert.match(link.closest('details').textContent,/source password is retired/);
     link.elements.namedItem('source').value='0';
     link.dispatchEvent(new window.Event('change'));
@@ -83,7 +83,7 @@ async function open(mode, verify) {
     assert.deepEqual(mutations[1],{action:'link',id:'judge-alex',revision:2,source_id:'participant-alex',source_revision:5,reason:'Verified by event lead',confirm:'LINK AND RETIRE SOURCE PASSWORD'});
   });
   await open('rehearsal',async(window,doc,mutations)=>{
-    const roles=doc.getElementById('kevenos-account-grants');
+    const roles=doc.getElementById('roommarshal-account-grants');
     const registration=roles.querySelector('[value="registration"]');
     const organizer=roles.querySelector('[value="organizer"]');
     assert.equal(registration.disabled,false);assert.equal(organizer.disabled,false);
@@ -98,7 +98,7 @@ async function open(mode, verify) {
     roles.requestSubmit();await wait();
     assert.deepEqual(mutations[0],{action:'roles',id:'judge-alex',revision:2,reason:'Cover registration and event operations',
       grants:[{role:'judge',station:3},{role:'registration'},{role:'organizer'}],confirm_shared_roles:true});
-    assert(!doc.getElementById('kevenos-account-link'));
+    assert(!doc.getElementById('roommarshal-account-link'));
   });
   console.log('Admin role assignments, explicit account linking and Rehearsal shared-role confirmation passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

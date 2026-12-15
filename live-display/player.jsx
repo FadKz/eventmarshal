@@ -72,7 +72,7 @@ function Scores({data, names, page, top, rotate, reduced}) {
       <ol>{rows.map((team,i) => <li key={team.pair}>
         <Entrance delay={2 + i * 2} reduced={reduced}><div className="hall-score-row" data-rank={team.rank}>
           <strong className="hall-rank">{team.rank}</strong>
-          <div className="hall-team"><strong>{name(team)}</strong><span>{names ? KEV.members(team) || 'Team ' + team.pair : 'Team ' + team.pair}</span></div>
+          <div className="hall-team"><strong>{name(team)}</strong><span>{names ? RM.members(team) || 'Team ' + team.pair : 'Team ' + team.pair}</span></div>
           <strong className="hall-points">{team.total}<small> pts</small></strong>
         </div></Entrance>
       </li>)}</ol>}
@@ -82,7 +82,7 @@ function Scores({data, names, page, top, rotate, reduced}) {
 function Final({data, elapsed, names}) {
   const final = data.final || {};
   const teams = final.pairs || [];
-  const status = KEV.finalStatus(final);
+  const status = RM.finalStatus(final);
   const active = ['ready','pitch','collecting'].includes(status) ? teams[final.current] : null;
   const clock = data.clock;
   const left = Math.max(0, (clock.round_left || 0) - (clock.running ? elapsed : 0));
@@ -90,7 +90,7 @@ function Final({data, elapsed, names}) {
     <div className="hall-current">
       {active && <div className="hall-label">Finalist {final.current + 1} of {teams.length}</div>}
       <h2>{active ? name(active) : status === 'review' ? 'Judges are confirming results' : 'Finalists take the stage'}</h2>
-      {active ? <p>{(names && KEV.members(active)) || 'Team ' + active.pair}{final.case_name ? ' · ' + final.case_name : ''}</p> :
+      {active ? <p>{(names && RM.members(active)) || 'Team ' + active.pair}{final.case_name ? ' · ' + final.case_name : ''}</p> :
         <p>{status === 'review' ? 'Results will appear when the Desk publishes them.' : 'Each team returns to its original customer scenario.'}</p>}
       {active && (status === 'collecting' ? <p>Please stay on stage for feedback.</p> :
         <Clock label={clock.running ? 'Pitch time remaining' : clock.started_any ? 'Pitch paused' : 'Ready to pitch'}

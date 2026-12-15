@@ -1,6 +1,6 @@
 # Database backends
 
-KevenOS lets the deployer choose storage without changing application code.
+RoomMarshal lets the deployer choose storage without changing application code.
 SQLite is the local/single-instance default. PostgreSQL and Supabase use the
 same PostgreSQL protocol and are suitable for multiple application processes,
 containers or serverless scale-out.
@@ -9,29 +9,29 @@ containers or serverless scale-out.
 
 | Backend | Configuration | Intended use |
 |---|---|---|
-| SQLite | `KEVENOS_DB_BACKEND=sqlite` | Local development or one container with a persistent `/data` volume |
-| PostgreSQL | `KEVENOS_DB_BACKEND=postgres` plus a database URL | Self-hosted or managed PostgreSQL |
-| Supabase | `KEVENOS_DB_BACKEND=supabase` plus a database URL | Supabase-managed PostgreSQL, including Vercel deployments |
+| SQLite | `ROOMMARSHAL_DB_BACKEND=sqlite` | Local development or one container with a persistent `/data` volume |
+| PostgreSQL | `ROOMMARSHAL_DB_BACKEND=postgres` plus a database URL | Self-hosted or managed PostgreSQL |
+| Supabase | `ROOMMARSHAL_DB_BACKEND=supabase` plus a database URL | Supabase-managed PostgreSQL, including Vercel deployments |
 
-`KEVENOS_DB_SCHEMA_PREFIX` defaults to `kevenos` and must be a lowercase SQL
-identifier. KevenOS creates `<prefix>_live` and `<prefix>_rehearsal` schemas so
+`ROOMMARSHAL_DB_SCHEMA_PREFIX` defaults to `roommarshal` and must be a lowercase SQL
+identifier. RoomMarshal creates `<prefix>_live` and `<prefix>_rehearsal` schemas so
 both workspaces remain isolated while sharing one server database.
 
-The URL is resolved in this order: `KEVENOS_DATABASE_URL`, `POSTGRES_URL`, then
+The URL is resolved in this order: `ROOMMARSHAL_DATABASE_URL`, `POSTGRES_URL`, then
 `DATABASE_URL`. The Vercel Supabase Marketplace integration supplies
-`POSTGRES_URL`, so only the backend and schema prefix need KevenOS-specific
+`POSTGRES_URL`, so only the backend and schema prefix need RoomMarshal-specific
 configuration there.
 
 Example (values belong in a deployment secret manager):
 
 ```text
-KEVENOS_DB_BACKEND=supabase
-KEVENOS_DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/postgres
-KEVENOS_DB_SCHEMA_PREFIX=kevenos_demo
+ROOMMARSHAL_DB_BACKEND=supabase
+ROOMMARSHAL_DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/postgres
+ROOMMARSHAL_DB_SCHEMA_PREFIX=roommarshal_demo
 ```
 
 For Supabase serverless deployments, use the provider's PostgreSQL connection
-string appropriate for long-lived application containers. KevenOS disables
+string appropriate for long-lived application containers. RoomMarshal disables
 server-side prepared statements so transaction-pooler URLs remain compatible.
 TLS and certificate requirements are controlled by the connection string.
 
@@ -43,7 +43,7 @@ workspace selection, content publication and synthetic demo-account seeding.
 Editable content and its version history live in the selected server database,
 so every process observes the same agenda and event text.
 
-On managed container platforms, KevenOS opens a guarded listener before the
+On managed container platforms, RoomMarshal opens a guarded listener before the
 one-time migration. All normal routes remain unavailable until Live,
 Rehearsal and demo access are ready; health checks wait for readiness and can
 return `503` with `Retry-After` during a long first bootstrap. Once the schema
@@ -66,8 +66,8 @@ Before deploying a new release, run the normal test suite and the two-process
 qualification against a disposable database:
 
 ```bash
-KEVENOS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres \
-KEVENOS_TEST_SCHEMA_PREFIX=kevenos_ci \
+ROOMMARSHAL_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres \
+ROOMMARSHAL_TEST_SCHEMA_PREFIX=roommarshal_ci \
 python tools/qualify_postgres.py
 ```
 
@@ -83,8 +83,8 @@ verifies it through the second.
 A second qualification does the same for sign-in:
 
 ```bash
-KEVENOS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres \
-KEVENOS_TEST_SCHEMA_PREFIX=kevenos_ci \
+ROOMMARSHAL_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres \
+ROOMMARSHAL_TEST_SCHEMA_PREFIX=roommarshal_ci \
 python tools/qualify_auth.py
 ```
 
@@ -96,7 +96,7 @@ instead of sent, and starts every step on one process and finishes it on the oth
 - An emailed invite works once.
 - Wrong email codes on both processes count towards one limit of five.
 - Wrong passwords from one address are throttled across both processes.
-- A new `KEVENOS_ADMIN_RECOVERY` value issues exactly one recovery link, and a used
+- A new `ROOMMARSHAL_ADMIN_RECOVERY` value issues exactly one recovery link, and a used
   value issues none. The original passkey and accounts are still there afterwards.
 
 ## Backup and recovery

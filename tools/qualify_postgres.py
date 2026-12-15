@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify two KevenOS processes against one PostgreSQL/Supabase database."""
+"""Qualify two RoomMarshal processes against one PostgreSQL/Supabase database."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def wait_ready(port: int) -> str:
         except (ConnectionError, OSError, json.JSONDecodeError):
             pass
         time.sleep(0.2)
-    raise RuntimeError(f"KevenOS process on port {port} did not become healthy.")
+    raise RuntimeError(f"RoomMarshal process on port {port} did not become healthy.")
 
 
 def real_columns(database_url: str, schemas) -> list:
@@ -159,18 +159,18 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
     def start(name: str, port: int):
         environment = os.environ.copy()
         environment.update({
-            "KEVENOS_VERCEL_MODE": "event",
+            "ROOMMARSHAL_VERCEL_MODE": "event",
             "VERCEL_ENV": "production",
-            "KEVENOS_DB_BACKEND": os.environ.get("KEVENOS_TEST_DB_BACKEND", "postgres"),
-            "KEVENOS_DATABASE_URL": database_url,
-            "KEVENOS_DB_SCHEMA_PREFIX": prefix,
-            "KEVENOS_PASSWORD": "synthetic-owner-password",
-            "KEVENOS_GUEST_PASSWORD": "synthetic-guest-password",
-            "KEVENOS_VIEW_KEY": "qualification",
-            "KEVENOS_SESSION_SECRET": "synthetic-qualification-session-secret",
-            "KEVENOS_DEMO_SCRATCH": str(Path(folder) / name),
-            "KEVENOS_PUBLIC_URL": f"https://127.0.0.1:{port}",
-            "KEVENOS_ADMIN_EMAIL": "owner@qualify.test",
+            "ROOMMARSHAL_DB_BACKEND": os.environ.get("ROOMMARSHAL_TEST_DB_BACKEND", "postgres"),
+            "ROOMMARSHAL_DATABASE_URL": database_url,
+            "ROOMMARSHAL_DB_SCHEMA_PREFIX": prefix,
+            "ROOMMARSHAL_PASSWORD": "synthetic-owner-password",
+            "ROOMMARSHAL_GUEST_PASSWORD": "synthetic-guest-password",
+            "ROOMMARSHAL_VIEW_KEY": "qualification",
+            "ROOMMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
+            "ROOMMARSHAL_DEMO_SCRATCH": str(Path(folder) / name),
+            "ROOMMARSHAL_PUBLIC_URL": f"https://127.0.0.1:{port}",
+            "ROOMMARSHAL_ADMIN_EMAIL": "owner@qualify.test",
             "PORT": str(port),
         })
         return subprocess.Popen([sys.executable, str(ROOT / "tools" / "vercel_entrypoint.py")], cwd=ROOT,
@@ -204,27 +204,27 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
 
 
 def main() -> int:
-    database_url = os.environ.get("KEVENOS_TEST_DATABASE_URL", "")
+    database_url = os.environ.get("ROOMMARSHAL_TEST_DATABASE_URL", "")
     if not database_url:
-        print("KEVENOS_TEST_DATABASE_URL is required.", file=sys.stderr)
+        print("ROOMMARSHAL_TEST_DATABASE_URL is required.", file=sys.stderr)
         return 2
-    prefix = os.environ.get("KEVENOS_TEST_SCHEMA_PREFIX", "kevenos_ci")
+    prefix = os.environ.get("ROOMMARSHAL_TEST_SCHEMA_PREFIX", "roommarshal_ci")
     qualify_storage(database_url, prefix)
     legacy_probe(database_url, prefix + "_live", create=True)
     ports = (free_port(), free_port())
     processes = []
-    with tempfile.TemporaryDirectory(prefix="kevenos-postgres-qualification-") as folder:
+    with tempfile.TemporaryDirectory(prefix="roommarshal-postgres-qualification-") as folder:
         for index, port in enumerate(ports):
             environment = os.environ.copy()
             environment.update({
-                "KEVENOS_DB_BACKEND": os.environ.get("KEVENOS_TEST_DB_BACKEND", "postgres"),
-                "KEVENOS_DATABASE_URL": database_url,
-                "KEVENOS_DB_SCHEMA_PREFIX": prefix,
-                "KEVENOS_PASSWORD": "admin",
-                "KEVENOS_GUEST_PASSWORD": "guest",
-                "KEVENOS_VIEW_KEY": "qualification",
-                "KEVENOS_SESSION_SECRET": "synthetic-qualification-session-secret",
-                "KEVENOS_DEMO_SCRATCH": str(Path(folder) / str(index)),
+                "ROOMMARSHAL_DB_BACKEND": os.environ.get("ROOMMARSHAL_TEST_DB_BACKEND", "postgres"),
+                "ROOMMARSHAL_DATABASE_URL": database_url,
+                "ROOMMARSHAL_DB_SCHEMA_PREFIX": prefix,
+                "ROOMMARSHAL_PASSWORD": "admin",
+                "ROOMMARSHAL_GUEST_PASSWORD": "guest",
+                "ROOMMARSHAL_VIEW_KEY": "qualification",
+                "ROOMMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
+                "ROOMMARSHAL_DEMO_SCRATCH": str(Path(folder) / str(index)),
                 "PORT": str(port),
                 "VERCEL_URL": f"127.0.0.1:{port}",
             })

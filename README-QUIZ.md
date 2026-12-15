@@ -1,4 +1,4 @@
-# KevenOS event quiz
+# RoomMarshal event quiz
 
 ## Rehearsal
 
@@ -32,10 +32,10 @@ python -m unittest discover -s tests -p test_event_quiz.py
 node tests/test_quiz_rehearsal.cjs
 ```
 
-The browser rehearsal requires Playwright and Chrome. Use `PLAYWRIGHT_MODULE` for an existing Playwright installation, `KEVENOS_TEST_PYTHON` for the app Python environment and `KEVENOS_SHOTS` for screenshots. The script uses a disposable SQLite workspace and synthetic logins. It starts its own loopback app and closes it on exit. Production and the Live/Rehearsal datasets on the hosted site are independent of this test.
+The browser rehearsal requires Playwright and Chrome. Use `PLAYWRIGHT_MODULE` for an existing Playwright installation, `ROOMMARSHAL_TEST_PYTHON` for the app Python environment and `ROOMMARSHAL_SHOTS` for screenshots. The script uses a disposable SQLite workspace and synthetic logins. It starts its own loopback app and closes it on exit. Production and the Live/Rehearsal datasets on the hosted site are independent of this test.
 
 ## Participant announcements on mobile device
 
-Participants can add KevenOS to their mobile device Home Screen from Safari's Share menu and open it from the Home Screen. In the participant page, choose **Enable notifications** and accept the device prompt. The Event Desk's announcement sends a generic alert to subscribed participant devices in the active workspace. Opening the alert returns to the participant page, where the current announcement appears. Use **Turn off notifications** on the same device to unsubscribe. mobile device web push requires iOS 16.4 or later.
+Participants can add RoomMarshal to their mobile device Home Screen from Safari's Share menu and open it from the Home Screen. In the participant page, choose **Enable notifications** and accept the device prompt. The Event Desk's announcement sends a generic alert to subscribed participant devices in the active workspace. Opening the alert returns to the participant page, where the current announcement appears. Use **Turn off notifications** on the same device to unsubscribe. mobile device web push requires iOS 16.4 or later.
 
-Notification subscriptions are scoped to the current Live or Rehearsal workspace. Existing accounts must enable notifications separately in each workspace. The server needs its dedicated `KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY` secret mount and access to product vendor's web push endpoints.
+Notification subscriptions are scoped to the current Live or Rehearsal workspace. Existing accounts must enable notifications separately in each workspace. The server needs its dedicated `ROOMMARSHAL_WEB_PUSH_VAPID_PRIVATE_KEY` secret mount and access to product vendor's web push endpoints.

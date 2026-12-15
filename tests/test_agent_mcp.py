@@ -144,7 +144,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             async with streamable_http_client(self.mcp_url, http_client=client) as streams:
                 async with ClientSession(*streams, read_timeout_seconds=10) as session:
                     initialized = await session.initialize()
-                    self.assertEqual(initialized.server_info.name, "kevenos")
+                    self.assertEqual(initialized.server_info.name, "roommarshal")
                     yield session
 
     async def exercise(self, session):
@@ -157,7 +157,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
         resources = {str(resource.uri) for resource in (await session.list_resources()).resources}
         self.assertEqual(resources, {GUIDE_URI, SCHEMA_URI})
         guide = await session.read_resource(GUIDE_URI)
-        self.assertIn("KevenOS agent operator guide", guide.contents[0].text)
+        self.assertIn("RoomMarshal agent operator guide", guide.contents[0].text)
         schema = await session.read_resource(SCHEMA_URI)
         self.assertEqual(json.loads(schema.contents[0].text)["commands"][0], CLOCK)
         self.assertIn("operate_final", {p.name for p in (await session.list_prompts()).prompts})
@@ -255,7 +255,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_stdio_sdk(self):
         config = StdioServerParameters(
             command=sys.executable, args=[str(APP_DIR / "agent_mcp.py"), "--api-url", self.base],
-            env={"KEVENOS_AGENT_TOKEN": TOKEN_A},
+            env={"ROOMMARSHAL_AGENT_TOKEN": TOKEN_A},
         )
         async with Client(config, mode="legacy", read_timeout_seconds=10) as client:
             await self.exercise(client)

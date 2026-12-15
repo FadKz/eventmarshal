@@ -29,7 +29,7 @@ type Payload = Record<string,unknown>;
 type Read = (path:string)=>Promise<any>;
 type Write = (path:string, body:Payload)=>Promise<any>;
 
-declare const KEV: {
+declare const RM: {
   messages?:{replace(source:string, items:object[]):void};
   api(path:string,options?:{body:Payload}):Promise<PlayerState>;
   download(path:string,filename?:string):Promise<void>;
@@ -145,7 +145,7 @@ function PlayerQuiz({action}:{action:string}) {
       reading=true;
       const seq=++order.current;
       try {
-        const value:PlayerState=await KEV.api(playerPath);
+        const value:PlayerState=await RM.api(playerPath);
         if (!active || seq!==order.current) return;
         const attempt=unconfirmed.current;
         if (!value.enabled) {
@@ -201,7 +201,7 @@ function PlayerQuiz({action}:{action:string}) {
     function view() {
       if (!id || document.hidden || !card?.getClientRects().length || viewed.current.has(id)) return;
       viewed.current.add(id);
-      void KEV.api(playerPath,{body:{action:'view',id}}).catch(()=>viewed.current.delete(id));
+      void RM.api(playerPath,{body:{action:'view',id}}).catch(()=>viewed.current.delete(id));
     }
     if (typeof IntersectionObserver==='undefined') {
       view();
@@ -231,7 +231,7 @@ function PlayerQuiz({action}:{action:string}) {
         if (ready) items.push({id:'quiz-result:'+item.id,title:item.prompt,label:'Quiz result',results:true,text:'Results are available.'});
       }
     }
-    KEV.messages?.replace('quiz',items);
+    RM.messages?.replace('quiz',items);
   },[data,run?.id,blocked,stale]);
 
   async function send(body:Payload) {
@@ -241,7 +241,7 @@ function PlayerQuiz({action}:{action:string}) {
     setError('');
     const seq=++order.current;
     try {
-      const value:PlayerState=await KEV.api(playerPath,{body});
+      const value:PlayerState=await RM.api(playerPath,{body});
       if (seq!==order.current) return;
       setData(value);
       if (body.action==='answer') {
@@ -1257,7 +1257,7 @@ function DeskQuiz({read,write,editor}:{read:Read;write:Write;editor:boolean}) {
       {view==='Timeline' && <Timeline actions={actions} ordered={ordered} preview={setPreview} retime={openRetime}
         filter={timelineFilter ?? (phases.includes(data.phase)?data.phase:'all')} setFilter={setTimelineFilter}
         edit={openEditor}/>}
-      {view==='Results' && <QuizResults actions={actions} download={kind=>KEV.download(deskPath+'/'+kind+'.csv').catch((error:unknown)=>setNotice(actionMessage(error)))}/>}
+      {view==='Results' && <QuizResults actions={actions} download={kind=>RM.download(deskPath+'/'+kind+'.csv').catch((error:unknown)=>setNotice(actionMessage(error)))}/>}
       {view==='Setup' && <QuizSetup actions={actions} openTab={changeTab}/>}
     </div>
     {editing && <DeskDialog title="Edit quiz question" dismiss={()=>setEditing(undefined)} busy={busy}>

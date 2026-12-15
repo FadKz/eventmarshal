@@ -42,7 +42,7 @@ class RequestDiagnostics(unittest.TestCase):
 
     def test_the_server_banner_names_the_product_only(self):
         _, _, headers = access.request('GET', '/api/health', None, '')
-        self.assertEqual(headers['server'], ['KevenOS'])
+        self.assertEqual(headers['server'], ['RoomMarshal'])
 
 
 if __name__ == '__main__':

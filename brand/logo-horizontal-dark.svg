@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 128" role="img" aria-labelledby="title">
-  <title id="title">KevenOS</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 128" role="img" aria-labelledby="title">
+  <title id="title">RoomMarshal</title>
   <defs>
     <linearGradient id="signal" x1="18" y1="28" x2="108" y2="100" gradientUnits="userSpaceOnUse">
       <stop stop-color="#22D3EE"/>
@@ -7,7 +7,7 @@
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="30" fill="#0B1B30" stroke="#183655"/>
-  <path d="M30 26h18v31l29-31h24L65 63l38 39H78L48 70v32H30V26Z" fill="url(#signal)"/>
-  <path d="M18 64h20l8-10 12 22 11-27 12 20 9-5h20" fill="none" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="158" y="84" fill="#F8FAFC" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="67" font-weight="760" letter-spacing="-2">KevenOS</text>
+  <path fill-rule="evenodd" d="M30 26h40c17 0 28 10 28 25 0 12-7 20-18 23l23 28H81L61 76H48v26H30V26Zm18 16v19h21c7 0 11-4 11-9.5S76 42 69 42H48Z" fill="url(#signal)"/>
+  <path d="M18 90h20l8-10 12 22 11-27 12 20 9-5h20" fill="none" stroke="#F8FAFC" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="158" y="84" fill="#F8FAFC" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="67" font-weight="760" letter-spacing="-2">RoomMarshal</text>
 </svg>

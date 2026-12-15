@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KevenOS Admin: a small web service with an Admin Panel, a Judge Page and a Live View for the event.
+"""RoomMarshal Admin: a small web service with an Admin Panel, a Judge Page and a Live View for the event.
 
     python3 server.py                 # serve on the port in config.json (default 8080)
     python3 server.py --db rehearsal.db --port 8090
@@ -49,7 +49,7 @@ PUBLIC_ASSETS = frozenset((
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
 ))
-DATA = os.environ.get("KEVENOS_DATA") or os.path.join(HERE, "data")    # KEVENOS_DATA: a mounted volume when run in a container
+DATA = os.environ.get("ROOMMARSHAL_DATA") or os.path.join(HERE, "data")    # ROOMMARSHAL_DATA: a mounted volume when run in a container
 ROUND_SECONDS = 900          # 10 pitch + 3 feedback + 2 change over
 FINAL_SECONDS = 480
 PITCH_END, FEEDBACK_END = 600, 780
@@ -70,9 +70,9 @@ AI_SLOTS = threading.Semaphore(2)
 INVITE_TTL = 48 * 3600
 JUDGE_TTL = 24 * 3600
 ORGANISER_TTL = 4 * 3600
-GATEWAY_URL = os.environ.get("KEVENOS_AI_BASE_URL", "")
+GATEWAY_URL = os.environ.get("ROOMMARSHAL_AI_BASE_URL", "")
 GATEWAY_ROLE = "tier/mid"
-GATEWAY_SOCKET = os.environ.get("KEVENOS_AI_SOCKET", "")
+GATEWAY_SOCKET = os.environ.get("ROOMMARSHAL_AI_SOCKET", "")
 GATEWAY_HEALTH = {"t": float("-inf"), "ok": False}
 GATEWAY_HEALTH_LOCK = threading.Lock()
 AI_FALLBACK = "AI is unavailable. You can continue with the original notes or a template."
@@ -83,11 +83,11 @@ WORDS = ["amber", "birch", "cedar", "delta", "ember", "fjord", "grove", "harbor"
 
 
 def hosted():
-    return os.environ.get("KEVENOS_HOSTED") == "1"
+    return os.environ.get("ROOMMARSHAL_HOSTED") == "1"
 
 
 def gateway_enabled():
-    return hosted() and os.environ.get("KEVENOS_GATEWAY_ENABLED") == "1" and bool(GATEWAY_URL)
+    return hosted() and os.environ.get("ROOMMARSHAL_GATEWAY_ENABLED") == "1" and bool(GATEWAY_URL)
 
 
 def load_config(path):
@@ -100,20 +100,20 @@ def load_config(path):
             if {"desk_pin", "password", "view_key", "secret", "station_pins", "ai_api_key", "guest_password"} & persisted.keys():
                 raise RuntimeError("hosted config contains credentials; migrate them to secret mounts")
             cfg.update(persisted)
-        secret_dir = os.environ.get("KEVENOS_SECRETS_DIR", "/run/secrets")
-        for key, filename in (("password", "KEVENOS_PASSWORD"),
-                              ("view_key", "KEVENOS_VIEW_KEY"), ("secret", "KEVENOS_SESSION_SECRET"),
-                              ("guest_password", "KEVENOS_GUEST_PASSWORD")):
+        secret_dir = os.environ.get("ROOMMARSHAL_SECRETS_DIR", "/run/secrets")
+        for key, filename in (("password", "ROOMMARSHAL_PASSWORD"),
+                              ("view_key", "ROOMMARSHAL_VIEW_KEY"), ("secret", "ROOMMARSHAL_SESSION_SECRET"),
+                              ("guest_password", "ROOMMARSHAL_GUEST_PASSWORD")):
             with open(os.path.join(secret_dir, filename), encoding="utf-8") as f:
                 cfg[key] = f.read().strip()
             if not cfg[key]:
                 raise RuntimeError("empty hosted secret: " + key)
         if gateway_enabled():
-            url = os.environ.get("KEVENOS_AI_BASE_URL", "")
+            url = os.environ.get("ROOMMARSHAL_AI_BASE_URL", "")
             parsed = urlparse(url)
             if parsed.scheme != "https" or not parsed.hostname:
-                raise RuntimeError("KEVENOS_AI_BASE_URL must be an HTTPS OpenAI-compatible endpoint")
-            with open(os.path.join(secret_dir, "KEVENOS_AI_API_KEY"), encoding="utf-8") as f:
+                raise RuntimeError("ROOMMARSHAL_AI_BASE_URL must be an HTTPS OpenAI-compatible endpoint")
+            with open(os.path.join(secret_dir, "ROOMMARSHAL_AI_API_KEY"), encoding="utf-8") as f:
                 cfg["ai_api_key"] = f.read().strip()
             if not cfg["ai_api_key"]:
                 raise RuntimeError("empty hosted gateway key")
@@ -648,7 +648,7 @@ def flags():
 class GatewaySocketConnection(http.client.HTTPConnection):
     def connect(self):
         if not GATEWAY_SOCKET:
-            raise OSError("KEVENOS_AI_SOCKET is not configured")
+            raise OSError("ROOMMARSHAL_AI_SOCKET is not configured")
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(self.timeout)
         self.sock.connect(GATEWAY_SOCKET)
@@ -1672,7 +1672,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def version_string(self):
         # Name the product only: no release number to drift and no interpreter version to disclose.
-        return "KevenOS"
+        return "RoomMarshal"
 
     def log_message(self, fmt, *args):
         if "--verbose" in sys.argv:
@@ -2012,7 +2012,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "bundled": {k: x for k, x in bundled_content().items()}})
             if path == "/api/desk/content.json":
                 return self.send(200, json.dumps({k: x for k, x in CONTENT.items() if not k.startswith("_")}, ensure_ascii=False, indent=1), "application/json",
-                                 {"Content-Disposition": "attachment; filename=kevenos-content-v%s.json" % CONTENT.get("content_version", 1)})
+                                 {"Content-Disposition": "attachment; filename=roommarshal-content-v%s.json" % CONTENT.get("content_version", 1)})
             if path == "/api/desk/roster":
                 with LOCK:
                     rows = event_config.list_roster(sys.modules[__name__])
@@ -2037,11 +2037,11 @@ class Handler(BaseHTTPRequestHandler):
                     names={m["id"]:m["name"] for m in r["members"]}
                     row = [r["rank"], r["pair"], r["partner"], *[names.get(i,"") for i in range(1,size+1)], r["round"], r["station"], r["judge"], *r["groups"], r["ticks"], r.get("wrap_rating",0), r["ai"], r["badge"], r["total"], "yes" if r["tie"] else "", r.get("content_version", "")]
                     w.writerow(map(csv_cell, row))
-                return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": "attachment; filename=kevenos-scores.csv"})
+                return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": "attachment; filename=roommarshal-scores.csv"})
             if path == "/api/desk/backup.json":
                 with LOCK:
                     dump = {k: [dict(r) for r in DB.execute("SELECT * FROM " + k)] for k in ("sheets", "roster", "roster_members", "team_assignments", "audit", "kv")}
-                return self.send(200, dump, "application/json", {"Content-Disposition": "attachment; filename=kevenos-backup.json"})
+                return self.send(200, dump, "application/json", {"Content-Disposition": "attachment; filename=roommarshal-backup.json"})
             return self.send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
             log_request_failure(e)
@@ -2415,19 +2415,19 @@ def main():
     ap.add_argument("--port", type=int)
     ap.add_argument("--host", default="0.0.0.0", help="0.0.0.0 = reachable from the judge solution devices; 127.0.0.1 = this solution device only")
     ap.add_argument("--db", default=os.path.join(DATA, "judging.db"))
-    ap.add_argument("--config", default=os.path.join(DATA, "config.json") if os.environ.get("KEVENOS_DATA") else os.path.join(HERE, "config.json"))
+    ap.add_argument("--config", default=os.path.join(DATA, "config.json") if os.environ.get("ROOMMARSHAL_DATA") else os.path.join(HERE, "config.json"))
     ap.add_argument("--mode", choices=("self", "desk"), help="self = judges start and end their own sessions (default); desk = one shared clock")
     ap.add_argument("--rehearsal", action="store_true", help="mark this run as a rehearsal (shown on every screen)")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
     os.makedirs(DATA, exist_ok=True)
     CFG = load_config(a.config)
-    for env, key in (("KEVENOS_PASSWORD", "password"), ("KEVENOS_DESK_PIN", "desk_pin"),
-                     ("KEVENOS_PUBLIC_SCORES", "public"), ("KEVENOS_VIEW_KEY", "view_key")):
-        if (not hosted() or env == "KEVENOS_PUBLIC_SCORES") and os.environ.get(env):
+    for env, key in (("ROOMMARSHAL_PASSWORD", "password"), ("ROOMMARSHAL_DESK_PIN", "desk_pin"),
+                     ("ROOMMARSHAL_PUBLIC_SCORES", "public"), ("ROOMMARSHAL_VIEW_KEY", "view_key")):
+        if (not hosted() or env == "ROOMMARSHAL_PUBLIC_SCORES") and os.environ.get(env):
             CFG[key] = os.environ[env]
-    if os.environ.get("KEVENOS_PORT"):
-        CFG["port"] = int(os.environ["KEVENOS_PORT"])
+    if os.environ.get("ROOMMARSHAL_PORT"):
+        CFG["port"] = int(os.environ["ROOMMARSHAL_PORT"])
     if a.port:
         CFG["port"] = a.port
     if a.rehearsal:
@@ -2437,16 +2437,16 @@ def main():
     try:
         address = public_origin.startup_check(hosted())
     except RuntimeError as error:
-        print("KevenOS cannot start: %s" % error, file=sys.stderr, flush=True)
+        print("RoomMarshal cannot start: %s" % error, file=sys.stderr, flush=True)
         raise SystemExit(2) from None
-    if hosted() and not event_access.client_ip_header() and os.environ.get("KEVENOS_TRUST_CF_HEADERS") != "1":
-        print("KevenOS: sign-in limits count the connecting address. Behind a reverse proxy, set "
-              "KEVENOS_CLIENT_IP_HEADER (see docs/SELF-HOSTING.md) so one visitor's mistakes do not slow everyone down.",
+    if hosted() and not event_access.client_ip_header() and os.environ.get("ROOMMARSHAL_TRUST_CF_HEADERS") != "1":
+        print("RoomMarshal: sign-in limits count the connecting address. Behind a reverse proxy, set "
+              "ROOMMARSHAL_CLIENT_IP_HEADER (see docs/SELF-HOSTING.md) so one visitor's mistakes do not slow everyone down.",
               file=sys.stderr, flush=True)
     startup_trace('configuration')
     srv = EventHTTPServer((a.host, CFG["port"]), Handler)
     srv.daemon_threads = True
-    server_thread = threading.Thread(target=srv.serve_forever, name='kevenos-http', daemon=True)
+    server_thread = threading.Thread(target=srv.serve_forever, name='roommarshal-http', daemon=True)
     server_thread.start()
     startup_trace('listening')
     DB = open_db(a.db)
@@ -2462,24 +2462,24 @@ def main():
     try:
         admin_setup.startup(sys.modules[__name__])
     except Exception as error:  # Setup must never stop the event from starting.
-        print('KevenOS admin setup failed: %s: %s' % (type(error).__name__, error), file=sys.stderr, flush=True)
+        print('RoomMarshal admin setup failed: %s: %s' % (type(error).__name__, error), file=sys.stderr, flush=True)
     startup_trace('admin-setup')
     event_assistant.recover(sys.modules[__name__])
     event_push.start(sys.modules[__name__])
     startup_trace('services')
     if a.mode:
         kv_set("mode", a.mode)
-    if os.environ.get("KEVENOS_AGENT_PRINCIPALS_FILE"):
+    if os.environ.get("ROOMMARSHAL_AGENT_PRINCIPALS_FILE"):
         import agent_mcp
-        threading.Thread(target=agent_mcp.start_remote, kwargs={"api_base":"http://127.0.0.1:%d" % CFG["port"], "port":int(os.environ.get("KEVENOS_MCP_PORT", "8081"))}, daemon=True, name="kevenos-mcp").start()
-    print("KevenOS Admin v%s%s" % (APP_VERSION, " (REHEARSAL)" if CFG.get("rehearsal") else ""))
+        threading.Thread(target=agent_mcp.start_remote, kwargs={"api_base":"http://127.0.0.1:%d" % CFG["port"], "port":int(os.environ.get("ROOMMARSHAL_MCP_PORT", "8081"))}, daemon=True, name="roommarshal-mcp").start()
+    print("RoomMarshal Admin v%s%s" % (APP_VERSION, " (REHEARSAL)" if CFG.get("rehearsal") else ""))
     print("  Content   v%s (%s%s)" % (CONTENT.get("content_version", 1), CONTENT["_source"], ": " + content_path() if CONTENT["_source"] == "edited" else ""))
     if hosted():
         print("  Address   %s" % address)
     else:
         print("  Address   %s" % (address or "http://localhost:%d (this computer only)" % CFG["port"]))
         if not address:
-            print("  Other devices need HTTPS: set KEVENOS_PUBLIC_URL to the https:// address of a TLS proxy.")
+            print("  Other devices need HTTPS: set ROOMMARSHAL_PUBLIC_URL to the https:// address of a TLS proxy.")
         print("  Local access codes are in the configuration file.")
     print("  Mode      %s" % ("judges start and end their own sessions" if mode() == "self" else "one shared clock run by the desk"))
     print("  AI        %s" % ("OpenAI-compatible AI service (%s)" % GATEWAY_ROLE if gateway_enabled() else "Templates"))

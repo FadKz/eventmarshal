@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 import event_mail  # noqa: E402
 
-OUTBOX = Path(os.environ["KEVENOS_QUALIFY_OUTBOX"])
+OUTBOX = Path(os.environ["ROOMMARSHAL_QUALIFY_OUTBOX"])
 
 
 def send_system(s, to, subject, body):

@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,'..');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const playerPath='/api/participant/quiz';
 const deskPath='/api/desk/quiz';
-const output=process.env.KEVENOS_SHOTS;
+const output=process.env.ROOMMARSHAL_SHOTS;
 async function screenshot(page,name) {
   if (output) await page.screenshot({path:path.join(output,name+'.png'),animations:'disabled',fullPage:name==='13-desk-analytics'});
 }
@@ -33,26 +33,26 @@ async function until(check,label,limit=20000) {
   if(output) await mkdir(output,{recursive:true});
   const adminPassword='Synthetic-Quiz-Admin9!';
   const organizerPassword='Synthetic-Quiz-Desk9!';
-  for(const [key,value] of Object.entries({KEVENOS_PASSWORD:adminPassword,KEVENOS_GUEST_PASSWORD:'Synthetic-Quiz-Guest9!',
-    KEVENOS_DESK_PIN:'861903',KEVENOS_VIEW_KEY:'synthetic-quiz-screen',KEVENOS_SESSION_SECRET:'synthetic-quiz-session-key'})) {
+  for(const [key,value] of Object.entries({ROOMMARSHAL_PASSWORD:adminPassword,ROOMMARSHAL_GUEST_PASSWORD:'Synthetic-Quiz-Guest9!',
+    ROOMMARSHAL_DESK_PIN:'861903',ROOMMARSHAL_VIEW_KEY:'synthetic-quiz-screen',ROOMMARSHAL_SESSION_SECRET:'synthetic-quiz-session-key'})) {
     await writeFile(path.join(secrets,key),value,{mode:0o600});
   }
   const address='http://localhost:'+await port();
-  const app=spawn(process.env.KEVENOS_TEST_PYTHON||'python3',['server.py','--host','127.0.0.1','--port',address.split(':').at(-1),'--mode','self'],
-    {cwd:root,env:{...process.env,KEVENOS_DATA:data,KEVENOS_HOSTED:'1',KEVENOS_GATEWAY_ENABLED:'0',KEVENOS_SMTP_ENABLED:'0',KEVENOS_ASSISTANT_ENABLED:'0',
-      KEVENOS_SECRETS_DIR:secrets,TZ:'UTC'},stdio:['ignore','ignore','inherit']});
+  const app=spawn(process.env.ROOMMARSHAL_TEST_PYTHON||'python3',['server.py','--host','127.0.0.1','--port',address.split(':').at(-1),'--mode','self'],
+    {cwd:root,env:{...process.env,ROOMMARSHAL_DATA:data,ROOMMARSHAL_HOSTED:'1',ROOMMARSHAL_GATEWAY_ENABLED:'0',ROOMMARSHAL_SMTP_ENABLED:'0',ROOMMARSHAL_ASSISTANT_ENABLED:'0',
+      ROOMMARSHAL_SECRETS_DIR:secrets,TZ:'UTC'},stdio:['ignore','ignore','inherit']});
   let browser;
   try {
     await until(()=>fetch(address+'/healthz').then(r=>r.ok).catch(()=>false),'rehearsal starts');
-    browser=process.env.KEVENOS_TEST_BROWSER==='webkit' ? await webkit.launch() : await chromium.launch({channel:process.env.KEVENOS_CHROME_CHANNEL||'chrome',args:['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']});
+    browser=process.env.ROOMMARSHAL_TEST_BROWSER==='webkit' ? await webkit.launch() : await chromium.launch({channel:process.env.ROOMMARSHAL_CHROME_CHANNEL||'chrome',args:['--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding','--disable-background-timer-throttling']});
     const errors=[];
     async function session(role,password,screen) {
-      const context=await browser.newContext(process.env.KEVENOS_TEST_BROWSER==='webkit' && screen ? {...screen,isMobile:true} : screen);
+      const context=await browser.newContext(process.env.ROOMMARSHAL_TEST_BROWSER==='webkit' && screen ? {...screen,isMobile:true} : screen);
       context.on('response',response=>{if(response.status()>=400 && response.url().includes('/static/')) errors.push('Static '+response.status()+' '+new URL(response.url()).pathname);});
       context.on('requestfailed',req=>{if(req.url().includes('/static/')) errors.push('Static '+new URL(req.url()).pathname+' '+req.failure()?.errorText);});
       const login=await context.request.post(address+'/api/access/login',{data:{role,password}});
       assert(login.ok(),role+' signs in');
-      if(process.env.KEVENOS_TEST_BROWSER==='webkit') await context.addCookies((await context.cookies()).map(c=>({...c,secure:false}))); // Disposable HTTP fixture only.
+      if(process.env.ROOMMARSHAL_TEST_BROWSER==='webkit') await context.addCookies((await context.cookies()).map(c=>({...c,secure:false}))); // Disposable HTTP fixture only.
       const headers={};
       const sync=response=>{for(const key of ['x-event-context','x-access-context']) if(response.headers()[key])headers[key]=response.headers()[key];};
       sync(login);

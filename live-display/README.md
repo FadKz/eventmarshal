@@ -1,4 +1,4 @@
-# KevenOS hall display
+# RoomMarshal hall display
 
 Run `npm ci --ignore-scripts` and `npm run build` in this folder after changing the Remotion Player. The generated browser bundle is `../static/live-player.js`; the Python image packages it with the existing static files. The server publishes the bundle and the matching stylesheet on the existing asset allowlist.
 

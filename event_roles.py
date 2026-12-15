@@ -375,7 +375,9 @@ def handle(s,h,path,body=None):
             s.audit('admin','account-'+body['action'],json.dumps({'dataset':s.event_access.active_dataset(s),
                 'shared_roles_confirmed':shared_confirmation_required,'account_id':aid,'before':old,
                 'after':grants(s,aid),'reason':reason,'source_id':body.get('source_id')}))
-            h.send(200,{'ok':True,'revision':a['revision']+1,'reauthenticate':aid==ident.get('account_id')})
+            result={'ok':True,'revision':a['revision']+1,'reauthenticate':aid==ident.get('account_id')}
+        # Answer only after the change is committed: another instance may serve the next request.
+        h.send(200,result)
     except (ValueError,TypeError) as exc:h.send(400,{'error':str(exc)})
     except database.integrity_errors():h.send(409,{'error':'Another change to these accounts was saved at the same time. Refresh and try again.'})
     return True

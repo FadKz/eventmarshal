@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Judge stations | KevenOS</title>
+<title>Judge stations | RoomMarshal</title>
 <link rel="stylesheet" href="/static/app.css">
 <link rel="stylesheet" href="/static/event.css">
 </head><body>
@@ -15,15 +15,15 @@
 </div></div>
 <script src="/static/common.js"></script>
 <script>
-const $ = id => document.getElementById(id), esc = KEV.esc;
+const $ = id => document.getElementById(id), esc = RM.esc;
 const scoped = document.body.dataset.scoped === '1';
 let list = [], pick = 0;
-const mine = st => !scoped && !!localStorage[KEV.tokenKey('judge', st)];
+const mine = st => !scoped && !!localStorage[RM.tokenKey('judge', st)];
 async function load() {
   if(scoped){
-    if(!KEV.profile.active)return;
+    if(!RM.profile.active)return;
     try{
-      const me=await KEV.profile.session();
+      const me=await RM.profile.session();
       if(me.authenticated && me.role==='judge'){location.replace('/judge/'+me.station);return;}
       $('sub').textContent='Sign in with your event password to open your assigned station. Ask the Event Desk if you need help with Judge access.';
       $('grid').innerHTML='<a class="btn" href="/">Sign in</a>';
@@ -34,7 +34,7 @@ async function load() {
     return;
   }
   try {
-    const r = await KEV.api('/api/stations'); list = r.stations; $('sub').textContent = scoped ? 'Choose the station on your invitation.' : r.event + ' · choose your station and sign in with your name.';
+    const r = await RM.api('/api/stations'); list = r.stations; $('sub').textContent = scoped ? 'Choose the station on your invitation.' : r.event + ' · choose your station and sign in with your name.';
     $('grid').innerHTML = list.map(s => '<button class="st event-station' + (s.online ? ' on' : '') + (mine(s.station) ? ' mine' : '') + '" data-s="' + s.station + '"><span class="dot"></span><small>Station</small><b>' + s.station + '</b><div class="who">' +
       (mine(s.station) ? 'You · tap to continue' : s.judge ? esc(s.judge) + (s.online ? ' · online' : '') : scoped ? 'Invitation required' : 'Free') + '</div></button>').join('');
     document.querySelectorAll('.event-station').forEach(b => b.onclick = () => choose(+b.dataset.s));
@@ -43,7 +43,7 @@ async function load() {
 function choose(st) {
   pick = st; const s = list.find(x => x.station === st) || {};
   if (scoped || mine(st)) { location.href = '/judge/' + st; return; }
-  $('mt').textContent = 'Station ' + st; $('nm').value = localStorage['kevenos:judgeName'] || ''; $('err').textContent = '';
+  $('mt').textContent = 'Station ' + st; $('nm').value = localStorage['roommarshal:judgeName'] || ''; $('err').textContent = '';
   $('mw').hidden = !(s.online && s.judge); $('mw').textContent = s.online && s.judge ? s.judge + ' is already judging here. Continue only if you are taking over.' : '';
   $('m').hidden = false; $('nm').focus();
 }
@@ -51,11 +51,11 @@ $('cancel').onclick = () => $('m').hidden = true;
 $('go').onclick = async () => {
   const name = $('nm').value.trim(); if (!name) { $('err').textContent = 'Please enter your name.'; return; }
   try {
-    const r = await KEV.api('/api/login', {body: {role: 'judge', station: pick, name}});
-    localStorage[KEV.tokenKey('judge', pick)] = r.token; localStorage['kevenos:judgeName'] = name; location.href = '/judge/' + pick;
+    const r = await RM.api('/api/login', {body: {role: 'judge', station: pick, name}});
+    localStorage[RM.tokenKey('judge', pick)] = r.token; localStorage['roommarshal:judgeName'] = name; location.href = '/judge/' + pick;
   } catch (e) { $('err').textContent = e.message; }
 };
 $('nm').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
-if(scoped)KEV.profile.mount({onEnd:message=>{$('grid').replaceChildren();$('m').hidden=true;$('nm').value='';$('sub').textContent=message;}});
+if(scoped)RM.profile.mount({onEnd:message=>{$('grid').replaceChildren();$('m').hidden=true;$('nm').value='';$('sub').textContent=message;}});
 load(); setInterval(() => { if ($('m').hidden) load(); }, 5000);
 </script></body></html>

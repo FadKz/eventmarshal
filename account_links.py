@@ -14,7 +14,7 @@ a button to use it, because mail scanners open links on their own.
   same whether or not the address belongs to someone. Five wrong codes end the
   flow. Sessions have assurance 'email'.
 
-Neither assurance opens Admin when KEVENOS_ADMIN_PASSKEY_REQUIRED=1. Both may add
+Neither assurance opens Admin when ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1. Both may add
 a passkey even when the account already has one (that is how a lost device is
 replaced), and the account's email address is told when that happens.
 """
@@ -123,7 +123,7 @@ def handle_post(s, h, path, body):
             raise LookupError
         routes[path](s, h, body)
     except LookupError:
-        h.send(503, {'error': 'Set the event address (KEVENOS_PUBLIC_URL) first.'})
+        h.send(503, {'error': 'Set the event address (ROOMMARSHAL_PUBLIC_URL) first.'})
     except ValueError as error:
         h.send(400, {'error': str(error)})
     return True
@@ -238,8 +238,8 @@ def create_invite(s, h, body):
     url = welcome_url('invite', token)
     expires = time.time() + INVITE_TTL
     if body.get('send') is True:
-        status = event_mail.send_system(s, email, 'Your KevenOS invite', '\n'.join([
-            'KevenOS event access', '', 'You are invited to sign in to the event as ' + account['label'] + '.', '',
+        status = event_mail.send_system(s, email, 'Your RoomMarshal invite', '\n'.join([
+            'RoomMarshal event access', '', 'You are invited to sign in to the event as ' + account['label'] + '.', '',
             'Open this link and press Continue:', url, '',
             'The link works once and expires in 3 days. If you were not expecting it, ignore this email.']))
         if status == 'sent':
@@ -349,12 +349,12 @@ def email_start(s, h, body):
             flow = auth_store.issue_challenge(s, db, 'email.signin', {'attempts': 0, 'nonce': nonce, 'code': _code_mac(s, nonce, code)},
                                               EMAIL_TTL, subject=account['id'])
             message = '\n'.join([
-                'KevenOS sign-in', '', 'Your sign-in code is: ' + code, '',
+                'RoomMarshal sign-in', '', 'Your sign-in code is: ' + code, '',
                 'Or open this link and press Continue:', welcome_url('email', flow + '.' + code), '',
                 'The code works once, for 10 minutes. If you did not ask to sign in, ignore this email.'])
     if message:
         # Sent after answering, so the response time does not reveal whether the address has an account.
-        threading.Thread(target=event_mail.send_system, args=(s, email, 'Your KevenOS sign-in code', message), daemon=True).start()
+        threading.Thread(target=event_mail.send_system, args=(s, email, 'Your RoomMarshal sign-in code', message), daemon=True).start()
     h.send(200, {'ok': True, 'flow': flow, 'message': SENT})
 
 
@@ -399,7 +399,7 @@ def notify_passkey_added(s, account_id, label, assurance, replaced):
         row = db.execute('SELECT email FROM person_accounts WHERE id=? AND active=1', (account_id,)).fetchone()
     if not row or not row['email']:
         return
-    threading.Thread(target=event_mail.send_system, daemon=True, args=(s, row['email'], 'A passkey was added to your KevenOS account', '\n'.join([
-        'KevenOS account notice', '', 'A passkey named "' + label + '" was added to your account after signing in with ' +
+    threading.Thread(target=event_mail.send_system, daemon=True, args=(s, row['email'], 'A passkey was added to your RoomMarshal account', '\n'.join([
+        'RoomMarshal account notice', '', 'A passkey named "' + label + '" was added to your account after signing in with ' +
         {'email': 'an email code.', 'invite': 'an invite link.'}.get(assurance, 'single sign-on.'), '',
         'If this was not you, tell the event Admin now so they can remove it.']))).start()

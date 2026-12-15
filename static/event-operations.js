@@ -1,8 +1,8 @@
 /* Existing dashboards share a role-scoped queue. Polling never submits drafts. */
-KEV.operations = (() => {
+RM.operations = (() => {
   const instances = new WeakMap();
   const stops = new Set();
-  const esc = KEV.esc;
+  const esc = RM.esc;
   function pushHistory(push, expanded) {
     if (!push) return '';
     const kinds = {announcement:'Desk announcement', question:'Quiz question', results:'Results', agenda:'Agenda change', help:'Help reply', audience:'Audience question', test:'Device test'};
@@ -18,7 +18,7 @@ KEV.operations = (() => {
   }
   function mount(host, participant = false, mode = 'all') {
     if (!host || instances.has(host)) return;
-    const revision = KEV.profile?.revision;
+    const revision = RM.profile?.revision;
     const events=new AbortController();
     const listen=(type,fn)=>host.addEventListener(type,fn,{signal:events.signal});
     let data, busy = false, stopped = false, requestId = null, lastBody = null, timer;
@@ -31,7 +31,7 @@ KEV.operations = (() => {
     instances.set(host, instance);
     const replies = new Map();
     const q = selector => host.querySelector(selector);
-    const live = () => !stopped && instances.get(host) === instance && host.isConnected && revision === KEV.profile?.revision && !KEV.workspaceChanging;
+    const live = () => !stopped && instances.get(host) === instance && host.isConnected && revision === RM.profile?.revision && !RM.workspaceChanging;
     function stop() { if(stopped)return;stopped=true;events.abort();clearTimeout(timer);if(instances.get(host)===instance){host.replaceChildren();instances.delete(host);}stops.delete(stop); }
     stops.add(stop);
     function status(text) { q('[data-status]').textContent=text; }
@@ -55,7 +55,7 @@ KEV.operations = (() => {
       const arm=details.querySelector('[data-arm-device]');
       async function refreshTest() {
         try {
-          const value=await KEV.api('/api/staff/push');
+          const value=await RM.api('/api/staff/push');
           if (!live()) return;
           const selected=device.value;
           device.replaceChildren();
@@ -73,7 +73,7 @@ KEV.operations = (() => {
       }
       async function update(body) {
         arm.disabled=true;
-        try { await KEV.api('/api/staff/push',{body}); await refreshTest(); }
+        try { await RM.api('/api/staff/push',{body}); await refreshTest(); }
         catch(error) { line.textContent=error.message; arm.disabled=!device.options.length; }
       }
       details.ontoggle=()=>{if(details.open)void refreshTest();};
@@ -113,7 +113,7 @@ KEV.operations = (() => {
     function render() {
       if (!data) return;
       if (participant) {
-        KEV.messages?.replace('help',data.requests.filter(r=>r.reply).map(r=>({id:'help:'+r.id+':'+r.updated,
+        RM.messages?.replace('help',data.requests.filter(r=>r.reply).map(r=>({id:'help:'+r.id+':'+r.updated,
           title:'Reply from the Event Desk',label:'Private help reply',text:r.reply,at:r.updated})));
         q('[data-content]').innerHTML='<p>Send a short request to the relevant desk. For urgent help, visit the Event Desk in person.</p>'+data.requests.map(r=>'<article class="operations-request"><strong>'+esc(data.categories[r.category])+' · '+esc(r.status)+'</strong><p>'+esc(r.message)+'</p>'+(r.reply?'<p class="operations-reply"><b>From the desk:</b> '+esc(r.reply)+'</p>':'')+(['open','claimed'].includes(r.status)?button('cancel_help','Cancel request','data-id="'+esc(r.id)+'"'):'')+'</article>').join('');
         if(!q('[data-help-form]'))q('[data-compose]').innerHTML='<details><summary>Ask for help</summary><form data-help-form><label>What do you need?<select name="category">'+Object.entries(data.categories).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label><label>Tell the desk briefly<textarea name="message" required maxlength="500" rows="3" placeholder="For example: I cannot find my teammate"></textarea></label><button class="btn" type="submit">Send help request</button></form></details>';
@@ -136,19 +136,19 @@ KEV.operations = (() => {
           '<details class="operations-guidance" data-handover'+(handoverOpen?' open':'')+'><summary>Recent staff handover notes</summary>'+
           (data.notes.length ? data.notes.slice(-5).reverse().map(note=>'<article class="operations-note"><p>'+esc(note.note)+
             '</p><small>'+esc(note.author)+'</small></article>').join('') : '<p class="mut">No handover notes yet.</p>')+'</details>';
-        if(!q('[data-note-form]'))q('[data-compose]').innerHTML='<form data-note-form><label>Leave a useful note for the next staff member<textarea name="note" rows="2" maxlength="800" required placeholder="What is pending, who is handling it, and what should happen next?"></textarea></label><button type="submit" class="btn alt">Save handover note</button></form><details class="operations-guidance"><summary>When something goes wrong</summary><ul><li>Late arrival or missing teammate: Registration checks the roster before changing a team.</li><li>Missing judge or score sheet: Scoring Desk checks assignments and saved submissions before advancing.</li><li>Programme running late: Organizer previews an agenda change before updating the room.</li><li>Phone offline: keep the page open, reconnect and check the saved confirmation before retrying.</li></ul></details>'+(data.can_change_phase?'<form data-phase-form><h3>Move to another section</h3><label>Choose section<select name="index">'+data.agenda.map(a=>'<option value="'+a.index+'" '+(a.index===data.program.index?'selected':'')+'>'+esc((a.time || '')+' '+a.title)+'</option>').join('')+'</select></label><button class="btn alt" type="submit">Preview section change</button></form>':'')+(KEV.assistant?.available?.() && !location.pathname.includes('registration')?'<div class="operations-ai"><h3>Ask the Assistant</h3>'+button('ai-readiness','Explain what needs attention')+button('ai-update','Draft a room update')+button('ai-handover','Draft a shift handover')+'<p class="small mut">Opens a prompt for review. Nothing is sent automatically.</p></div>':'');
+        if(!q('[data-note-form]'))q('[data-compose]').innerHTML='<form data-note-form><label>Leave a useful note for the next staff member<textarea name="note" rows="2" maxlength="800" required placeholder="What is pending, who is handling it, and what should happen next?"></textarea></label><button type="submit" class="btn alt">Save handover note</button></form><details class="operations-guidance"><summary>When something goes wrong</summary><ul><li>Late arrival or missing teammate: Registration checks the roster before changing a team.</li><li>Missing judge or score sheet: Scoring Desk checks assignments and saved submissions before advancing.</li><li>Programme running late: Organizer previews an agenda change before updating the room.</li><li>Phone offline: keep the page open, reconnect and check the saved confirmation before retrying.</li></ul></details>'+(data.can_change_phase?'<form data-phase-form><h3>Move to another section</h3><label>Choose section<select name="index">'+data.agenda.map(a=>'<option value="'+a.index+'" '+(a.index===data.program.index?'selected':'')+'>'+esc((a.time || '')+' '+a.title)+'</option>').join('')+'</select></label><button class="btn alt" type="submit">Preview section change</button></form>':'')+(RM.assistant?.available?.() && !location.pathname.includes('registration')?'<div class="operations-ai"><h3>Ask the Assistant</h3>'+button('ai-readiness','Explain what needs attention')+button('ai-update','Draft a room update')+button('ai-handover','Draft a shift handover')+'<p class="small mut">Opens a prompt for review. Nothing is sent automatically.</p></div>':'');
       }
     }
     async function refresh() {
       if(!live()){stop();return;}
       if(busy || host.hidden || document.hidden || host.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'))return;
-      try { const next=await KEV.api(path,{},KEV.staff?.token);if(!live()){stop();return;}data=next;render();status('Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})); }
+      try { const next=await RM.api(path,{},RM.staff?.token);if(!live()){stop();return;}data=next;render();status('Updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})); }
       catch(e){if(!live()){stop();return;}if([401,403].includes(e.status)){stop();return;}status('Updates unavailable. Your draft is kept; refresh when connected.');}
     }
     async function send(body) {
       if(!live() || busy)return;
       busy=true;host.querySelectorAll('button').forEach(b=>b.disabled=true);
-      try {const next=await KEV.api(path,{body},KEV.staff?.token);if(!live()){stop();return;}if(body.action==='preview_phase'){showPreview(next);status('Review the section change below.');return next;}data=next;render();status('Saved.');return next;}
+      try {const next=await RM.api(path,{body},RM.staff?.token);if(!live()){stop();return;}if(body.action==='preview_phase'){showPreview(next);status('Review the section change below.');return next;}data=next;render();status('Saved.');return next;}
       catch(e){if(live())status((e.status===409?'The event changed. Refresh, review and try again. ': '')+(e.message || 'Could not save. Your draft is kept.'));return null;}
       finally{busy=false;if(live())host.querySelectorAll('button').forEach(b=>b.disabled=false);}
     }
@@ -177,7 +177,7 @@ KEV.operations = (() => {
         await send({action:'help_update',revision:data.revision,id:request.id,status:a==='claim'?'claimed':'resolved',reply});
       }
       const prompts={'ai-readiness':'What needs attention?','ai-update':'Draft a short room update based on the current programme and verified readiness. Do not send it.','ai-handover':'Draft a concise staff handover from the current operations facts. Highlight unknowns and what staff should check. Do not save or send it.'};
-      if(prompts[a])KEV.assistant.openWithPrompt(prompts[a]);
+      if(prompts[a])RM.assistant.openWithPrompt(prompts[a]);
     });
     async function poll(){await refresh();if(live())timer=setTimeout(poll,15000);else stop();}
     poll();

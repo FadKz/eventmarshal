@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const temp = await mkdtemp(path.join(tmpdir(), 'kevenos-participant-review-'));
+const temp = await mkdtemp(path.join(tmpdir(), 'roommarshal-participant-review-'));
 const port = await new Promise(resolve => {
   const socket = createServer().listen(0, '127.0.0.1', () => {
     const chosen = socket.address().port;
@@ -16,18 +16,18 @@ const port = await new Promise(resolve => {
 });
 const origin = 'http://127.0.0.1:' + port;
 const adminPassword = 'Synthetic-Rehearsal-Admin9!';
-const registrationOnly = process.env.KEVENOS_REGISTRATION_ONLY === '1';
+const registrationOnly = process.env.ROOMMARSHAL_REGISTRATION_ONLY === '1';
 const devicePasswords = {a:'Rehearsal-Alex9!', b:'Rehearsal-Sam9!', judge:'Rehearsal-Judge9!'};
 const secrets = path.join(temp, 'secrets');
 await mkdir(secrets);
-for (const [name, value] of Object.entries({KEVENOS_PASSWORD:adminPassword, KEVENOS_GUEST_PASSWORD:'Synthetic-Guest9!',
-  KEVENOS_DESK_PIN:'861903', KEVENOS_VIEW_KEY:'synthetic-review-screen', KEVENOS_SESSION_SECRET:'synthetic-browser-test-session-key'})) {
+for (const [name, value] of Object.entries({ROOMMARSHAL_PASSWORD:adminPassword, ROOMMARSHAL_GUEST_PASSWORD:'Synthetic-Guest9!',
+  ROOMMARSHAL_DESK_PIN:'861903', ROOMMARSHAL_VIEW_KEY:'synthetic-review-screen', ROOMMARSHAL_SESSION_SECRET:'synthetic-browser-test-session-key'})) {
   await writeFile(path.join(secrets, name), value, {mode:0o600});
 }
-const app = spawn(process.env.KEVENOS_TEST_PYTHON || 'python3', ['server.py','--host','127.0.0.1','--port',String(port),
+const app = spawn(process.env.ROOMMARSHAL_TEST_PYTHON || 'python3', ['server.py','--host','127.0.0.1','--port',String(port),
   ...(registrationOnly ? [] : ['--rehearsal']),'--mode','self'],
-  {cwd:root, env:{...process.env, KEVENOS_DATA:temp, KEVENOS_HOSTED:'1', KEVENOS_GATEWAY_ENABLED:'0', KEVENOS_SECRETS_DIR:secrets, TZ:'UTC'}, stdio:['ignore','ignore','inherit']});
-const chrome = spawn(process.env.KEVENOS_TEST_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  {cwd:root, env:{...process.env, ROOMMARSHAL_DATA:temp, ROOMMARSHAL_HOSTED:'1', ROOMMARSHAL_GATEWAY_ENABLED:'0', ROOMMARSHAL_SECRETS_DIR:secrets, TZ:'UTC'}, stdio:['ignore','ignore','inherit']});
+const chrome = spawn(process.env.ROOMMARSHAL_TEST_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ['--headless=new','--disable-gpu','--disable-background-networking','--disable-background-timer-throttling','--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows','--no-first-run','--remote-debugging-port=0','--user-data-dir='+path.join(temp,'chrome'),'about:blank'], {stdio:'ignore'});
 const sockets = [];
@@ -87,12 +87,12 @@ try {
       click: selector => js('document.querySelector('+JSON.stringify(selector)+').click()'),
       text: selector => js('document.querySelector('+JSON.stringify(selector)+')?.textContent || ""'),
       input: (selector,value) => js('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');e.value='+JSON.stringify(value)+';e.dispatchEvent(new Event("input",{bubbles:true}));})()'),
-      api: (route,body) => js('KEV.api('+JSON.stringify(route)+','+(body ? JSON.stringify({body}) : 'null')+')'),
+      api: (route,body) => js('RM.api('+JSON.stringify(route)+','+(body ? JSON.stringify({body}) : 'null')+')'),
       async capture(name) {
-        if (!process.env.KEVENOS_SHOTS) return;
-        await mkdir(process.env.KEVENOS_SHOTS,{recursive:true});
+        if (!process.env.ROOMMARSHAL_SHOTS) return;
+        await mkdir(process.env.ROOMMARSHAL_SHOTS,{recursive:true});
         const result=await session.send('Page.captureScreenshot',{format:'png'});
-        await writeFile(path.join(process.env.KEVENOS_SHOTS,name+'.png'),Buffer.from(result.data,'base64'));
+        await writeFile(path.join(process.env.ROOMMARSHAL_SHOTS,name+'.png'),Buffer.from(result.data,'base64'));
       }
     };
   }
@@ -159,7 +159,7 @@ try {
     await until(async()=>(await replay.text('#join-status')).includes('expired or been used'),'QR replay blocked');
     for (const page of [desk,registrar,phone,replay]) assert.deepEqual(page.exceptions,[]);
     console.log('Passed Registration sign-in, walk-in check-in, private QR display, phone handoff, and replay rejection.');
-    if (process.env.KEVENOS_KEEP_REVIEW === '1') console.log('Registration review seed: ' + temp);
+    if (process.env.ROOMMARSHAL_KEEP_REVIEW === '1') console.log('Registration review seed: ' + temp);
     process.exitCode = 0;
   } else {
   const seeded = await desk.api('/api/desk/roster');
@@ -362,7 +362,7 @@ try {
   await phoneA.capture('09-final-pitch');
   for (const page of [desk,phoneA,phoneB,judge]) assert.deepEqual(page.exceptions,[]);
   console.log('Passed: shared cues and conflict recovery, judge start/pause/resume, offline cues, private feedback release, Desk news, shared nomination draft, three-company receipt and Final clock with original cues.');
-  if (process.env.KEVENOS_KEEP_REVIEW === '1') console.log('Review seed: ' + temp);
+  if (process.env.ROOMMARSHAL_KEEP_REVIEW === '1') console.log('Review seed: ' + temp);
   }
 } finally {
   for (const socket of sockets) socket.close();

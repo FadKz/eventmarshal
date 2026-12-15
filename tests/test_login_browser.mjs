@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-const scratch = await mkdtemp(path.join(tmpdir(), 'kevenos-browser-'));
+const scratch = await mkdtemp(path.join(tmpdir(), 'roommarshal-browser-'));
 const port = 18469;
 const origin = 'http://127.0.0.1:' + port;
 const password = 'rehearsal-test-only';
@@ -14,12 +14,12 @@ const localOnlyPin = '618944'; // Required legacy local-kit configuration; never
 const viewKey = 'rehearsal-view-only';
 const secretsDir = path.join(scratch, 'secrets');
 await mkdir(secretsDir);
-for (const [file, value] of Object.entries({KEVENOS_PASSWORD: password, KEVENOS_GUEST_PASSWORD: 'Synthetic-Guest8!', KEVENOS_DESK_PIN: localOnlyPin, KEVENOS_VIEW_KEY: viewKey, KEVENOS_SESSION_SECRET: 'synthetic-secret-for-browser-only'})) {
+for (const [file, value] of Object.entries({ROOMMARSHAL_PASSWORD: password, ROOMMARSHAL_GUEST_PASSWORD: 'Synthetic-Guest8!', ROOMMARSHAL_DESK_PIN: localOnlyPin, ROOMMARSHAL_VIEW_KEY: viewKey, ROOMMARSHAL_SESSION_SECRET: 'synthetic-secret-for-browser-only'})) {
   await writeFile(path.join(secretsDir, file), value, {mode: 0o600});
 }
 const app = spawn('python3', ['server.py', '--host', '127.0.0.1', '--port', String(port)], {
   cwd: new URL('..', import.meta.url).pathname,
-  env: {...process.env, KEVENOS_DATA: scratch, KEVENOS_HOSTED: '1', KEVENOS_GATEWAY_ENABLED: '0', KEVENOS_SECRETS_DIR: secretsDir, TZ: 'UTC'},
+  env: {...process.env, ROOMMARSHAL_DATA: scratch, ROOMMARSHAL_HOSTED: '1', ROOMMARSHAL_GATEWAY_ENABLED: '0', ROOMMARSHAL_SECRETS_DIR: secretsDir, TZ: 'UTC'},
   stdio: 'ignore',
 });
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
@@ -64,17 +64,17 @@ try {
   const size = (width, height) => send('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: false});
   const save = async name => {
     const image = await send('Page.captureScreenshot', {format: 'png'});
-    if (process.env.KEVENOS_SHOTS) {
-      await mkdir(process.env.KEVENOS_SHOTS, {recursive: true});
-      await writeFile(path.join(process.env.KEVENOS_SHOTS, name + '.png'), Buffer.from(image.data, 'base64'));
+    if (process.env.ROOMMARSHAL_SHOTS) {
+      await mkdir(process.env.ROOMMARSHAL_SHOTS, {recursive: true});
+      await writeFile(path.join(process.env.ROOMMARSHAL_SHOTS, name + '.png'), Buffer.from(image.data, 'base64'));
     }
   };
 
 
   await send('Runtime.enable');
   await send('Page.enable');
-  // KEV.api supplies the active profile token and frozen access/event contexts.
-  const api = (url, body) => evalJs(`(async()=>{try{return {status:200,data:await KEV.api(${JSON.stringify(url)},${body === undefined ? 'undefined' : JSON.stringify({body})})};}catch(error){return {status:error.status || 0,data:{error:error.message,code:error.code}};}})()`);
+  // RM.api supplies the active profile token and frozen access/event contexts.
+  const api = (url, body) => evalJs(`(async()=>{try{return {status:200,data:await RM.api(${JSON.stringify(url)},${body === undefined ? 'undefined' : JSON.stringify({body})})};}catch(error){return {status:error.status || 0,data:{error:error.message,code:error.code}};}})()`);
   const visiblePasswords = () => evalJs("[...document.querySelectorAll('input[type=password]')].filter(e=>e.getClientRects().length && !e.disabled).length");
   const fits = async () => assert.equal(await evalJs('document.documentElement.scrollWidth<=innerWidth'),true,'page must fit the viewport');
   const openSignIn = async () => {
@@ -107,7 +107,7 @@ try {
     await evalJs("document.querySelector('[data-profile=end]').click()");
     await arrived('/admin');
     assert.equal((await profile()).data.role,'admin');
-    assert.equal(await evalJs("sessionStorage.getItem('kevenos:profile-token')"),null);
+    assert.equal(await evalJs("sessionStorage.getItem('roommarshal:profile-token')"),null);
   };
   const openPreview = async (role, targetText) => {
     await nav('/admin#profiles');
@@ -130,7 +130,7 @@ try {
 
   await submit(password);await openDashboard('/admin');
   assert.equal((await profile()).data.role,'admin');
-  assert(await evalJs('Boolean(KEV.profile.context)'));
+  assert(await evalJs('Boolean(RM.profile.context)'));
   await size(1280,900);await fits();await save('admin-desktop');
   const roster=(await api('/api/desk/roster')).data.roster;
   roster[0].partner='Test Team';
@@ -154,7 +154,7 @@ try {
 
   await submit(issued.organizer);await openDashboard('/organizer');
   assert.equal((await profile()).data.dashboard,'organizer');
-  assert.match(await evalJs("document.querySelector('#kevenos-profile').textContent"),/Organizer/);
+  assert.match(await evalJs("document.querySelector('#roommarshal-profile').textContent"),/Organizer/);
   assert.equal((await api('/api/admin/credentials')).status,403);await fits();
   await nav('/judge/1#invite=retired-synthetic-code');
   await until(()=>evalJs("document.querySelector('#judge-hosted-access')?.hidden===false"));
@@ -166,9 +166,9 @@ try {
   await openDashboard('/judge/1');
   const judgeIdentity=(await profile()).data;
   assert.equal(judgeIdentity.role,'judge');assert.equal(judgeIdentity.station,1);
-  assert.equal(await evalJs("localStorage.getItem('kevenos:token:judge:1')"),null);
+  assert.equal(await evalJs("localStorage.getItem('roommarshal:token:judge:1')"),null);
   assert.equal((await api('/api/admin/credentials')).status,403);await fits();await save('judge-station-mobile');
-  await evalJs(`document.querySelector('[aria-controls=kevenos-nav-links]').click();document.querySelector('#kevenos-nav-links a[href="/registration"]').click()`);
+  await evalJs(`document.querySelector('[aria-controls=roommarshal-nav-links]').click();document.querySelector('#roommarshal-nav-links a[href="/registration"]').click()`);
   await arrived('/registration');
   assert.equal((await profile()).data.account_id,judgeIdentity.account_id);
   await switchProfile();
@@ -177,11 +177,11 @@ try {
   await openPreview('participant','Alex Example');await arrived('/participant');
   const participantPreview=(await profile()).data;
   assert.equal(participantPreview.role,'participant');assert.equal(participantPreview.actor.role,'admin');assert.equal(participantPreview.impersonation.mode,'preview');
-  assert.match(await evalJs("document.querySelector('#kevenos-profile').textContent"),/Preview.*read-only/);
+  assert.match(await evalJs("document.querySelector('#roommarshal-profile').textContent"),/Preview.*read-only/);
   assert.equal((await api('/api/submit',{pair:1})).data.code,'preview_read_only');
   assert.equal(await evalJs("document.querySelector('#documents a[href^=\"/api/resources/\"]')===null"),true);
-  assert(await evalJs("Boolean(sessionStorage.getItem('kevenos:profile-token'))"));
-  assert.equal(await evalJs("Object.keys(localStorage).some(key=>key==='kevenos:profile-token')"),false);
+  assert(await evalJs("Boolean(sessionStorage.getItem('roommarshal:profile-token'))"));
+  assert.equal(await evalJs("Object.keys(localStorage).some(key=>key==='roommarshal:profile-token')"),false);
   await fits();await save('participant-preview-mobile');await returnToAdmin();
   await openPreview('judge','Station 1');await arrived('/judge/1');
   await until(()=>evalJs("document.querySelector('.tick')?.disabled===true"));

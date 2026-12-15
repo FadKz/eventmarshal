@@ -1,6 +1,6 @@
 # Vercel demo deployment
 
-The Vercel project is a public demonstration of the sanitized KevenOS package.
+The Vercel project is a public demonstration of the sanitized RoomMarshal package.
 It runs the real application and branded UI from
 `Dockerfile.vercel`, always starts in Rehearsal, and contains only bundled
 synthetic content.
@@ -23,9 +23,9 @@ dedicated PostgreSQL/Supabase project is supported for real deployments.
 
 ## Git deployment
 
-- Git source: `https://github.com/FadKz/kevenos`
-- Production URL: the project's custom domain, also set as `KEVENOS_PUBLIC_URL`
-  for Production. `https://kevenos-demo.vercel.app` keeps working.
+- Git source: `https://github.com/FadKz/roommarshal`
+- Production URL: the project's custom domain, also set as `ROOMMARSHAL_PUBLIC_URL`
+  for Production. `https://roommarshal-demo.vercel.app` keeps working.
 - Production branch: `main`
 - Container target: `Dockerfile.vercel`
 - Compute region: `dub1`, alongside the current demo database in `eu-west-1`.
@@ -38,16 +38,16 @@ The Vercel project must define these encrypted environment variables for
 Production and Preview. Values are held in the governed secret store and are
 never committed:
 
-- `KEVENOS_PASSWORD`
-- `KEVENOS_GUEST_PASSWORD`
-- `KEVENOS_VIEW_KEY`
-- `KEVENOS_SESSION_SECRET`
-- `KEVENOS_DB_BACKEND=supabase`
+- `ROOMMARSHAL_PASSWORD`
+- `ROOMMARSHAL_GUEST_PASSWORD`
+- `ROOMMARSHAL_VIEW_KEY`
+- `ROOMMARSHAL_SESSION_SECRET`
+- `ROOMMARSHAL_DB_BACKEND=supabase`
 - `POSTGRES_URL` (injected by the Supabase Marketplace integration)
-- `KEVENOS_DB_SCHEMA_PREFIX` (Production schema prefix)
-- `KEVENOS_PUBLIC_URL` (Production only): the `https://` custom domain
+- `ROOMMARSHAL_DB_SCHEMA_PREFIX` (Production schema prefix)
+- `ROOMMARSHAL_PUBLIC_URL` (Production only): the `https://` custom domain
 
-`KEVENOS_VERCEL_MODE` stays unset (or `demo`) on this project.
+`ROOMMARSHAL_VERCEL_MODE` stays unset (or `demo`) on this project.
 
 `tools/vercel_entrypoint.py` validates all four values before writing anything,
 projects them into mode-0600 files under `/tmp`, removes the values from the
@@ -57,9 +57,9 @@ in hosted Rehearsal mode.
 ## Address and passkeys
 
 Passkeys and sign-in links are tied to one hostname. Production uses
-`KEVENOS_PUBLIC_URL` when it is set, otherwise Vercel's stable production
+`ROOMMARSHAL_PUBLIC_URL` when it is set, otherwise Vercel's stable production
 domain (`VERCEL_PROJECT_PRODUCTION_URL`). It never uses the per-deployment
-`VERCEL_URL`, which changes on every deploy. A changed `KEVENOS_PUBLIC_URL`
+`VERCEL_URL`, which changes on every deploy. A changed `ROOMMARSHAL_PUBLIC_URL`
 takes effect at the next deployment.
 
 Preview deployments require Vercel's full Git commit SHA and use a schema
@@ -70,7 +70,7 @@ schemas separately. A Preview without a commit SHA fails before startup.
 
 The synthetic demo passwords are deliberately simple and equal to the selected
 role: `admin`, `organizer`, `scoring`, `registration`, `judge`, `participant`
-and `guest`. This behavior requires `KEVENOS_DEMO_ROLE_PASSWORDS=1`, which the
+and `guest`. This behavior requires `ROOMMARSHAL_DEMO_ROLE_PASSWORDS=1`, which the
 Vercel entrypoint sets; normal deployments retain the stronger password rules.
 
 ### Sign-in on the demo
@@ -79,15 +79,15 @@ The demo keeps the role-named passwords and the owner password, and leaves the
 newer sign-in methods inactive:
 
 - Mail is always off, so there are no emailed invites or email codes.
-- Do not set `KEVENOS_ADMIN_EMAIL` or `KEVENOS_ADMIN_RECOVERY` on the demo. The
+- Do not set `ROOMMARSHAL_ADMIN_EMAIL` or `ROOMMARSHAL_ADMIN_RECOVERY` on the demo. The
   Admin passkey requirement stays off without them.
-- Do not configure single sign-on (`KEVENOS_OIDC_*`).
+- Do not configure single sign-on (`ROOMMARSHAL_OIDC_*`).
 
-The demo image refuses to start when any of these, or `KEVENOS_SMTP_ENABLED=1`,
+The demo image refuses to start when any of these, or `ROOMMARSHAL_SMTP_ENABLED=1`,
 is set, and points to event mode instead.
 
 Passkeys work on the demo's custom domain. A passkey saved there does not work
-on `kevenos-demo.vercel.app` or on a Preview URL, and the reverse is also true.
+on `roommarshal-demo.vercel.app` or on a Preview URL, and the reverse is also true.
 Each Preview uses its own deployment address. Preview data is disposable anyway.
 
 To run a real event on Vercel, use event mode as described in
@@ -121,7 +121,7 @@ the failed Previews. Deleting an image makes that old Preview unavailable.
 
 1. Confirm the Vercel deployment was built from the expected `main` commit.
 2. Request `/healthz` and require HTTP 200 with `{"ok": true}`.
-3. Confirm the sign-in page carries KevenOS branding.
+3. Confirm the sign-in page carries RoomMarshal branding.
 4. Sign in as Guest and confirm the event overview uses synthetic content.
 5. Sign in as Admin, confirm the Rehearsal pill, and exercise profile switching.
 6. Confirm a new branch creates a Preview deployment through the GitHub

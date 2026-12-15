@@ -262,7 +262,7 @@ def main():
 
     from unittest.mock import patch
     from test_event_access import request as hosted_request
-    with patch.dict(os.environ, {"KEVENOS_HOSTED": "1", "KEVENOS_GATEWAY_ENABLED": "1"}):
+    with patch.dict(os.environ, {"ROOMMARSHAL_HOSTED": "1", "ROOMMARSHAL_GATEWAY_ENABLED": "1"}):
         c, admin, admin_headers = hosted_request("POST", "/api/access/login", {"role": "admin", "password": S.CFG["password"]})
         assert c == 200, "Hosted Admin fixture sign-in failed"
         host_desk = next(value.split(';', 1)[0] for value in admin_headers['set-cookie'] if value.startswith('pp_access='))
@@ -295,13 +295,13 @@ def main():
             check("debrief sends aggregate rubric counts", c == 200 and r["source"] == "ai" and "Tick rates" in prompt and "Judge notes" not in prompt and "Top pairs" not in prompt)
             c, r, _ = hosted_request("POST", "/api/ai/tidy", {"notes": "Original notes"}, host_judge)
             check("gateway errors stay private and preserve notes", c == 200 and r["text"] == "Original notes" and "provider-private-error" not in str(r))
-        with tempfile.TemporaryDirectory() as secrets_dir, patch.dict(os.environ, {"KEVENOS_SECRETS_DIR": secrets_dir, "KEVENOS_AI_BASE_URL": S.GATEWAY_URL}):
-            for key in ("KEVENOS_PASSWORD", "KEVENOS_VIEW_KEY", "KEVENOS_SESSION_SECRET", "KEVENOS_GUEST_PASSWORD", "KEVENOS_AI_API_KEY"):
+        with tempfile.TemporaryDirectory() as secrets_dir, patch.dict(os.environ, {"ROOMMARSHAL_SECRETS_DIR": secrets_dir, "ROOMMARSHAL_AI_BASE_URL": S.GATEWAY_URL}):
+            for key in ("ROOMMARSHAL_PASSWORD", "ROOMMARSHAL_VIEW_KEY", "ROOMMARSHAL_SESSION_SECRET", "ROOMMARSHAL_GUEST_PASSWORD", "ROOMMARSHAL_AI_API_KEY"):
                 with open(os.path.join(secrets_dir, key), "w") as f:
                     f.write("test-" + key)
             persisted = os.path.join(secrets_dir, "config.json")
             hosted = S.load_config(persisted)
-            check("hosted credentials come from mounts without a PIN and are not persisted", "desk_pin" not in hosted and hosted["password"] == "test-KEVENOS_PASSWORD" and hosted["ai_api_key"] == "test-KEVENOS_AI_API_KEY" and not os.path.exists(persisted))
+            check("hosted credentials come from mounts without a PIN and are not persisted", "desk_pin" not in hosted and hosted["password"] == "test-ROOMMARSHAL_PASSWORD" and hosted["ai_api_key"] == "test-ROOMMARSHAL_AI_API_KEY" and not os.path.exists(persisted))
             with open(persisted, "w") as f:
                 json.dump({"password": "test-plaintext"}, f)
             try:
@@ -371,7 +371,7 @@ def main():
     call("POST", "/api/desk/reveal", {"mode": "top3"}, desk); check("podium after the admin reveals it", len(pub().get("podium", [])) == 3)
     call("POST", "/api/desk/reveal", {"mode": "hidden"}, desk)
     call("POST", "/api/desk/program", {"action": "set", "index": 0}, desk)
-    c, pg = call("GET", "/live"); check("live page is served", c == 200 and "KevenOS" in pg)
+    c, pg = call("GET", "/live"); check("live page is served", c == 200 and "RoomMarshal" in pg)
 
     call("POST", "/api/desk/final", {"action": "set", "pairs": [1, 2, 3]}, desk)
     check("staged finalists stay private", pub()["final"]["pairs"] == [])

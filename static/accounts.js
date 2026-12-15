@@ -1,4 +1,4 @@
-KEV.accounts = {
+RM.accounts = {
   descriptions: {
     admin: 'Manage access, settings, content, reports and backups.',
     organizer: 'Run the programme, event communications, quiz and audience display.',
@@ -10,31 +10,31 @@ KEV.accounts = {
   },
   linkPhrase: 'LINK AND RETIRE SOURCE PASSWORD',
   busy: false,
-  get dirty() {return !!document.querySelector('#kevenos-account-editor [data-account-dirty="1"]');},
+  get dirty() {return !!document.querySelector('#roommarshal-account-editor [data-account-dirty="1"]');},
   assignment(grant) {
     if (grant.role === 'judge') return grant.station ? 'Station ' + grant.station : 'Station needed';
     if (grant.role === 'participant') return grant.pair && grant.member ? 'Team ' + grant.pair + ' · Person ' + grant.member : 'Roster assignment needed';
     return '';
   },
   grantLabel(grant) {
-    return [KEV.profile.label(grant.role), this.assignment(grant)].filter(Boolean).join(' · ');
+    return [RM.profile.label(grant.role), this.assignment(grant)].filter(Boolean).join(' · ');
   },
   signInSection(account, mail, reason) {
-    const esc = KEV.esc;
+    const esc = RM.esc;
     const staff = account.grants.some(grant=>['admin','organizer','scoring','registration','judge'].includes(grant.role));
     const dates = new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
-    return '<section class="kevenos-account-signin" aria-label="Sign-in"><h3>Sign-in</h3>' +
+    return '<section class="roommarshal-account-signin" aria-label="Sign-in"><h3>Sign-in</h3>' +
       '<p class="small">' + (account.passkeys ? account.passkeys + ' passkey' + (account.passkeys===1?'':'s') : 'No passkeys') +
       (account.invite_expires ? ' · Invite waiting until ' + esc(dates.format(account.invite_expires * 1000)) : '') + '</p>' +
-      '<form id="kevenos-account-email"><label class="field">Email address<input name="email" type="email" maxlength="254" value="' + esc(account.email || '') + '" placeholder="name@example.com"></label>' +
+      '<form id="roommarshal-account-email"><label class="field">Email address<input name="email" type="email" maxlength="254" value="' + esc(account.email || '') + '" placeholder="name@example.com"></label>' +
       reason + '<button class="btn ghost" type="submit">Save email</button><p role="alert" data-error></p></form>' +
-      (staff ? '<form id="kevenos-account-invite"><p class="small mut">An invite link signs this person in once, lets them add a passkey and set their own password.</p>' +
+      (staff ? '<form id="roommarshal-account-invite"><p class="small mut">An invite link signs this person in once, lets them add a passkey and set their own password.</p>' +
         (mail && account.email ? '<label><input type="checkbox" name="send" checked> Email it to ' + esc(account.email) + '</label>' : '') +
         '<button class="btn" type="submit">Create invite link</button><div data-invite-result role="status"></div><p role="alert" data-error></p></form>' : '') +
       (account.sso || []).map(item => '<details><summary>Linked: ' + esc(item.provider_label) + (item.label ? ' (' + esc(item.label) + ')' : '') + '</summary>' +
-        '<form class="kevenos-account-sso" data-identity="' + esc(item.id) + '"><p>Unlinking stops this single sign-on account from signing in as this person and signs them out.</p>' +
+        '<form class="roommarshal-account-sso" data-identity="' + esc(item.id) + '"><p>Unlinking stops this single sign-on account from signing in as this person and signs them out.</p>' +
         reason + '<button class="btn bad" type="submit">Unlink</button><p role="alert" data-error></p></form></details>').join('') +
-      (account.passkeys ? '<details><summary>Remove all passkeys</summary><form id="kevenos-account-passkeys"><p>Use this when a device is lost or the event address changed. The person is signed out and adds a passkey again after signing in with an invite, email code or password.</p>' +
+      (account.passkeys ? '<details><summary>Remove all passkeys</summary><form id="roommarshal-account-passkeys"><p>Use this when a device is lost or the event address changed. The person is signed out and adds a passkey again after signing in with an invite, email code or password.</p>' +
         reason + '<button class="btn bad" type="submit">Remove passkeys</button><p role="alert" data-error></p></form></details>' : '') +
       '</section>';
   },
@@ -43,14 +43,14 @@ KEV.accounts = {
     return account.grants.length ? 'Active' : 'Access setup needed';
   },
   mount(container, {accounts, roles, roster, stations, mode, actorId, save, reload, invite, mail}) {
-    const esc = KEV.esc;
+    const esc = RM.esc;
     const rehearsal = mode === 'rehearsal';
     const dates = new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
     accounts = accounts.filter(account=>!account.grants.some(g=>g.role==='guest'));
     container.innerHTML = '<section class="card"><h2>People and access</h2>' +
       '<p>Assign dashboards to existing people. Participants come from the roster. Admin creates Staff accounts; roles determine their dashboards. Use Participant passwords or Staff passwords to issue and share access.</p>' +
       (rehearsal ? '<p class="mut">Judge and Participant assignments below apply to Rehearsal. Shared staff roles can be changed here with confirmation; account linking requires Live.</p>' : '') +
-      '<label class="field">Account type<select id="kevenos-account-type"><option value="">All people</option><option value="staff">Staff</option><option value="participant">Participant</option></select></label>' +
+      '<label class="field">Account type<select id="roommarshal-account-type"><option value="">All people</option><option value="staff">Staff</option><option value="participant">Participant</option></select></label>' +
       (accounts.length ? '<div class="table-scroll"><table><thead><tr><th scope="col">Name</th><th scope="col">Role and assignment</th><th scope="col">Sign-in status</th><th scope="col">Last sign-in</th><th scope="col">Access</th></tr></thead><tbody>' +
       accounts.map((account,index)=>{
         const last = Math.max(0,...account.credentials.map(c=>Number(c.last_used) || 0));
@@ -58,9 +58,9 @@ KEV.accounts = {
           (account.grants.map(grant=>'<div>' + esc(this.grantLabel(grant)) + '</div>').join('') || 'No dashboards') +
           '</td><td>' + this.status(account) + '</td><td>' + (last ? esc(dates.format(last * 1000)) : '—') +
           '</td><td><button class="btn ghost sm" type="button" data-account-index="' + index + '" data-account-id="' + esc(account.id) + '" aria-label="Edit access for ' + esc(account.label) + '">Edit access</button></td></tr>';
-      }).join('') + '</tbody></table></div>' : '<p>No person accounts yet.</p>') + '</section><section id="kevenos-account-editor" class="card kevenos-account-editor" aria-labelledby="kevenos-account-name" hidden></section>';
-    container.querySelector('#kevenos-account-type').onchange=event=>{container.querySelectorAll('[data-account-type]').forEach(row=>row.hidden=!!event.target.value && row.dataset.accountType!==event.target.value);};
-    const editor = container.querySelector('#kevenos-account-editor');
+      }).join('') + '</tbody></table></div>' : '<p>No person accounts yet.</p>') + '</section><section id="roommarshal-account-editor" class="card roommarshal-account-editor" aria-labelledby="roommarshal-account-name" hidden></section>';
+    container.querySelector('#roommarshal-account-type').onchange=event=>{container.querySelectorAll('[data-account-type]').forEach(row=>row.hidden=!!event.target.value && row.dataset.accountType!==event.target.value);};
+    const editor = container.querySelector('#roommarshal-account-editor');
     const sources = accounts.filter(account=>account.id!==actorId && account.credentials.some(c=>c.active) && !account.grants.some(grant=>grant.role==='guest'));
     container.querySelectorAll('[data-account-index]').forEach(button=>button.onclick=()=>{
       if (this.busy || (this.dirty && !confirm('Discard unsaved access changes?'))) return;
@@ -70,20 +70,20 @@ KEV.accounts = {
     });
   },
   edit(editor, account, {roles, roster, stations, rehearsal, actorId, sources, save, reload, invite, mail}) {
-    const esc = KEV.esc;
+    const esc = RM.esc;
     const assigned = new Map(account.grants.map(grant=>[grant.role, grant]));
     const scopes = {
       judge:{label:'Judging station', options:stations.map(station=>[station, 'Station '+station]), value:assigned.get('judge')?.station},
       participant:{
         label:'Roster member and team',
-        options:roster.flatMap(row=>KEV.memberList(row).filter(member=>member.name.trim()).map(member=>[
+        options:roster.flatMap(row=>RM.memberList(row).filter(member=>member.name.trim()).map(member=>[
           row.pair + ':' + member.id, member.name + ' · Team ' + row.pair
         ])),
         value:assigned.has('participant') ? assigned.get('participant').pair + ':' + assigned.get('participant').member : ''
       }
     };
     const reason = '<label class="field">Reason<textarea name="reason" rows="2" required minlength="3" maxlength="300"></textarea></label>';
-    const title = '<h2 id="kevenos-account-name" tabindex="-1">' + esc(account.label) + '</h2>';
+    const title = '<h2 id="roommarshal-account-name" tabindex="-1">' + esc(account.label) + '</h2>';
     if (assigned.has('guest')) {
       editor.innerHTML = title + '<p>This shared password opens Event information. Manage it in Passwords.</p>';
       return;
@@ -93,8 +93,8 @@ KEV.accounts = {
       const scope = scopes[id];
       const optionHtml = scope?.options.map(([value,name])=>'<option value="' + esc(value) + '"' +
         (value===scope.value?' selected':'') + '>' + esc(name) + '</option>').join('');
-      return '<div class="kevenos-account-role" data-role="' + esc(id) + '"><label><input type="checkbox" name="role" value="' +
-        esc(id) + '"' + (assigned.has(id)?' checked':'') + (locked?' disabled':'') + '> <span><strong>' + esc(KEV.profile.label(id)) +
+      return '<div class="roommarshal-account-role" data-role="' + esc(id) + '"><label><input type="checkbox" name="role" value="' +
+        esc(id) + '"' + (assigned.has(id)?' checked':'') + (locked?' disabled':'') + '> <span><strong>' + esc(RM.profile.label(id)) +
         '</strong> <span class="small mut">' + esc(this.descriptions[id]) + '</span></span></label>' +
         (scope ? '<label class="field" data-assignment hidden>' + scope.label + '<select name="' + esc(id) +
         '"><option value="">Choose ' + (id==='judge' ? 'a station' : 'a roster member') + '</option>' + optionHtml + '</select></label>' : '') +
@@ -102,22 +102,22 @@ KEV.accounts = {
     }).join('');
     const linkSources = sources.filter(source=>source.id!==account.id);
     const linkForm = !rehearsal && account.credentials.some(c=>c.active) && linkSources.length ?
-      '<details class="kevenos-account-link"><summary>Link an existing account</summary>' +
+      '<details class="roommarshal-account-link"><summary>Link an existing account</summary>' +
       '<p>Verify that both accounts belong to the same person. The selected source password is retired and its roles move to ' + esc(account.label) +
       '. Keep using the active password for ' + esc(account.label) + '. Both accounts’ sessions are signed out.</p>' +
-      '<form id="kevenos-account-link"><label class="field">Source account<select name="source" required>' +
+      '<form id="roommarshal-account-link"><label class="field">Source account<select name="source" required>' +
       '<option value="">Choose an account</option>' + linkSources.map((source,index)=>'<option value="' + index + '">' +
       esc(source.label) + ' · ' + esc(source.grants.map(grant=>this.grantLabel(grant)).join(', ') || 'No dashboards') +
       '</option>').join('') + '</select></label><p class="small mut" data-link-preview></p>' + reason +
       '<label class="field">Type <strong>' + this.linkPhrase + '</strong> to confirm<input name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required pattern="' + this.linkPhrase + '"></label>' +
       '<button class="btn bad" type="submit">Link and retire password</button><p role="alert" data-error></p></form></details>' : '';
-    editor.innerHTML = title + '<form id="kevenos-account-grants"><fieldset class="kevenos-account-roles"><legend>Roles</legend>' + roleControls +
+    editor.innerHTML = title + '<form id="roommarshal-account-grants"><fieldset class="roommarshal-account-roles"><legend>Roles</legend>' + roleControls +
       '</fieldset><p class="small" data-role-preview></p>' +
       (rehearsal ? '<div data-shared-confirm hidden><p>Shared staff roles apply in <strong>Live and Rehearsal</strong>. Judge and Participant assignments apply only to Rehearsal. The event will stay in Rehearsal.</p><label><input type="checkbox" name="confirm_shared_roles"> I confirm these shared staff-role changes for this person.</label></div>' : '') + reason +
       '<p class="small mut">Saving changes signs this person out. Their password stays the same.</p><button class="btn" type="submit">Save roles</button>' +
       '<p role="alert" data-error></p></form>' + this.signInSection(account, mail, reason) + linkForm;
-    const grantsForm = editor.querySelector('#kevenos-account-grants');
-    const link = editor.querySelector('#kevenos-account-link');
+    const grantsForm = editor.querySelector('#roommarshal-account-grants');
+    const link = editor.querySelector('#roommarshal-account-link');
     const roleBlocks = [...grantsForm.querySelectorAll('[data-role]')];
     const roleLabels = new Map(roles.map(role=>[role.id,role.label]));
     const roleValues = () => roleBlocks.flatMap(block=>{
@@ -182,12 +182,12 @@ KEV.accounts = {
       };
       link.onsubmit = submit(link,()=>({action:'link',source_id:source().id,source_revision:source().revision,confirm:link.elements.namedItem('confirm').value}));
     }
-    const emailForm = editor.querySelector('#kevenos-account-email');
+    const emailForm = editor.querySelector('#roommarshal-account-email');
     if (emailForm) emailForm.onsubmit = submit(emailForm,()=>({action:'email',email:emailForm.elements.namedItem('email').value.trim()}));
-    const resetForm = editor.querySelector('#kevenos-account-passkeys');
+    const resetForm = editor.querySelector('#roommarshal-account-passkeys');
     if (resetForm) resetForm.onsubmit = submit(resetForm,()=>({action:'reset-passkeys'}));
-    editor.querySelectorAll('.kevenos-account-sso').forEach(form => {form.onsubmit = submit(form,()=>({action:'unlink-sso',identity_id:form.dataset.identity}));});
-    const inviteForm = editor.querySelector('#kevenos-account-invite');
+    editor.querySelectorAll('.roommarshal-account-sso').forEach(form => {form.onsubmit = submit(form,()=>({action:'unlink-sso',identity_id:form.dataset.identity}));});
+    const inviteForm = editor.querySelector('#roommarshal-account-invite');
     if (inviteForm) inviteForm.onsubmit = async event => {
       event.preventDefault();
       if (this.busy) return;
@@ -212,7 +212,7 @@ KEV.accounts = {
     const note = document.createElement('p');
     note.textContent = (result.mail_status ? 'The email could not be sent. ' : '') + 'Share this link with ' + label + ' privately. It works once, for 3 days, and replaces any earlier invite.';
     const field = document.createElement('input');
-    field.readOnly = true; field.value = result.url; field.className = 'kevenos-invite-url'; field.setAttribute('aria-label','Invite link');
+    field.readOnly = true; field.value = result.url; field.className = 'roommarshal-invite-url'; field.setAttribute('aria-label','Invite link');
     const copy = document.createElement('button');
     copy.type = 'button'; copy.className = 'btn ghost sm'; copy.textContent = 'Copy link';
     copy.onclick = async () => { try { await navigator.clipboard.writeText(result.url); copy.textContent = 'Copied'; } catch (problem) { field.select(); } };

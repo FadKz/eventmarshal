@@ -14,7 +14,7 @@ if [ "${VERCEL_ENV:-}" != "preview" ]; then
 fi
 
 # A real event (docs/VERCEL-EVENT.md) deploys Production only.
-if [ "${KEVENOS_VERCEL_MODE:-}" = "event" ]; then
+if [ "${ROOMMARSHAL_VERCEL_MODE:-}" = "event" ]; then
   echo "Event mode builds Production only: skipping this preview."
   exit 0
 fi

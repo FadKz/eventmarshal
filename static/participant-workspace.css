@@ -15,7 +15,7 @@
 .participant-page .participant-tabs {
   margin-bottom: 0;
   position: sticky;
-  top: var(--kevenos-nav-height, 0px);
+  top: var(--roommarshal-nav-height, 0px);
   z-index: 3;
   box-shadow: 0 5px 14px #10253f1a;
 }
@@ -125,7 +125,7 @@
 }
 .participant-page .participant-materials .event-download :is(span,small) { font-weight: 500; }
 .participant-page .participant-day-guide li { margin-bottom: 9px; }
-.participant-page #team-nomination { scroll-margin-top: calc(var(--kevenos-nav-height, 0px) + 70px); }
+.participant-page #team-nomination { scroll-margin-top: calc(var(--roommarshal-nav-height, 0px) + 70px); }
 .participant-page .participant-score-bar { grid-column: 1 / -1; margin-bottom: 9px; }
 .participant-page .participant-score-bar progress { display: block; width: 100%; height: 8px; accent-color: var(--blue); }
 .participant-page .participant-result-status { display: inline-block; padding: 3px 9px; border-radius: 99px; color: var(--blue); background: var(--blue2); font-size: .82rem; font-weight: 750; }
@@ -244,7 +244,7 @@ body:has(.pitch-prep-dialog[open]){overflow:hidden}
  .participant-page .event-section { padding:18px; }
  .participant-page .participant-card-heading { gap:6px; }
  .participant-page .participant-step-tabs { gap:5px; }
- .participant-page #kevenos-nav .kevenos-nav-brand strong { font-size:1rem; }
+ .participant-page #roommarshal-nav .roommarshal-nav-brand strong { font-size:1rem; }
  .participant-page #team-worksheet .row .btn { flex:1; min-height:48px; }
  .participant-page .participant-step-controls .btn { min-height:48px; }
 }

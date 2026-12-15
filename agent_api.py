@@ -70,9 +70,9 @@ def authorized(principal, entry):
 def authenticate(headers):
     values = headers.get_all('Authorization') if hasattr(headers, 'get_all') else [headers.get('Authorization', '')]
     if len(values or []) != 1 or not re.fullmatch(r'Bearer [A-Za-z0-9_-]{40,256}', values[0]):
-        raise APIError('unauthorized', 'Use a dedicated KevenOS agent bearer.', 401)
+        raise APIError('unauthorized', 'Use a dedicated RoomMarshal agent bearer.', 401)
     token_digest = hashlib.sha256(values[0][7:].encode()).hexdigest()
-    filename = os.environ.get('KEVENOS_AGENT_PRINCIPALS_FILE', '')
+    filename = os.environ.get('ROOMMARSHAL_AGENT_PRINCIPALS_FILE', '')
     if not filename:
         raise APIError('agent_access_disabled', 'Agent access is not configured.', 503)
     try:
@@ -97,9 +97,9 @@ def authenticate(headers):
             if not isinstance(grant['scopes'], list) or not grant['scopes'] or not set(grant['scopes']) <= known_scopes: raise ValueError()
             if not isinstance(grant['workspaces'], list) or not grant['workspaces'] or not set(grant['workspaces']) <= {'live', 'rehearsal'}: raise ValueError()
             if hmac.compare_digest(digest, token_digest): found = grant
-        expected = (os.environ.get('KEVENOS_AGENT_REALM', 'event'),
-                    os.environ.get('KEVENOS_AGENT_PERSONA', 'operator'),
-                    os.environ.get('KEVENOS_AGENT_AUDIENCE', 'kevenos'))
+        expected = (os.environ.get('ROOMMARSHAL_AGENT_REALM', 'event'),
+                    os.environ.get('ROOMMARSHAL_AGENT_PERSONA', 'operator'),
+                    os.environ.get('ROOMMARSHAL_AGENT_AUDIENCE', 'roommarshal'))
         if found and (found.get('realm'), found.get('persona'), found.get('audience')) == expected and not found['revoked'] and found['expires_at'] > time.time():
             return {key: found[key] for key in ('id', 'label', 'scopes', 'workspaces', 'expires_at', 'realm', 'persona', 'audience')}
     except (OSError, ValueError, TypeError, KeyError):
@@ -328,7 +328,7 @@ def handle(s,h):
             with guard,s.LOCK:
                 response.update(metadata(s))
                 _audit(s,principal,action,status,request_id)
-        h.send(status,response,extra={'WWW-Authenticate':'Bearer realm="kevenos"'} if status==401 else None)
+        h.send(status,response,extra={'WWW-Authenticate':'Bearer realm="roommarshal"'} if status==401 else None)
     finally:
         s.REQUEST_AUTH.identity = None
     return True
@@ -348,7 +348,7 @@ def proxy_mcp(s,h):
         if h.headers.get('Transfer-Encoding'): raise APIError('invalid_request','Chunked request uploads are not accepted.')
         raw = h.rfile.read(length)
         headers = {k:h.headers[k] for k in ('Authorization','Content-Type','Accept','MCP-Protocol-Version','MCP-Session-Id') if h.headers.get(k)}
-        connection = http.client.HTTPConnection('127.0.0.1',int(os.environ.get('KEVENOS_MCP_PORT','8081')),timeout=120)
+        connection = http.client.HTTPConnection('127.0.0.1',int(os.environ.get('ROOMMARSHAL_MCP_PORT','8081')),timeout=120)
         connection.request('POST','/mcp',body=raw,headers=headers)
         response = connection.getresponse()
         data = response.read(4_100_001)
@@ -358,7 +358,7 @@ def proxy_mcp(s,h):
         extra = {k:response.getheader(k) for k in ('Mcp-Session-Id','MCP-Protocol-Version','WWW-Authenticate') if response.getheader(k)}
         h.send(response.status,data,content_type,extra)
     except APIError as error:
-        h.send(error.status,{'error':error.code,'message':error.message},extra={'WWW-Authenticate':'Bearer realm="kevenos"'} if error.status==401 else None)
+        h.send(error.status,{'error':error.code,'message':error.message},extra={'WWW-Authenticate':'Bearer realm="roommarshal"'} if error.status==401 else None)
     except (OSError,ValueError,http.client.HTTPException):
         h.send(503,{'error':'mcp_unavailable','message':'The MCP service is unavailable; retry reads after checking API status.'})
     finally:
@@ -392,6 +392,6 @@ def openapi(principal):
             else: schema = _envelope_schema(action)
             operation['requestBody'] = {'required':True,'content':{'application/json':{'schema':schema}}}
         paths[PREFIX+action] = {method:operation}
-    return {'openapi':'3.1.0','info':{'title':'KevenOS agent API','version':'1.0.0'},
-        'servers':[{'url':os.environ.get('KEVENOS_PUBLIC_URL', 'https://event.example.com')}], 'paths':paths,
+    return {'openapi':'3.1.0','info':{'title':'RoomMarshal agent API','version':'1.0.0'},
+        'servers':[{'url':os.environ.get('ROOMMARSHAL_PUBLIC_URL', 'https://event.example.com')}], 'paths':paths,
         'components':{'securitySchemes':{'AgentBearer':{'type':'http','scheme':'bearer','description':'Dedicated per-consumer vault bearer; browser credentials are refused.'}}}}

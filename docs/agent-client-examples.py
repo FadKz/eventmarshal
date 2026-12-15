@@ -1,4 +1,4 @@
-"""Read-only examples for a provisioned KevenOS agent credential."""
+"""Read-only examples for a provisioned RoomMarshal agent credential."""
 import argparse
 import asyncio
 import json
@@ -39,4 +39,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remote-mcp", action="store_true")
     args = parser.parse_args()
-    asyncio.run(inspect(os.environ.get("KEVENOS_AGENT_API_URL", DEFAULT_URL), args.remote_mcp))
+    asyncio.run(inspect(os.environ.get("ROOMMARSHAL_AGENT_API_URL", DEFAULT_URL), args.remote_mcp))

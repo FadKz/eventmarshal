@@ -8,7 +8,7 @@ test('Today offers only the action for the current event stage', t => {
   const dom = new JSDOM(html, {runScripts:'outside-only'});
   t.after(() => dom.window.close());
   const w = dom.window;
-  w.KEV = {profile:{isPreview:false}, esc:String, mmss:String};
+  w.RM = {profile:{isPreview:false}, esc:String, mmss:String};
   w.eval(readFileSync('static/participant-workspace.js','utf8'));
 
   const $ = id => w.document.getElementById(id);

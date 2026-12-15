@@ -72,7 +72,7 @@ class EventAccess(unittest.TestCase):
         S.CFG['guest_password']='SyntheticGuest8!'
         S.DB=S.open_db(str(Path(S.DATA)/'db'))
         S.CONTENT=S.bundled_content(); S.FAILS.clear()
-        env=patch.dict(os.environ,{'KEVENOS_HOSTED':'1','KEVENOS_GATEWAY_ENABLED':'0','KEVENOS_TRUST_CF_HEADERS':'1','KEVENOS_CF_LOCATION_HEADERS':'1'})
+        env=patch.dict(os.environ,{'ROOMMARSHAL_HOSTED':'1','ROOMMARSHAL_GATEWAY_ENABLED':'0','ROOMMARSHAL_TRUST_CF_HEADERS':'1','ROOMMARSHAL_CF_LOCATION_HEADERS':'1'})
         env.start(); self.addCleanup(env.stop)
         self.admin=self.login(S.CFG['password'],S.CFG['desk_pin'])
 
@@ -190,7 +190,7 @@ class EventAccess(unittest.TestCase):
         self.assertEqual(request('GET','/api/event',cookie=participant)[0],401)
 
     def test_unverified_city_headers_are_ignored_and_rate_limit_uses_client_ip(self):
-        with patch.dict(os.environ,{'KEVENOS_CF_LOCATION_HEADERS':'0'}):
+        with patch.dict(os.environ,{'ROOMMARSHAL_CF_LOCATION_HEADERS':'0'}):
             request('GET','/',headers={'CF-Ray':'fake','CF-Connecting-IP':'203.0.113.40','CF-IPCountry':'AE','CF-IPCity':'Spoofed'})
         _,r,_=request('GET','/api/admin/activity',cookie=self.admin)
         self.assertEqual(r['events'][0]['city'],'')

@@ -16,9 +16,9 @@
       return;
     }
     try {
-      sessionStorage.removeItem('kevenos:profile-token');
-      sessionStorage.removeItem('kevenos:profile-context');
-      if (result.session_changed) localStorage.setItem('kevenos:access-event', Date.now() + ':' + Math.random());
+      sessionStorage.removeItem('roommarshal:profile-token');
+      sessionStorage.removeItem('roommarshal:profile-context');
+      if (result.session_changed) localStorage.setItem('roommarshal:access-event', Date.now() + ':' + Math.random());
     } catch {}
     const session = await fetch('/api/access/me', {credentials: 'same-origin', cache: 'no-store'});
     if (!session.ok || (await session.json()).role !== 'participant') {

@@ -23,9 +23,9 @@ class DatabaseBackendConfigurationTests(unittest.TestCase):
         for name in ("postgres", "supabase"):
             with self.subTest(name=name):
                 config = self.resolve(
-                    KEVENOS_DB_BACKEND=name,
-                    KEVENOS_DATABASE_URL="postgresql://kevenos:secret@db.example/kevenos",
-                    KEVENOS_DB_SCHEMA_PREFIX="demo_1",
+                    ROOMMARSHAL_DB_BACKEND=name,
+                    ROOMMARSHAL_DATABASE_URL="postgresql://roommarshal:secret@db.example/roommarshal",
+                    ROOMMARSHAL_DB_SCHEMA_PREFIX="demo_1",
                 )
                 self.assertEqual(config.name, name)
                 self.assertEqual(config.schema_prefix, "demo_1")
@@ -34,17 +34,17 @@ class DatabaseBackendConfigurationTests(unittest.TestCase):
     def test_marketplace_and_conventional_postgres_url_names_are_supported(self):
         for key in ("POSTGRES_URL", "DATABASE_URL"):
             with self.subTest(key=key):
-                config = self.resolve(KEVENOS_DB_BACKEND="supabase", **{key: "postgresql://marketplace/db"})
+                config = self.resolve(ROOMMARSHAL_DB_BACKEND="supabase", **{key: "postgresql://marketplace/db"})
                 self.assertEqual(config.url, "postgresql://marketplace/db")
 
     def test_server_backends_fail_closed_without_a_postgres_url(self):
         from database import resolve_backend
 
         for values in (
-            {"KEVENOS_DB_BACKEND": "postgres"},
-            {"KEVENOS_DB_BACKEND": "supabase", "KEVENOS_DATABASE_URL": "sqlite:///tmp/demo.db"},
-            {"KEVENOS_DB_BACKEND": "unknown"},
-            {"KEVENOS_DB_BACKEND": "postgres", "KEVENOS_DB_SCHEMA_PREFIX": "not-safe!", "KEVENOS_DATABASE_URL": "postgres://db/app"},
+            {"ROOMMARSHAL_DB_BACKEND": "postgres"},
+            {"ROOMMARSHAL_DB_BACKEND": "supabase", "ROOMMARSHAL_DATABASE_URL": "sqlite:///tmp/demo.db"},
+            {"ROOMMARSHAL_DB_BACKEND": "unknown"},
+            {"ROOMMARSHAL_DB_BACKEND": "postgres", "ROOMMARSHAL_DB_SCHEMA_PREFIX": "not-safe!", "ROOMMARSHAL_DATABASE_URL": "postgres://db/app"},
         ):
             with self.subTest(values=values), self.assertRaises(ValueError):
                 resolve_backend(values)
@@ -52,9 +52,9 @@ class DatabaseBackendConfigurationTests(unittest.TestCase):
     def test_live_and_rehearsal_use_separate_server_schemas(self):
         from database import schema_for_path
 
-        root = Path("/tmp/kevenos/data")
-        self.assertEqual(schema_for_path(root / "judging.db", "kevenos"), "kevenos_live")
-        self.assertEqual(schema_for_path(root / "rehearsal" / "judging.db", "kevenos"), "kevenos_rehearsal")
+        root = Path("/tmp/roommarshal/data")
+        self.assertEqual(schema_for_path(root / "judging.db", "roommarshal"), "roommarshal_live")
+        self.assertEqual(schema_for_path(root / "rehearsal" / "judging.db", "roommarshal"), "roommarshal_rehearsal")
 
     def test_supabase_marketplace_metadata_is_not_passed_to_psycopg(self):
         from database import postgres_client_url
@@ -62,14 +62,14 @@ class DatabaseBackendConfigurationTests(unittest.TestCase):
         self.assertEqual(
             postgres_client_url(
                 "postgresql://user:secret@pooler.example/app?sslmode=require&supa=base-pooler.x&options=discarded",
-                "kevenos_live",
+                "roommarshal_live",
             ),
-            "postgresql://user:secret@pooler.example/app?sslmode=require&options=-csearch_path%3Dkevenos_live",
+            "postgresql://user:secret@pooler.example/app?sslmode=require&options=-csearch_path%3Droommarshal_live",
         )
 
 
 class PostgresDialectTests(unittest.TestCase):
-    def test_translates_the_sqlite_constructs_used_by_kevenos(self):
+    def test_translates_the_sqlite_constructs_used_by_roommarshal(self):
         from database import postgres_sql
 
         self.assertEqual(postgres_sql("SELECT * FROM kv WHERE k=?"), "SELECT * FROM kv WHERE k=%s")
@@ -191,7 +191,7 @@ class PostgresConnectionLockTests(unittest.TestCase):
         import database
         self.database = database
         self.raw = RawConnection()
-        self.connection = database.PostgresConnection(self.raw, "kevenos_live", "postgres")
+        self.connection = database.PostgresConnection(self.raw, "roommarshal_live", "postgres")
 
     def free_for_other_threads(self, timeout=2.0):
         outcome = []
@@ -268,7 +268,7 @@ class TimestampConversionTests(unittest.TestCase):
         import database
         self.database, self.psycopg = database, psycopg
         self.raw = RawConnection()
-        self.connection = database.PostgresConnection(self.raw, "kevenos_live", "postgres")
+        self.connection = database.PostgresConnection(self.raw, "roommarshal_live", "postgres")
 
     def columns(self, *pairs):
         return ("pg_attribute", (("relname", "attname"), list(pairs)))

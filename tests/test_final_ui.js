@@ -33,7 +33,7 @@ async function load(file,pathname, overrides={}, hall=false) {
     '/api/sync':{mode:'self',assignment:{kind:'final',pair:1,round:0,info:team},scenario:'S1',clock,final,submitted:false,versions:state.versions,has_next:false},...overrides
   };
   const dom=new JSDOM(html,{url:'https://example.test'+pathname,runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
-    w.localStorage.setItem('kevenos:token:judge:1','fixture');w.localStorage.setItem('kevenos:judge-identity:1',JSON.stringify({name:'Judge A',key:'fixture'}));
+    w.localStorage.setItem('roommarshal:token:judge:1','fixture');w.localStorage.setItem('roommarshal:judge-identity:1',JSON.stringify({name:'Judge A',key:'fixture'}));
     w.matchMedia=q=>({matches:hall && q.includes('aspect-ratio'),addEventListener:()=>{}});
     w.ResizeObserver=class{observe(){} unobserve(){} disconnect(){}};
     if(hall===true)w.PitchHall={show:data=>{w.hallData=data;},clear:()=>{}};
@@ -47,7 +47,7 @@ const text = d=>d.window.document.body.textContent;
 const $ = (d,s)=>d.window.document.querySelector(s);
 const test=async(name,fn)=>{try{await fn();console.log('PASS '+name);}catch(e){console.error('FAIL '+name+' :: '+e.message);process.exitCode=1;}};
 (async()=>{
-  await test('all team members appear in shared labels',async()=>{const d=await load('board.html','/board');assert.equal(d.window.eval('KEV.members('+JSON.stringify(team)+')'),'Alex, Sam and Jo');d.window.close();});
+  await test('all team members appear in shared labels',async()=>{const d=await load('board.html','/board');assert.equal(d.window.eval('RM.members('+JSON.stringify(team)+')'),'Alex, Sam and Jo');d.window.close();});
   await test('Judge Final uses the original case and identifies the finalist',async()=>{const d=await load('judge.html','/judge/1');assert(text(d).includes('Finalist 1 of 2'));assert(text(d).includes('Team 1'));d.window.document.getElementById('bcustomer').click();assert(text(d).includes(content.scenarios[0].name));assert(!d.window.document.getElementById('sheet').textContent.includes('Saffron Table Group'));d.window.close();});
   await test('Judge is parked after publication',async()=>{const f={...final,status:'completed',published:true,can_submit:false};const j={...clone(state),assignment:{kind:'final',pair:1,round:0,info:team},scenario:'S1',final:f,submitted:true};const d=await load('judge.html','/judge/1',{'/api/sync':j});assert(text(d).includes('Judging complete'));assert(d.window.document.getElementById('bar').hidden);d.window.close();});
   await test('Desk shows configured panel receipts and blocks incomplete handover',async()=>{const d=await load('desk.html','/scoring#final');assert(text(d).includes('1 / 3'));assert(text(d).includes('Judge B'));assert(d.window.document.getElementById('fnext').disabled);assert(!text(d).includes('Saffron Table Group'));d.window.close();});

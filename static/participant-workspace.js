@@ -23,7 +23,7 @@ window.ParticipantWorkspace = (() => {
     if (action?.code === 'program' && update.program?.scene === 'prep') return 'prepare';
     return null;
   }
-  const writeDisabled = () => KEV.profile.isPreview || KEV.workspaceChanging;
+  const writeDisabled = () => RM.profile.isPreview || RM.workspaceChanging;
   let data, state, selected = 0, panel = 'today', focus = false, enteredLive = false;
   let connected = false, clockReceived = 0, worksheetBusy = false, nominationBusy = false;
   let stepDrafts = {}, nominationDraft, nominationConflict = false, worksheetError = '', nominationError = '';
@@ -99,7 +99,7 @@ window.ParticipantWorkspace = (() => {
     const label = current ? clockLabel[clock.phase] || 'Pitch' : '';
     const finished = ['finished', 'submitted', 'final_submitted', 'final_review', 'final_complete'].includes(action.code);
     const finalFeedback = action.code === 'final_feedback';
-    const countdown = connected && current ? KEV.mmss(Math.ceil(remaining)) : '';
+    const countdown = connected && current ? RM.mmss(Math.ceil(remaining)) : '';
     text('focus-clock', countdown || '–:––');
     text('focus-phase', current ? (clock.kind === 'final' ? 'Final · ' : '') + label
       : finalFeedback ? 'Final · Feedback' : finished ? 'Pitch complete' : 'Waiting for the start signal');
@@ -190,13 +190,13 @@ window.ParticipantWorkspace = (() => {
     }
     const caps = [30, 20, 30, 20];
     html('private-preliminary-body', '<p class="participant-result-status">Released to your team</p><p class="participant-points">' +
-      KEV.esc(result.total) + ' points</p><div class="participant-feedback"><h3>From your judge</h3><p>' + KEV.esc(result.feedback) +
+      RM.esc(result.total) + ' points</p><div class="participant-feedback"><h3>From your judge</h3><p>' + RM.esc(result.feedback) +
       '</p></div><h3>Score breakdown</h3><dl class="participant-breakdown">' +
-      steps.map((step, index) => '<div><dt>' + step[1] + '</dt><dd>' + KEV.esc(result.groups[index]) + ' / ' + caps[index] + '</dd>' +
+      steps.map((step, index) => '<div><dt>' + step[1] + '</dt><dd>' + RM.esc(result.groups[index]) + ' / ' + caps[index] + '</dd>' +
         '<dd class="participant-score-bar"><progress aria-label="' + step[1] + '" max="' + caps[index] +
-        '" value="' + KEV.esc(result.groups[index]) + '"></progress></dd></div>').join('') +
-      '<div><dt>Bonus</dt><dd>+' + KEV.esc(result.bonus) + '</dd></div></dl><p class="small mut">Released ' +
-      KEV.esc(time(result.released_at)) + '</p>');
+        '" value="' + RM.esc(result.groups[index]) + '"></progress></dd></div>').join('') +
+      '<div><dt>Bonus</dt><dd>+' + RM.esc(result.bonus) + '</dd></div></dl><p class="small mut">Released ' +
+      RM.esc(time(result.released_at)) + '</p>');
   }
 
   function receive(update) {
@@ -240,8 +240,8 @@ window.ParticipantWorkspace = (() => {
     $('team-actions').hidden = !resultsAvailable && !data.nomination.open;
     text('open-team-nominations', data.nomination.submitted_at ? 'Review your customer nominations' : 'Nominate your three customers');
     html('team-news', data.news.map(item => '<li><time datetime="' + new Date(item.at * 1000).toISOString() + '">' +
-      KEV.esc(time(item.at)) + '</time>' + (item.pinned ? '<strong> · Pinned</strong>' : '') +
-      '<p>' + KEV.esc(item.text) + '</p></li>').join(''));
+      RM.esc(time(item.at)) + '</time>' + (item.pinned ? '<strong> · Pinned</strong>' : '') +
+      '<p>' + RM.esc(item.text) + '</p></li>').join(''));
     $('result-card').hidden = state.result?.kind !== 'final';
     renderResults();
     renderWorksheet();
@@ -346,7 +346,7 @@ window.ParticipantWorkspace = (() => {
     const guard = generation;
     worksheetBusy = true; worksheetError = ''; renderWorksheet();
     try {
-      const saved = await KEV.api(endpoint, {body: {action: 'save_step', team: data.team, step: key, ...draft}});
+      const saved = await RM.api(endpoint, {body: {action: 'save_step', team: data.team, step: key, ...draft}});
       if (guard !== generation) return;
       if ((data.steps[key]?.revision || 0) <= saved.step.revision) data.steps[key] = saved.step;
       if (stepDrafts[key] === draft) delete stepDrafts[key];
@@ -378,7 +378,7 @@ window.ParticipantWorkspace = (() => {
     const guard = generation;
     nominationBusy = true; nominationError = ''; renderNominations();
     try {
-      const saved = await KEV.api(endpoint, {body: {action, team: data.team, revision: draft.revision, companies: draft.companies}});
+      const saved = await RM.api(endpoint, {body: {action, team: data.team, revision: draft.revision, companies: draft.companies}});
       if (guard !== generation) return;
       if (data.nomination.revision <= saved.nomination.revision) data.nomination = saved.nomination;
       if (nominationDraft === draft) nominationDraft = null;

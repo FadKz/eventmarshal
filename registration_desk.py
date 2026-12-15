@@ -20,7 +20,7 @@ class Conflict(ValueError):
 
 LOCAL_HOST = re.compile(r'(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?', re.I)
 NO_ADDRESS = ('QR sign-in needs the https:// address attendees open on their phones. '
-              'Set KEVENOS_PUBLIC_URL, restart, and generate the code again.')
+              'Set ROOMMARSHAL_PUBLIC_URL, restart, and generate the code again.')
 BAD_ADDRESS = public_origin.HTTPS_REQUIRED
 
 

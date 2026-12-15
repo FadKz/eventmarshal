@@ -76,7 +76,7 @@
 
   function start(kind, root, get, post) {
     clear();
-    view = {kind, root, get, post, serial: 0, lastRead: -Infinity, preview: Boolean(window.KEV?.profile?.isPreview)};
+    view = {kind, root, get, post, serial: 0, lastRead: -Infinity, preview: Boolean(window.RM?.profile?.isPreview)};
     if (kind === 'desk') {
       view.notice = status('status', 'audience-receipt');
       view.error = status('alert', 'audience-error');
@@ -126,7 +126,7 @@
     view.serial++;
     view.request?.abort();
     view.root.hidden = true;
-    window.KEV?.messages?.replace('audience', []);
+    window.RM?.messages?.replace('audience', []);
   }
 
   function participant(root, api) {
@@ -577,7 +577,7 @@
     const {packs} = state.data;
     const current = packs.filter(pack => pack.status === 'live');
     const history = packs.filter(pack => pack.status === 'closed').reverse();
-    window.KEV?.messages?.replace('audience', [
+    window.RM?.messages?.replace('audience', [
       ...current.map(pack=>{
         const next = pack.questions.find(question=>!Object.hasOwn(pack.answers || {},question.id));
         return {id:'audience:'+pack.id,title:next?.prompt || pack.title,label:'Audience question',
