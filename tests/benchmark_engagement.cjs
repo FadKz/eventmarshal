@@ -32,7 +32,7 @@ function percentile(values, p) { return values.slice().sort((a,b) => a-b)[Math.c
     await fs.writeFile(path.join(secrets,name), value, {mode:0o600});
   const address = `http://127.0.0.1:${await port()}`;
   const app = spawn(process.env.KEVENOS_TEST_PYTHON || 'python3', ['server.py','--host','127.0.0.1','--port',address.split(':').at(-1),'--mode','self'],
-    {cwd:root, env:{PATH:process.env.PATH, KEVENOS_DATA:data, KEVENOS_HOSTED:'1', KEVENOS_SECRETS_DIR:secrets,
+    {cwd:root, env:{PATH:process.env.PATH, KEVENOS_DATA:data, KEVENOS_HOSTED:'1', KEVENOS_PUBLIC_URL:address, KEVENOS_SECRETS_DIR:secrets,
       KEVENOS_ENGAGEMENT_V2:'1', KEVENOS_ENGAGEMENT_AI_ENABLED:'0', KEVENOS_GATEWAY_ENABLED:'0',
       KEVENOS_SMTP_ENABLED:'0', KEVENOS_ASSISTANT_ENABLED:'0', KEVENOS_DB_BACKEND:'sqlite', TZ:'UTC'},
       stdio:['ignore','ignore','pipe']});

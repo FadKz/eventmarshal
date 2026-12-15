@@ -30,7 +30,7 @@ async function port() {
     await fs.writeFile(path.join(secretDir,name), value, {mode:0o600});
   const address = 'http://localhost:' + await port();
   const app = spawn(process.env.KEVENOS_TEST_PYTHON || 'python3', ['server.py','--host','127.0.0.1','--port',address.split(':').at(-1),'--mode','self'],
-    {cwd:root, env:{PATH:process.env.PATH, KEVENOS_DB_BACKEND:'sqlite', KEVENOS_DATA:data, KEVENOS_HOSTED:'1', KEVENOS_SECRETS_DIR:secretDir,
+    {cwd:root, env:{PATH:process.env.PATH, KEVENOS_DB_BACKEND:'sqlite', KEVENOS_DATA:data, KEVENOS_HOSTED:'1', KEVENOS_PUBLIC_URL:address, KEVENOS_SECRETS_DIR:secretDir,
       KEVENOS_ENGAGEMENT_V2:'1', KEVENOS_ENGAGEMENT_AI_ENABLED:'0', KEVENOS_GATEWAY_ENABLED:'0', KEVENOS_SMTP_ENABLED:'0', KEVENOS_ASSISTANT_ENABLED:'0', TZ:'UTC'},
       stdio:['ignore','ignore','pipe']});
   let serverErrors = '';
@@ -59,11 +59,20 @@ async function port() {
       return {context,page,api};
     }
     const admin = await session('admin', adminPassword);
-    await admin.api('/api/admin/credentials', {action:'create',role:'desk',label:'Synthetic organizer',password:deskPassword});
+    // Hosted staff choose their own password through an invite; Admin never issues one.
+    async function invitedStaff(label, grants, password, extra={}) {
+      const created = await admin.api('/api/admin/credentials', {action:'create-staff', label, grants, ...extra});
+      const {url} = await admin.api('/api/admin/accounts/invite', {id:created.credential.id});
+      const token = new URL(url).hash.split('invite=')[1];
+      const context = await browser.newContext();
+      const accepted = await context.request.post(address + '/api/access/invite/accept', {data:{token,password}});
+      assert.equal(accepted.status(), 200, label + ' invite ' + await accepted.text());
+      await context.close();
+    }
+    await invitedStaff('Synthetic organizer', [{role:'organizer'}], deskPassword);
     await admin.api('/api/admin/workspace', {mode:'rehearsal',confirm:'REHEARSAL'});
     const operatorPassword = 'Synthetic-Engagement-Operator9!';
-    await admin.api('/api/admin/credentials', {action:'create-staff',label:'Synthetic Operator',
-      password:operatorPassword, grants:[{role:'operator'}], confirm_shared_roles:true});
+    await invitedStaff('Synthetic Operator', [{role:'operator'}], operatorPassword, {confirm_shared_roles:true});
     const operator = await session('operator', operatorPassword, {viewport:{width:390,height:844}});
     await admin.page.goto(address+'/admin#system');
     const settings = admin.page.locator('#engagement-settings');
@@ -84,8 +93,10 @@ async function port() {
     const phone1 = await session('participant', await issue('participant','Alex',{pair:1,member:1}), devices['iPhone 13']);
     const phone2 = await session('participant', await issue('participant','Sam',{pair:2,member:1}), devices['Pixel 7']);
     const guest = await session('guest', guestPassword, devices['iPad Pro 11']);
-    const judge = await session('judge', await issue('judge','Judge',{station:1}), {viewport:{width:1024,height:768}});
-    const desk = await session('desk', deskPassword);
+    const judgePassword = 'Synthetic-Engagement-Judge9!';
+    await invitedStaff('Judge', [{role:'judge', station:1}], judgePassword);
+    const judge = await session('judge', judgePassword, {viewport:{width:1024,height:768}});
+    const desk = await session('organizer', deskPassword);
     const hall = await browser.newContext({viewport:{width:1920,height:1080}, reducedMotion:'reduce'});
     const tv = await hall.newPage(); tv.on('pageerror', error => errors.push(error.message));
     const key = (await admin.api('/api/desk/state')).view_key;
