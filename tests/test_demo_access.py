@@ -111,6 +111,22 @@ class DisposableDemoAccessTests(unittest.TestCase):
         self.assertEqual(status, 200, body)
         self.assertEqual(body['role'], 'participant')
 
+    def test_demo_logins_stop_working_once_demo_passwords_are_off(self):
+        status, body, cookies = request('POST', '/api/access/login', {'password': 'organizer'})
+        self.assertEqual(status, 200, body)
+        with patch.dict(os.environ, {'KEVENOS_DEMO_ROLE_PASSWORDS': ''}):
+            S.event_access.seed_demo_roles(S)
+            status, body, _ = request('POST', '/api/access/login', {'password': 'organizer'})
+            self.assertNotEqual(status, 200, body)
+            self.assertFalse(S.AUTH_DB.execute(
+                "SELECT 1 FROM access_credentials WHERE id LIKE 'demo-%' AND active=1").fetchone())
+            self.assertFalse(S.AUTH_DB.execute(
+                "SELECT 1 FROM role_sessions r JOIN access_credentials c ON c.id=r.credential_id "
+                "WHERE c.id LIKE 'demo-%'").fetchone())
+        S.event_access.seed_demo_roles(S)
+        status, body, _ = request('POST', '/api/access/login', {'password': 'organizer'})
+        self.assertEqual(status, 200, body)
+
 
 if __name__ == '__main__':
     unittest.main()

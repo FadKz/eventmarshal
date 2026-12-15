@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+import sys
 import database
 import time
 from urllib.parse import unquote, urlparse
@@ -288,9 +289,26 @@ def create_credential(s, role, label, pair=0, member=0, password=None, cid=None,
     return {'credential':row,'password':password}
 
 
+def retire_demo_roles(s):
+    """Outside the demo, role-named logins left by an earlier demo start stop working."""
+    db = auth_db(s)
+    with s.LOCK:
+        if not db.execute("SELECT 1 FROM access_credentials WHERE id LIKE 'demo-%' AND active=1").fetchone():
+            return
+    with s.LOCK, db:
+        rows = db.execute("SELECT id,account_id FROM access_credentials WHERE id LIKE 'demo-%' AND active=1").fetchall()
+        for row in rows:
+            if row['account_id']:
+                event_roles.revoke_sessions(db, row['account_id'])
+            db.execute('UPDATE access_credentials SET active=0,revision=revision+1 WHERE id=?', (row['id'],))
+    if rows and s.hosted():
+        print('KevenOS: turned off %d role-named demo login(s); demo passwords are off.' % len(rows), file=sys.stderr, flush=True)
+
+
 def seed_demo_roles(s):
     """Create documented synthetic role logins only in the disposable demo."""
     if not _demo_passwords():
+        retire_demo_roles(s)
         return
     roles = _demo_roles(s)
     db = auth_db(s)

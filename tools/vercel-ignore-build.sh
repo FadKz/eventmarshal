@@ -13,6 +13,12 @@ if [ "${VERCEL_ENV:-}" != "preview" ]; then
   exit 1
 fi
 
+# A real event (docs/VERCEL-EVENT.md) deploys Production only.
+if [ "${KEVENOS_VERCEL_MODE:-}" = "event" ]; then
+  echo "Event mode builds Production only: skipping this preview."
+  exit 0
+fi
+
 # VERCEL_GIT_PREVIOUS_SHA is the last successful deployment of this branch, so
 # the diff covers every commit since the preview that is currently live. Without
 # it (first push of a branch, or the commit is outside the shallow checkout) we

@@ -24,7 +24,8 @@ dedicated PostgreSQL/Supabase project is supported for real deployments.
 ## Git deployment
 
 - Git source: `https://github.com/FadKz/kevenos`
-- Production URL: `https://kevenos-demo.vercel.app`
+- Production URL: the project's custom domain, also set as `KEVENOS_PUBLIC_URL`
+  for Production. `https://kevenos-demo.vercel.app` keeps working.
 - Production branch: `main`
 - Container target: `Dockerfile.vercel`
 - Compute region: `dub1`, alongside the current demo database in `eu-west-1`.
@@ -44,11 +45,22 @@ never committed:
 - `KEVENOS_DB_BACKEND=supabase`
 - `POSTGRES_URL` (injected by the Supabase Marketplace integration)
 - `KEVENOS_DB_SCHEMA_PREFIX` (Production schema prefix)
+- `KEVENOS_PUBLIC_URL` (Production only): the `https://` custom domain
+
+`KEVENOS_VERCEL_MODE` stays unset (or `demo`) on this project.
 
 `tools/vercel_entrypoint.py` validates all four values before writing anything,
 projects them into mode-0600 files under `/tmp`, removes the values from the
 application environment, adopts Vercel's assigned `$PORT`, and starts the app
 in hosted Rehearsal mode.
+
+## Address and passkeys
+
+Passkeys and sign-in links are tied to one hostname. Production uses
+`KEVENOS_PUBLIC_URL` when it is set, otherwise Vercel's stable production
+domain (`VERCEL_PROJECT_PRODUCTION_URL`). It never uses the per-deployment
+`VERCEL_URL`, which changes on every deploy. A changed `KEVENOS_PUBLIC_URL`
+takes effect at the next deployment.
 
 Preview deployments require Vercel's full Git commit SHA and use a schema
 prefix derived from it, overriding the configured prefix. This keeps Preview
@@ -71,12 +83,16 @@ newer sign-in methods inactive:
   Admin passkey requirement stays off without them.
 - Do not configure single sign-on (`KEVENOS_OIDC_*`).
 
-Passkeys work on the demo's own hostname. A passkey saved on Production does not
-work on a Preview URL, and the reverse is also true. Preview data is disposable anyway.
+The demo image refuses to start when any of these, or `KEVENOS_SMTP_ENABLED=1`,
+is set, and points to event mode instead.
 
-`tools/vercel_entrypoint.py` is only for this demo. Run a real event as described in
-[SELF-HOSTING.md](SELF-HOSTING.md), where mail, the first Admin and single sign-on
-can be configured.
+Passkeys work on the demo's custom domain. A passkey saved there does not work
+on `kevenos-demo.vercel.app` or on a Preview URL, and the reverse is also true.
+Each Preview uses its own deployment address. Preview data is disposable anyway.
+
+To run a real event on Vercel, use event mode as described in
+[VERCEL-EVENT.md](VERCEL-EVENT.md), or self-host as described in
+[SELF-HOSTING.md](SELF-HOSTING.md).
 
 ## Preview builds and registry capacity
 

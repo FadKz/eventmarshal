@@ -1,0 +1,137 @@
+# Running a real event on Vercel
+
+This guide is for anyone, person or AI agent, who wants to host their own
+KevenOS event on their own Vercel account. It uses the same container image as
+the public demo (`Dockerfile.vercel`) in **event mode**. To run on your own
+server instead, follow [SELF-HOSTING.md](SELF-HOSTING.md).
+
+Event mode differs from the demo in four ways:
+
+- It needs your own `https://` domain. Passkeys, single sign-on and every
+  emailed link are tied to that one hostname, so the changing `*.vercel.app`
+  deployment addresses are never used.
+- It needs a PostgreSQL or Supabase database. Vercel containers lose local
+  files whenever they stop, so SQLite is refused.
+- It keeps the event in Live once you switch to it. Cold starts and new
+  instances don't move it back to Rehearsal.
+- It has no role-named passwords. Any left in the database by an earlier demo
+  start are turned off. Mail and single sign-on work when you set them up.
+
+The demo refuses to start with real-event settings (`KEVENOS_ADMIN_EMAIL`,
+`KEVENOS_ADMIN_RECOVERY`, mail or single sign-on), so a project that forgot
+`KEVENOS_VERCEL_MODE=event` fails at start instead of running as a demo.
+
+Push notifications, the AI gateway and the assistant stay off on Vercel,
+because they need sidecars or long-running background work.
+
+## What you need
+
+- A Vercel account that can deploy containers.
+- A domain or subdomain you control, such as `event.example.org`.
+- A PostgreSQL database. The simplest choice is the Supabase integration from
+  the Vercel Marketplace. Any PostgreSQL server reachable over TLS works too.
+- Optional: an SMTP provider for invites and sign-in emails ([MAIL.md](MAIL.md)).
+- Optional: Google, Microsoft Entra or Authentik for single sign-on ([SSO.md](SSO.md)).
+
+## Steps
+
+1. **Create the project.** Fork or import this repository into a new Vercel
+   project. Don't reuse the demo's project or database. Set the container
+   target to `Dockerfile.vercel` and choose a compute region close to your
+   database.
+2. **Connect the domain.** In the project, open Settings → Domains, add your
+   domain and create the DNS record Vercel shows you. On Cloudflare, set the
+   record to **DNS only** (grey cloud) so Vercel can issue the certificate.
+   Wait until Vercel shows the domain as valid. Then edit the project's
+   `*.vercel.app` production domain and redirect it to your domain, so people
+   only ever use the address their passkeys belong to.
+3. **Connect the database.** Add the Supabase integration to the project, which
+   injects `POSTGRES_URL`, or set `KEVENOS_DATABASE_URL` to your own
+   `postgresql://` URL.
+4. **Set the environment variables** below. Mark the secret ones as sensitive.
+   Set `KEVENOS_VERCEL_MODE` for **all** environments: with it, Preview builds
+   are skipped, and the image refuses to start as a Preview, so no Preview ever
+   touches the event's data or secrets. Set everything else for Production.
+5. **Keep Deployment Protection on.** In Settings → Deployment Protection, keep
+   Vercel Authentication on (Standard Protection). Every deployment also has
+   its own `*.vercel.app` address that reaches the same database, and this
+   keeps those addresses private to your Vercel team.
+6. **Deploy** from the production branch.
+7. **Create the first Admin.** Open `https://<your domain>/healthz` once so a
+   container starts, then open the project's runtime logs in Vercel and find
+   the line starting with `KevenOS admin setup:`. With mail set up, the
+   link is also emailed to `KEVENOS_ADMIN_EMAIL`. Open the link on your domain
+   and save a passkey. From then on, `KEVENOS_PASSWORD` stops working and the
+   Admin signs in with the passkey. Details are in [ADMIN-SETUP.md](ADMIN-SETUP.md).
+8. **Invite your team** from the Admin dashboard ([INVITES.md](INVITES.md)).
+   A new event starts in Live. Switch to Rehearsal to practise, then back to
+   Live on event day.
+
+## Environment variables
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `KEVENOS_VERCEL_MODE` | Yes, all environments | `event` |
+| `KEVENOS_PUBLIC_URL` | Yes | `https://` plus your domain, such as `https://event.example.org`. No path. |
+| `KEVENOS_ADMIN_EMAIL` | Yes | The first Admin's email address |
+| `KEVENOS_DB_BACKEND` | Yes | `supabase` with the Supabase integration, otherwise `postgres` |
+| `KEVENOS_DATABASE_URL` | Unless `POSTGRES_URL` is injected | `postgresql://…` |
+| `KEVENOS_DB_SCHEMA_PREFIX` | No | Schema name prefix, default `kevenos` |
+| `KEVENOS_PASSWORD` | Yes, sensitive | Long random value. Owner sign-in until the first Admin saves a passkey. |
+| `KEVENOS_GUEST_PASSWORD` | Yes, sensitive | Long random value |
+| `KEVENOS_VIEW_KEY` | Yes, sensitive | Long random value |
+| `KEVENOS_SESSION_SECRET` | Yes, sensitive | Long random value. Changing it signs everyone out. |
+| `KEVENOS_ADMIN_NAME` | No | The first Admin's display name |
+| `KEVENOS_ADMIN_RECOVERY` | Only to recover | See "Recovering Admin access" below |
+
+A long random value can come from `openssl rand -base64 32`.
+
+**Mail (optional).** Vercel can't run the mail relay sidecar, so use a direct
+connection: `KEVENOS_SMTP_ENABLED=1`, `KEVENOS_SMTP_TRANSPORT=smtp`,
+`KEVENOS_SMTP_HOST`, `KEVENOS_SMTP_PORT` (587, 2525 or 465),
+`KEVENOS_SMTP_USERNAME`, `KEVENOS_MAIL_SENDER`, `KEVENOS_MAIL_HELO`,
+`KEVENOS_MAIL_ID_DOMAIN` and the sensitive `KEVENOS_SMTP_PASSWORD`. The
+container starts only if the transport is `smtp`.
+
+**Single sign-on (optional).** Set the `KEVENOS_OIDC_*` client IDs from
+[SSO.md](SSO.md), and the client secrets `KEVENOS_OIDC_GOOGLE_CLIENT_SECRET`,
+`KEVENOS_OIDC_ENTRA_CLIENT_SECRET` or `KEVENOS_OIDC_AUTHENTIK_CLIENT_SECRET` as
+sensitive variables. Register this redirect URI with the provider:
+`https://<your domain>/api/access/oidc/callback`.
+
+The image writes each secret to a private file at start and removes it from
+the application's environment, as the demo does. It also removes keys that
+integrations inject but KevenOS never uses, such as the Supabase service-role
+key. The database URL stays, because the application connects with it.
+
+## Recovering Admin access
+
+Set `KEVENOS_ADMIN_RECOVERY` to a new random value of at least 16 characters,
+keep `KEVENOS_ADMIN_EMAIL` set to the Admin to recover, and redeploy. Vercel
+applies changed variables only to a new deployment. A fresh setup link then
+appears in the runtime logs, and is also emailed if mail is set up. Event data
+is not touched. See [ADMIN-SETUP.md](ADMIN-SETUP.md).
+
+## Changing the domain
+
+Passkeys belong to the hostname they were saved on. If you move the event to
+another domain, update `KEVENOS_PUBLIC_URL` and redeploy. Everyone then signs
+in another way (invite, email code, single sign-on or password) and adds a new
+passkey. Admins recover through `KEVENOS_ADMIN_RECOVERY`.
+
+## Verify
+
+1. `https://<your domain>/healthz` returns HTTP 200 with `{"ok": true}`.
+2. The runtime log shows `Address   https://<your domain>` and no
+   `KevenOS cannot start` line.
+3. The role-named demo passwords (`admin`, `organizer`, …) are refused.
+4. After switching to Live, redeploying keeps the event in Live.
+
+## Backups and rollback
+
+Event data lives only in the database. Use your database provider's backups,
+for example Supabase point-in-time recovery, and take one before event day.
+Roll back the application with Vercel's deployment history, but never run an
+older image against a database that a newer release has migrated. The
+application refuses to start on a newer database schema; restore the matching
+database backup first.
