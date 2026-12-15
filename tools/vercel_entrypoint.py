@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import sys
+from urllib.parse import urlsplit
 from typing import MutableMapping
 
 
@@ -37,6 +38,24 @@ OPTIONAL_EVENT_SECRETS = (
 # Demo-only switches that must never reach a real event.
 DEMO_ONLY = ("KEVENOS_DEMO_ROLE_PASSWORDS", "KEVENOS_STABLE_DEMO_CONTEXT")
 
+# Settings that only make sense for a real event. The demo refuses to start with
+# them, so a real event that forgot KEVENOS_VERCEL_MODE=event never runs as a demo.
+EVENT_ONLY = ("KEVENOS_ADMIN_EMAIL", "KEVENOS_ADMIN_RECOVERY")
+
+# Values the application never reads from its environment. Vercel integrations
+# (Supabase) and unused optional features may still inject them.
+NEVER_IN_ENVIRONMENT = (
+    "KEVENOS_AI_API_KEY",
+    "KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY",
+    "KEVENOS_ASSISTANT_CALLER_TOKEN",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_SECRET_KEY",
+    "SUPABASE_JWT_SECRET",
+    "POSTGRES_PASSWORD",
+    "POSTGRES_PRISMA_URL",
+    "POSTGRES_URL_NON_POOLING",
+)
+
 MODES = ("demo", "event")
 
 
@@ -55,9 +74,11 @@ def public_url(environment: MutableMapping[str, str], mode: str) -> str:
     """
     explicit = (environment.get("KEVENOS_PUBLIC_URL") or "").strip()
     if mode == "event":
-        if not explicit.startswith("https://"):
+        parts = urlsplit(explicit)
+        if (parts.scheme != "https" or not parts.hostname or parts.path not in ("", "/")
+                or parts.query or parts.fragment):
             raise RuntimeError(
-                "Event mode needs KEVENOS_PUBLIC_URL set to the event's own https:// domain "
+                "Event mode needs KEVENOS_PUBLIC_URL set to the event's own https:// domain with no path "
                 "(for example https://event.example.org). Passkeys and sign-in links are tied to it.")
         return explicit.rstrip("/")
     if environment.get("VERCEL_ENV") == "preview":
@@ -67,7 +88,23 @@ def public_url(environment: MutableMapping[str, str], mode: str) -> str:
     return _https(host).rstrip("/") if host else ""
 
 
+def _check_demo(environment: MutableMapping[str, str]) -> None:
+    present = [name for name in EVENT_ONLY if (environment.get(name) or "").strip()]
+    present += sorted(name for name, value in environment.items() if name.startswith("KEVENOS_OIDC_") and value)
+    if environment.get("KEVENOS_SMTP_ENABLED") == "1":
+        present.append("KEVENOS_SMTP_ENABLED")
+    if present:
+        raise RuntimeError(
+            "This looks like a real event (%s is set) but KEVENOS_VERCEL_MODE is not event. "
+            "Set KEVENOS_VERCEL_MODE=event (docs/VERCEL-EVENT.md); the demo never uses these settings."
+            % ", ".join(present))
+
+
 def _check_event(environment: MutableMapping[str, str]) -> None:
+    if not (environment.get("KEVENOS_ADMIN_EMAIL") or "").strip():
+        raise RuntimeError(
+            "Event mode needs KEVENOS_ADMIN_EMAIL, the first Admin's address. "
+            "It issues the setup link and retires the owner password once an Admin has a passkey.")
     if environment.get("VERCEL_ENV") == "preview":
         raise RuntimeError(
             "Event mode runs on Production only. Turn off Preview deployments for this project "
@@ -95,7 +132,9 @@ def prepare(environment: MutableMapping[str, str], scratch: Path = Path("/tmp/ke
 
     if mode == "event":
         _check_event(environment)
-    elif environment.get('VERCEL_ENV') == 'preview':
+    else:
+        _check_demo(environment)
+    if mode == "demo" and environment.get('VERCEL_ENV') == 'preview':
         commit = environment.get('VERCEL_GIT_COMMIT_SHA', '')
         if not re.fullmatch(r'[0-9a-fA-F]{40}', commit):
             raise RuntimeError('Preview requires a full VERCEL_GIT_COMMIT_SHA for database isolation.')
@@ -112,6 +151,8 @@ def prepare(environment: MutableMapping[str, str], scratch: Path = Path("/tmp/ke
     data_dir.chmod(0o700)
 
     projected = SECRET_NAMES + (OPTIONAL_EVENT_SECRETS if mode == "event" else ())
+    for name in NEVER_IN_ENVIRONMENT + (() if mode == "event" else OPTIONAL_EVENT_SECRETS):
+        environment.pop(name, None)
     for name in projected:
         value = environment.pop(name, "")
         if not value:

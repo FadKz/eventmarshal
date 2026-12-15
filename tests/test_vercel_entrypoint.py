@@ -119,7 +119,7 @@ class VercelEntrypointTests(unittest.TestCase):
         environment.update(KEVENOS_VERCEL_MODE='event', VERCEL_ENV='production', PORT='4321',
                            VERCEL_URL='kevenos-abc123.vercel.app',
                            KEVENOS_PUBLIC_URL='https://event.example.org',
-                           KEVENOS_DB_BACKEND='supabase',
+                           KEVENOS_DB_BACKEND='supabase', KEVENOS_ADMIN_EMAIL='owner@example.org',
                            KEVENOS_DEMO_ROLE_PASSWORDS='1', KEVENOS_STABLE_DEMO_CONTEXT='1')
         environment.update(extra)
         return environment
@@ -129,7 +129,7 @@ class VercelEntrypointTests(unittest.TestCase):
         environment = self.event_environment(
             entrypoint, KEVENOS_SMTP_ENABLED='1', KEVENOS_SMTP_TRANSPORT='smtp',
             KEVENOS_SMTP_PASSWORD='mail-secret', KEVENOS_OIDC_GOOGLE_CLIENT_SECRET='google-secret',
-            KEVENOS_ADMIN_EMAIL='owner@example.org')
+            SUPABASE_SERVICE_ROLE_KEY='service-role', POSTGRES_URL='postgresql://db.example.org/postgres')
         with tempfile.TemporaryDirectory() as folder:
             command = entrypoint.prepare(environment, Path(folder))
             secret_dir = Path(environment['KEVENOS_SECRETS_DIR'])
@@ -147,12 +147,16 @@ class VercelEntrypointTests(unittest.TestCase):
                 self.assertEqual((secret_dir / name).read_text(encoding='utf-8'), value)
                 self.assertEqual(stat.S_IMODE((secret_dir / name).stat().st_mode), 0o600)
             self.assertFalse((secret_dir / 'KEVENOS_OIDC_ENTRA_CLIENT_SECRET').exists())
+            self.assertNotIn('SUPABASE_SERVICE_ROLE_KEY', environment)
+            self.assertEqual(environment['POSTGRES_URL'], 'postgresql://db.example.org/postgres')
 
     def test_event_mode_refusals_happen_before_secret_files(self):
         entrypoint = load_entrypoint()
         cases = {
             'KEVENOS_PUBLIC_URL': {'KEVENOS_PUBLIC_URL': ''},
             'https://': {'KEVENOS_PUBLIC_URL': 'http://event.example.org'},
+            'no path': {'KEVENOS_PUBLIC_URL': 'https://event.example.org/kevenos'},
+            'KEVENOS_ADMIN_EMAIL': {'KEVENOS_ADMIN_EMAIL': ''},
             'Production only': {'VERCEL_ENV': 'preview', 'VERCEL_GIT_COMMIT_SHA': 'c' * 40},
             'KEVENOS_DB_BACKEND': {'KEVENOS_DB_BACKEND': 'sqlite'},
             'KEVENOS_SMTP_TRANSPORT=smtp': {'KEVENOS_SMTP_ENABLED': '1'},
@@ -163,6 +167,27 @@ class VercelEntrypointTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, re.escape(message)):
                     entrypoint.prepare(environment, Path(folder))
                 self.assertFalse((Path(folder) / 'secrets').exists())
+
+    def test_demo_refuses_real_event_settings(self):
+        entrypoint = load_entrypoint()
+        for change in ({'KEVENOS_ADMIN_EMAIL': 'owner@example.org'}, {'KEVENOS_ADMIN_RECOVERY': 'x' * 20},
+                       {'KEVENOS_SMTP_ENABLED': '1'}, {'KEVENOS_OIDC_GOOGLE_CLIENT_ID': 'client'}):
+            with self.subTest(change), tempfile.TemporaryDirectory() as folder:
+                environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+                environment.update(change)
+                with self.assertRaisesRegex(RuntimeError, 'KEVENOS_VERCEL_MODE=event'):
+                    entrypoint.prepare(environment, Path(folder))
+                self.assertFalse((Path(folder) / 'secrets').exists())
+
+    def test_demo_drops_event_secrets_from_the_environment(self):
+        entrypoint = load_entrypoint()
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment.update(KEVENOS_SMTP_PASSWORD='mail-secret', SUPABASE_JWT_SECRET='jwt')
+        with tempfile.TemporaryDirectory() as folder:
+            entrypoint.prepare(environment, Path(folder))
+            self.assertFalse((Path(environment['KEVENOS_SECRETS_DIR']) / 'KEVENOS_SMTP_PASSWORD').exists())
+        self.assertNotIn('KEVENOS_SMTP_PASSWORD', environment)
+        self.assertNotIn('SUPABASE_JWT_SECRET', environment)
 
     def test_unknown_mode_is_refused(self):
         entrypoint = load_entrypoint()

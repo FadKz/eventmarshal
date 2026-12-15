@@ -83,6 +83,9 @@ newer sign-in methods inactive:
   Admin passkey requirement stays off without them.
 - Do not configure single sign-on (`KEVENOS_OIDC_*`).
 
+The demo image refuses to start when any of these, or `KEVENOS_SMTP_ENABLED=1`,
+is set, and points to event mode instead.
+
 Passkeys work on the demo's custom domain. A passkey saved there does not work
 on `kevenos-demo.vercel.app` or on a Preview URL, and the reverse is also true.
 Each Preview uses its own deployment address. Preview data is disposable anyway.

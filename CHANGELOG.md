@@ -6,9 +6,13 @@
   Vercel image. It requires its own `https://` domain in `KEVENOS_PUBLIC_URL` and a
   PostgreSQL or Supabase database, keeps Live across cold starts, has no role-named
   passwords, passes mail (`smtp` transport) and single sign-on secrets through, and
-  builds Production only. Setup steps for people and agents are in
-  `docs/VERCEL-EVENT.md`. `tools/qualify_postgres.py` now checks that an event stays
-  Live after a cold start.
+  builds Production only. It requires `KEVENOS_ADMIN_EMAIL`, and the demo refuses to
+  start with real-event settings, so a forgotten mode fails instead of running a demo.
+  Setup steps for people and agents are in `docs/VERCEL-EVENT.md`.
+  `tools/qualify_postgres.py` now runs the demo's data in event mode and checks that
+  demo logins are refused and that the event stays Live after a cold start.
+- Role-named demo logins left in a database are turned off, with their sessions, at
+  any start without `KEVENOS_DEMO_ROLE_PASSWORDS=1`.
 - The Vercel demo now binds passkeys to a stable address: `KEVENOS_PUBLIC_URL` when
   set, otherwise Vercel's production domain, never the per-deployment `VERCEL_URL`.
 

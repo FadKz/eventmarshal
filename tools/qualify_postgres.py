@@ -151,7 +151,11 @@ def stop(processes) -> None:
 
 
 def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
-    """A real event on Vercel stays Live across a cold start and has no demo passwords."""
+    """A real event on Vercel stays Live across a cold start and has no demo passwords.
+
+    It reuses the demo's schemas on purpose: role-named logins that a demo start
+    left in the database must stop working once the same data runs as an event.
+    """
     def start(name: str, port: int):
         environment = os.environ.copy()
         environment.update({
@@ -159,13 +163,14 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
             "VERCEL_ENV": "production",
             "KEVENOS_DB_BACKEND": os.environ.get("KEVENOS_TEST_DB_BACKEND", "postgres"),
             "KEVENOS_DATABASE_URL": database_url,
-            "KEVENOS_DB_SCHEMA_PREFIX": prefix + "_event",
+            "KEVENOS_DB_SCHEMA_PREFIX": prefix,
             "KEVENOS_PASSWORD": "synthetic-owner-password",
             "KEVENOS_GUEST_PASSWORD": "synthetic-guest-password",
             "KEVENOS_VIEW_KEY": "qualification",
             "KEVENOS_SESSION_SECRET": "synthetic-qualification-session-secret",
             "KEVENOS_DEMO_SCRATCH": str(Path(folder) / name),
             "KEVENOS_PUBLIC_URL": f"https://127.0.0.1:{port}",
+            "KEVENOS_ADMIN_EMAIL": "owner@qualify.test",
             "PORT": str(port),
         })
         return subprocess.Popen([sys.executable, str(ROOT / "tools" / "vercel_entrypoint.py")], cwd=ROOT,
@@ -177,7 +182,7 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
         wait_ready(port)
         status, _, _, _ = request(port, "POST", "/api/access/login", {"password": "organizer"})
         if status == 200:
-            raise RuntimeError("Event mode accepted a role-named demo password.")
+            raise RuntimeError("Event mode accepted a role-named demo password left by a demo start.")
         status, admin, cookies, event_context = request(port, "POST", "/api/access/login",
                                                         {"password": "synthetic-owner-password"})
         if status != 200 or admin.get("role") != "admin":
@@ -289,6 +294,8 @@ def main() -> int:
             status, _, _, observed_context = request(ports[1], "GET", "/api/access/me")
             if status != 200 or observed_context != reset_context:
                 raise RuntimeError("Process B did not adopt the reset Rehearsal context.")
+            stop(processes)
+            processes.clear()
             qualify_event_mode(database_url, prefix, folder)
             print("PostgreSQL qualification passed: storage precision and locking, shared context, sessions, activity, "
                   "content, workspace changes, reset, demo roles and Vercel event mode.")

@@ -14,8 +14,12 @@ Event mode differs from the demo in four ways:
   files whenever they stop, so SQLite is refused.
 - It keeps the event in Live once you switch to it. Cold starts and new
   instances don't move it back to Rehearsal.
-- It has no role-named passwords. Mail and single sign-on work when you set
-  them up.
+- It has no role-named passwords. Any left in the database by an earlier demo
+  start are turned off. Mail and single sign-on work when you set them up.
+
+The demo refuses to start with real-event settings (`KEVENOS_ADMIN_EMAIL`,
+`KEVENOS_ADMIN_RECOVERY`, mail or single sign-on), so a project that forgot
+`KEVENOS_VERCEL_MODE=event` fails at start instead of running as a demo.
 
 Push notifications, the AI gateway and the assistant stay off on Vercel,
 because they need sidecars or long-running background work.
@@ -38,7 +42,9 @@ because they need sidecars or long-running background work.
 2. **Connect the domain.** In the project, open Settings → Domains, add your
    domain and create the DNS record Vercel shows you. On Cloudflare, set the
    record to **DNS only** (grey cloud) so Vercel can issue the certificate.
-   Wait until Vercel shows the domain as valid.
+   Wait until Vercel shows the domain as valid. Then edit the project's
+   `*.vercel.app` production domain and redirect it to your domain, so people
+   only ever use the address their passkeys belong to.
 3. **Connect the database.** Add the Supabase integration to the project, which
    injects `POSTGRES_URL`, or set `KEVENOS_DATABASE_URL` to your own
    `postgresql://` URL.
@@ -46,14 +52,20 @@ because they need sidecars or long-running background work.
    Set `KEVENOS_VERCEL_MODE` for **all** environments: with it, Preview builds
    are skipped, and the image refuses to start as a Preview, so no Preview ever
    touches the event's data or secrets. Set everything else for Production.
-5. **Deploy** from the production branch.
-6. **Create the first Admin.** Open the project's runtime logs in Vercel and
-   find the line starting with `KevenOS admin setup:`. With mail set up, the
+5. **Keep Deployment Protection on.** In Settings → Deployment Protection, keep
+   Vercel Authentication on (Standard Protection). Every deployment also has
+   its own `*.vercel.app` address that reaches the same database, and this
+   keeps those addresses private to your Vercel team.
+6. **Deploy** from the production branch.
+7. **Create the first Admin.** Open `https://<your domain>/healthz` once so a
+   container starts, then open the project's runtime logs in Vercel and find
+   the line starting with `KevenOS admin setup:`. With mail set up, the
    link is also emailed to `KEVENOS_ADMIN_EMAIL`. Open the link on your domain
    and save a passkey. From then on, `KEVENOS_PASSWORD` stops working and the
    Admin signs in with the passkey. Details are in [ADMIN-SETUP.md](ADMIN-SETUP.md).
-7. **Invite your team** from the Admin dashboard ([INVITES.md](INVITES.md)).
-   Rehearse, then switch to Live on event day.
+8. **Invite your team** from the Admin dashboard ([INVITES.md](INVITES.md)).
+   A new event starts in Live. Switch to Rehearsal to practise, then back to
+   Live on event day.
 
 ## Environment variables
 
@@ -61,6 +73,7 @@ because they need sidecars or long-running background work.
 | --- | --- | --- |
 | `KEVENOS_VERCEL_MODE` | Yes, all environments | `event` |
 | `KEVENOS_PUBLIC_URL` | Yes | `https://` plus your domain, such as `https://event.example.org`. No path. |
+| `KEVENOS_ADMIN_EMAIL` | Yes | The first Admin's email address |
 | `KEVENOS_DB_BACKEND` | Yes | `supabase` with the Supabase integration, otherwise `postgres` |
 | `KEVENOS_DATABASE_URL` | Unless `POSTGRES_URL` is injected | `postgresql://…` |
 | `KEVENOS_DB_SCHEMA_PREFIX` | No | Schema name prefix, default `kevenos` |
@@ -68,7 +81,6 @@ because they need sidecars or long-running background work.
 | `KEVENOS_GUEST_PASSWORD` | Yes, sensitive | Long random value |
 | `KEVENOS_VIEW_KEY` | Yes, sensitive | Long random value |
 | `KEVENOS_SESSION_SECRET` | Yes, sensitive | Long random value. Changing it signs everyone out. |
-| `KEVENOS_ADMIN_EMAIL` | Recommended | The first Admin's email address |
 | `KEVENOS_ADMIN_NAME` | No | The first Admin's display name |
 | `KEVENOS_ADMIN_RECOVERY` | Only to recover | See "Recovering Admin access" below |
 
@@ -88,7 +100,9 @@ sensitive variables. Register this redirect URI with the provider:
 `https://<your domain>/api/access/oidc/callback`.
 
 The image writes each secret to a private file at start and removes it from
-the application's environment, as the demo does.
+the application's environment, as the demo does. It also removes keys that
+integrations inject but KevenOS never uses, such as the Supabase service-role
+key. The database URL stays, because the application connects with it.
 
 ## Recovering Admin access
 
