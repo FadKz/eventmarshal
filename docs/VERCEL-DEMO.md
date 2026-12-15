@@ -23,9 +23,9 @@ dedicated PostgreSQL/Supabase project is supported for real deployments.
 
 ## Git deployment
 
-- Git source: `https://github.com/FadKz/kevenos`
+- Git source: `https://github.com/FadKz/roommarshal`
 - Production URL: the project's custom domain, also set as `ROOMMARSHAL_PUBLIC_URL`
-  for Production. `https://kevenos-demo.vercel.app` keeps working.
+  for Production. `https://roommarshal-demo.vercel.app` keeps working.
 - Production branch: `main`
 - Container target: `Dockerfile.vercel`
 - Compute region: `dub1`, alongside the current demo database in `eu-west-1`.
@@ -87,7 +87,7 @@ The demo image refuses to start when any of these, or `ROOMMARSHAL_SMTP_ENABLED=
 is set, and points to event mode instead.
 
 Passkeys work on the demo's custom domain. A passkey saved there does not work
-on `kevenos-demo.vercel.app` or on a Preview URL, and the reverse is also true.
+on `roommarshal-demo.vercel.app` or on a Preview URL, and the reverse is also true.
 Each Preview uses its own deployment address. Preview data is disposable anyway.
 
 To run a real event on Vercel, use event mode as described in

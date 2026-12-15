@@ -10,7 +10,8 @@
   schema prefixes, browser storage keys, the agent token audience, the MCP server name
   and `roommarshal://` resource URIs, image tags, release archives and exported file
   names all use `roommarshal`. Existing installs must rename their settings and start
-  with fresh data.
+  with fresh data. The repository is `FadKz/roommarshal`, and the demo runs at
+  `demo-roommarshal.hostme.fyi` from the `roommarshal-demo` Vercel project.
 - Admin account changes now answer only after they are saved, so another instance
   serving the next request always sees them.
 - Vercel event mode: `ROOMMARSHAL_VERCEL_MODE=event` runs a real event from the same
