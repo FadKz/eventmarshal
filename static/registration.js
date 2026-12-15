@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const esc = KEV.esc;
+  const esc = RM.esc;
   const api = '/api/registration';
   let state, editor, handoff, selected, receipt, busy = false, generation = 0, request = 0;
 
@@ -68,7 +68,7 @@
       (person.checked_in?'':control(team,person,'checkin','Check in','alt'))+control(team,person,'details','Details')+'</td></tr>').join('')+'</tbody></table>':'<div class="registration-empty"><h3>No participants found</h3><p>Try a name, company or team number, or clear the filters.</p></div>';
     $('registration-count').textContent=rows.length+' of '+named.length+' participants · '+present+' checked in · '+(named.length-present)+' awaiting arrival';
     $('registration-app').hidden=false;
-    KEV.operations?.mount($('registration-operations'));
+    RM.operations?.mount($('registration-operations'));
     if(receipt && (!resolve(receipt.key)?.person.checked_in || resolve(receipt.key)?.person.name!==receipt.name)){receipt=null;$('registration-receipt').hidden=true;}
     if($('registration-detail').open)renderDetail();
     if(busy)working(true);
@@ -104,7 +104,7 @@
     if(busy && conflict !== true)return;
     const current = generation, serial=++request;
     try {
-      const value = await KEV.api(api);
+      const value = await RM.api(api);
       if (generation !== current || serial!==request) return;
       state = value;
       $('registration-updated').textContent='Updated '+timeLabel(Date.now()/1000);
@@ -170,8 +170,8 @@
     const current = generation;
     $('open-registration-report').disabled = true;
     try {
-      const snapshot = await KEV.api(api);
-      if (generation !== current || KEV.workspaceChanging) return;
+      const snapshot = await RM.api(api);
+      if (generation !== current || RM.workspaceChanging) return;
       $('registration-report-content').innerHTML = reportMarkup(snapshot);
       $('registration-report').hidden = false;
       document.body.classList.add('registration-report-active');
@@ -193,7 +193,7 @@
     $('open-registration-report').focus();
   };
   $('print-registration-report').onclick = () => {
-    if (!$('registration-report').hidden && !KEV.workspaceChanging) window.print();
+    if (!$('registration-report').hidden && !RM.workspaceChanging) window.print();
   };
 
   async function change(body, errorNode) {
@@ -203,7 +203,7 @@
     const current = generation;
     status('Saving…');
     try {
-      const result = await KEV.api(api, {body: {revision: editor?.revision || state.revision, ...body}});
+      const result = await RM.api(api, {body: {revision: editor?.revision || state.revision, ...body}});
       if (generation !== current) return false;
       state = result.state;
       $('registration-updated').textContent='Updated '+timeLabel(Date.now()/1000);
@@ -331,7 +331,7 @@
   $('refresh-registration').onclick = refresh;
   $('registration-search').oninput = $('registration-filter').onchange = () => { if (state) render(); };
   setInterval(()=>{if(!document.hidden && state && !busy && $('registration-report').hidden && !document.querySelector('dialog[open]') && !$('registration-list').contains(document.activeElement))refresh();},30000);
-  KEV.profile.mount({onEnd:clear});
+  RM.profile.mount({onEnd:clear});
   refresh();
   if(location.hash==='#participants')destination(true);
 })();

@@ -232,7 +232,7 @@ body.programme-layout.has-standings #main {
 #room-question li small { color:var(--c2); font-weight:700 }
 #room-question li strong { white-space:nowrap }
 #room-question p { margin:1.15cqh 0 0; color:var(--mut); font-size:clamp(.9rem,2cqh,1.5rem) }
-#kevenos-rehearsal { color:var(--c3); font-size:1.8cqh; font-weight:800 }
+#roommarshal-rehearsal { color:var(--c3); font-size:1.8cqh; font-weight:800 }
 #registration-film { display:grid; overflow:hidden; background:#0b2038; aspect-ratio:16/9; width:min(100%,93cqh); justify-self:center }
 #registration-film[hidden] { display:none }
 #registration-film video { width:100%; height:100%; min-width:0; object-fit:contain }
@@ -244,7 +244,7 @@ body.programme-layout.has-standings #main {
 @media (max-aspect-ratio: 1/1) {
   #top { flex-wrap:wrap; gap:.4rem .65rem }
   #top h1 { min-width:0; font-size:clamp(1rem,4.4vw,1.85rem) }
-  #live,#kevenos-rehearsal { font-size:.72rem }
+  #live,#roommarshal-rehearsal { font-size:.72rem }
   #live::before { width:.45rem; height:.45rem }
   #clock { font-size:clamp(.85rem,3.8vw,1.45rem) }
   body.programme-layout #main,body.programme-layout.has-standings #main {
@@ -260,7 +260,7 @@ body.programme-layout.has-standings #main {
 </style><link rel="stylesheet" href="/static/live-hall.css"></head><body>
 <main id="display">
 <div id="hall-display" hidden></div>
-<div id="top"><h1 id="ev">Live View</h1><span class="sub" id="sub"></span><span class="grow"></span><span id="kevenos-rehearsal" hidden>Rehearsal</span><span id="live">LIVE</span><span id="clock"></span></div>
+<div id="top"><h1 id="ev">Live View</h1><span class="sub" id="sub"></span><span class="grow"></span><span id="roommarshal-rehearsal" hidden>Rehearsal</span><span id="live">LIVE</span><span id="clock"></span></div>
 <div id="connection" role="status">Connecting to Live View…</div>
 <div id="ann" hidden></div>
 <div id="main">
@@ -300,7 +300,7 @@ const film = $('registration-film'), registrationVideo = $('registration-video')
 registrationVideo.muted = true;
 let filmUnavailable = false;
 let D = null, off = 0, page = 0, prev = {}, els = {}, err = 0, scene = '', profileStopped = false;
-if(KEV.staff.hosted && KEV.nav.trackProfile)KEV.profile.mount({onEnd:message=>{hideRegistrationFilm();profileStopped=true;D=null;prev={};els={};hall?.clear();delete $('connection').dataset.rendered;for(const id of ['left','right','tl','ann','room-question','quiz-leaderboard'])$(id).replaceChildren();$('connection').hidden=false;$('connection').textContent=message;}});
+if(RM.staff.hosted && RM.nav.trackProfile)RM.profile.mount({onEnd:message=>{hideRegistrationFilm();profileStopped=true;D=null;prev={};els={};hall?.clear();delete $('connection').dataset.rendered;for(const id of ['left','right','tl','ann','room-question','quiz-leaderboard'])$(id).replaceChildren();$('connection').hidden=false;$('connection').textContent=message;}});
 const displayTime = () => err || Date.now();
 const nowSec = () => (displayTime() + off) / 1000;
 function put(el, html) { if (el._h !== html) { el.innerHTML = html; el._h = html; } }
@@ -310,7 +310,7 @@ async function poll() {
   if(profileStopped || pollInFlight)return;
   pollInFlight = true;
   try {
-    D = await KEV.api(NAMES ? '/api/public?presenter=1' : '/api/public?presenter=1&names=0', {signal:AbortSignal.timeout(5000)});
+    D = await RM.api(NAMES ? '/api/public?presenter=1' : '/api/public?presenter=1&names=0', {signal:AbortSignal.timeout(5000)});
     fetchedAt = Date.now();
     off = D.now * 1000 - fetchedAt;
     err = 0;
@@ -394,7 +394,7 @@ function drawScores() {
     e.style.height = rh + 'px'; e.style.top = i * (rh + gap) + 'px';
     e.className = 'r' + (r.rank <= 3 ? ' g' + r.rank : '') + (up ? ' up' : '');
     if (up) setTimeout(() => e.classList.remove('up'), 2600);
-    e.innerHTML = '<div class="k">' + r.rank + '</div><div class="n"><b>' + esc(r.partner) + '</b><span>' + (NAMES ? esc(KEV.members(r) || 'Team ' + r.pair) : 'Team ' + r.pair) + '</span></div>' +
+    e.innerHTML = '<div class="k">' + r.rank + '</div><div class="n"><b>' + esc(r.partner) + '</b><span>' + (NAMES ? esc(RM.members(r) || 'Team ' + r.pair) : 'Team ' + r.pair) + '</span></div>' +
       '<div class="t">' + r.total + '<small>pts</small></div><div class="b">' + r.groups.map((g, j) => '<i class="' + (g ? '' : 'z') + '" style="--sc:' + SC[j] + '"></i>').join('') + '</div>';
     prev[r.pair] = r.total;
   });
@@ -408,10 +408,10 @@ function roomScene() {
       Date.now() / 1000 + off / 1000 >= D.quiz.display_until) return LOCK || D.scene || 'info';
   if (D.room) {
     const lockedAgenda = LOCK && ['agenda','quiz','audience'].includes(D.room.source) &&
-      !['final','awards'].includes(D.room.scene) && !['ready','pitch','collecting','review','completed'].includes(KEV.finalStatus(D.final));
+      !['final','awards'].includes(D.room.scene) && !['ready','pitch','collecting','review','completed'].includes(RM.finalStatus(D.final));
     return lockedAgenda ? LOCK : D.room.scene;
   }
-  const lifecycle = KEV.finalStatus(D.final);
+  const lifecycle = RM.finalStatus(D.final);
   if (D.quiz && !LOCK) return 'quiz';
   // An explicit Desk choice wins over stale kiosk URL locks. Auto still follows
   // the Final lifecycle, so an old pitch URL cannot strand the room display.
@@ -421,7 +421,7 @@ function roomScene() {
   return LOCK || D.scene || 'info';
 }
 function drawScene(sc) {
-  const lifecycle = KEV.finalStatus(D.final);
+  const lifecycle = RM.finalStatus(D.final);
   const L = $('left'), R = $('right');
   if (sc !== scene) { document.body.className = document.body.className.replace(/\bsc-\S+/g, '').trim(); document.body.classList.add('sc-' + sc); scene = sc; L._h = R._h = null; L.innerHTML = R.innerHTML = ''; els = {}; }
   const P = D.program, a = P.items[P.index] || {};
@@ -453,17 +453,17 @@ function drawScene(sc) {
     if (!$('sc')) R.innerHTML = '<div class="card" id="sc"></div>';
     ensureScores($('sc')); drawScores();
   } else if (sc === 'final') {
-    const F = D.final, cur = F.pairs[F.current], phase = KEV.finalStatus(F), active = ['ready','pitch','collecting'].includes(phase) && cur;
+    const F = D.final, cur = F.pairs[F.current], phase = RM.finalStatus(F), active = ['ready','pitch','collecting'].includes(phase) && cur;
     if (!L.firstChild) L.innerHTML = '<div class="card" id="stage"></div>', R.innerHTML = '<div class="card pad" id="fl" style="flex:1"></div>';
-    const final = active ? KEV.finalClock(D.clock, (displayTime() - fetchedAt) / 1000) : null;
-    put($('stage'), phase === 'review' ? '<div class="k">The Final</div><h2>Judges are confirming results</h2><div class="n">Thank you to every finalist. Results will appear here when the Desk publishes them.</div>' : active ? '<div class="k">Finalist ' + (F.current + 1) + ' of ' + F.pairs.length + '</div><h2>' + esc(cur.partner || 'Team ' + cur.pair) + '</h2><div class="n">' + (NAMES && KEV.members(cur) ? esc(KEV.members(cur)) + ' · ' : '') + 'Team ' + cur.pair + '</div>' +
+    const final = active ? RM.finalClock(D.clock, (displayTime() - fetchedAt) / 1000) : null;
+    put($('stage'), phase === 'review' ? '<div class="k">The Final</div><h2>Judges are confirming results</h2><div class="n">Thank you to every finalist. Results will appear here when the Desk publishes them.</div>' : active ? '<div class="k">Finalist ' + (F.current + 1) + ' of ' + F.pairs.length + '</div><h2>' + esc(cur.partner || 'Team ' + cur.pair) + '</h2><div class="n">' + (NAMES && RM.members(cur) ? esc(RM.members(cur)) + ' · ' : '') + 'Team ' + cur.pair + '</div>' +
       (F.case_name ? '<div class="n">Original scenario · ' + esc(F.case_name) + '</div>' : '') +
-      '<div id="cd"><div class="k">' + KEV.finalLabel(F) + '</div>' + (phase === 'collecting' ? '<div class="n">Please stay on stage for feedback.</div>' : '<div class="t">' + final.time + '</div>') + '</div>' :
+      '<div id="cd"><div class="k">' + RM.finalLabel(F) + '</div>' + (phase === 'collecting' ? '<div class="n">Please stay on stage for feedback.</div>' : '<div class="t">' + final.time + '</div>') + '</div>' :
       F.pairs.length ? '<div class="k">The Final</div><h2>Starting soon</h2><div class="n">Finalists pitch their original scenarios on stage.</div>' : '<div class="k">The Final</div><h2>Finalists coming up</h2><div class="n">The selected teams will be announced.</div>');
-    put($('fl'), '<div class="ttl">Stage order</div><div class="fl">' + (F.pairs.length ? F.pairs.map((p, k) => '<div class="' + (active && k === F.current ? 'cur' : p.completed ? 'd' : '') + '"><i>' + (p.completed ? '✓' : k + 1) + '</i><span>' + esc(p.partner || 'Team ' + p.pair) + '<small>' + (NAMES ? esc(KEV.members(p) || 'Team ' + p.pair) : 'Team ' + p.pair) + '</small></span></div>').join('') : '<p style="color:var(--mut)">To be announced.</p>') + '</div>');
+    put($('fl'), '<div class="ttl">Stage order</div><div class="fl">' + (F.pairs.length ? F.pairs.map((p, k) => '<div class="' + (active && k === F.current ? 'cur' : p.completed ? 'd' : '') + '"><i>' + (p.completed ? '✓' : k + 1) + '</i><span>' + esc(p.partner || 'Team ' + p.pair) + '<small>' + (NAMES ? esc(RM.members(p) || 'Team ' + p.pair) : 'Team ' + p.pair) + '</small></span></div>').join('') : '<p style="color:var(--mut)">To be announced.</p>') + '</div>');
   } else if (sc === 'awards') {
     const pod = D.podium || [];
-    put(R, pod.length ? '<div class="ttl" style="justify-content:center;font-size:5cqh">' + (D.reveal === 'winners' ? '🏆 Congratulations' : 'Top three') + '</div><div class="pod">' + [1, 2, 3].map(rk => pod.find(p => p.rank === rk)).filter(Boolean).map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + esc(p.partner) + '</div><div class="m">' + (NAMES ? esc(KEV.members(p)) : 'Team ' + p.pair) + '</div></div>').join('') + '</div>' :
+    put(R, pod.length ? '<div class="ttl" style="justify-content:center;font-size:5cqh">' + (D.reveal === 'winners' ? '🏆 Congratulations' : 'Top three') + '</div><div class="pod">' + [1, 2, 3].map(rk => pod.find(p => p.rank === rk)).filter(Boolean).map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + esc(p.partner) + '</div><div class="m">' + (NAMES ? esc(RM.members(p)) : 'Team ' + p.pair) + '</div></div>').join('') + '</div>' :
       '<div class="hero"><div class="ic">🏆</div><h2>' + esc(a.title || 'Awards') + '</h2><p>The winners will be announced shortly.</p></div>');
   } else {   // message
     put(R, '<div class="hero"><div class="ic">' + (/lunch/i.test(a.title || '') ? '🍽️' : '👋') + '</div><h2>' + esc(a.title || '') + '</h2>' + (a.line ? '<p>' + esc(a.line) + '</p>' : (a.do && a.do[0] ? '<p>' + esc(a.do[0]) + '</p>' : '')) + '</div>');
@@ -532,7 +532,7 @@ function usePlainDisplay() {
 
 function draw() {
   const questionBlock = $('room-question');
-  if (!D || KEV.workspaceChanging) {
+  if (!D || RM.workspaceChanging) {
     hideRegistrationFilm();
     questionBlock.hidden = $('quiz-leaderboard').hidden = true;
     document.body.classList.remove('programme-layout', 'has-standings', 'with-media');
@@ -568,7 +568,7 @@ function draw() {
   $('hall-display').hidden = true;
   delete $('connection').dataset.rendered;
   $('ev').textContent = D.event;
-  $('kevenos-rehearsal').hidden = !D.rehearsal;
+  $('roommarshal-rehearsal').hidden = !D.rehearsal;
   $('live').textContent = err ? 'RECONNECTING' : 'CONNECTED'; $('live').style.opacity = err ? .6 : 1;
   const d = new Date(nowSec() * 1000); $('clock').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
   const ann = D.program.announce; $('ann').hidden = !ann; if (ann) $('ann').textContent = ann;

@@ -168,7 +168,7 @@ class AccountLinks(base.unittest.TestCase):
         self.anonymous('/api/admin/accounts/invite', {'id': issued['credential']['id']}, status=401)
 
     def test_invite_sessions_do_not_open_admin_when_passkeys_are_required(self):
-        env = patch.dict(os.environ, {'KEVENOS_ADMIN_PASSKEY_REQUIRED': '1'})
+        env = patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED': '1'})
         env.start(); self.addCleanup(env.stop)
         issued, _ = self.person([{'role': 'admin'}])
         invite, _ = self.call('POST', '/api/admin/accounts/invite', {'id': issued['credential']['id']})
@@ -345,7 +345,7 @@ class AccountLinks(base.unittest.TestCase):
         self.anonymous('/api/access/invite/peek', {'token': self.secret(invite['url'], 'invite')[0]}, status=404)
 
     def test_local_kits_keep_admin_issued_staff_passwords(self):
-        with patch.dict(os.environ, {'KEVENOS_HOSTED': '0'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '0'}):
             with S.AUTH_DB:
                 local = S.event_access.create_credential(S, 'judge', 'Synthetic local judge', station=1)
             self.assertTrue(local['password'])

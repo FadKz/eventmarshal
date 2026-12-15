@@ -27,7 +27,7 @@ function fixture(t, initial, write) {
     if (ms===1200) {poll=callback;return -ms;}
     return setInterval(callback,ms,...args);
   };
-  w.KEV={async api(route,opts){
+  w.RM={async api(route,opts){
     assert.equal(route,path);
     if (opts?.body) {
       calls.push(JSON.parse(JSON.stringify(opts.body)));

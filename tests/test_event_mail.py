@@ -45,8 +45,8 @@ class Notifications(unittest.TestCase):
         self.smtp.return_value.sendmail.return_value = {}
         self.smtp.return_value.ehlo.return_value = (250, b'ready')
         self.smtp.return_value.quit.return_value = (221, b'bye')
-        Path(S.DATA, 'KEVENOS_SMTP_PASSWORD').write_text('synthetic-smtp-password')
-        env = patch.dict(os.environ, {'KEVENOS_SMTP_ENABLED': '1', 'KEVENOS_SECRETS_DIR': S.DATA})
+        Path(S.DATA, 'ROOMMARSHAL_SMTP_PASSWORD').write_text('synthetic-smtp-password')
+        env = patch.dict(os.environ, {'ROOMMARSHAL_SMTP_ENABLED': '1', 'ROOMMARSHAL_SECRETS_DIR': S.DATA})
         env.start()
         self.addCleanup(env.stop)
 
@@ -231,12 +231,12 @@ class Notifications(unittest.TestCase):
         self.assertEqual(result[0][1]['message']['status'], 'sent')
 
     def test_disabled_feature_and_missing_mount_fail_without_network(self):
-        with patch.dict(os.environ, {'KEVENOS_SMTP_ENABLED': '0'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_SMTP_ENABLED': '0'}):
             self.assertEqual(self.post(self.payload())[0], 503)
             self.assertEqual(self.post({}, check=True)[0], 503)
         with patch.object(M.Path, 'is_socket', return_value=False):
             self.assertEqual(self.post(self.payload())[0], 503)
-        Path(S.DATA, 'KEVENOS_SMTP_PASSWORD').unlink()
+        Path(S.DATA, 'ROOMMARSHAL_SMTP_PASSWORD').unlink()
         self.assertEqual(self.post(self.payload())[0], 503)
         self.smtp.assert_not_called()
 
@@ -257,7 +257,7 @@ class Notifications(unittest.TestCase):
         self.assertEqual(actor, 'owner-recovery')
 
     def test_local_legacy_organiser_can_manage_notifications(self):
-        with patch.dict(os.environ, {'KEVENOS_HOSTED': '0'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '0'}):
             reply = Reply()
             reply.headers['X-Token'] = S.token_for('desk', 0)
             M.handle_get(S, reply, M.ENDPOINT, {})
@@ -292,7 +292,7 @@ class SMTPTransport(unittest.TestCase):
 
 class DirectTransport(unittest.TestCase):
     def settings(self, **values):
-        base = {'KEVENOS_SMTP_TRANSPORT': 'smtp', 'KEVENOS_SMTP_HOST': 'smtp.provider.example', 'KEVENOS_SMTP_PORT': '587'}
+        base = {'ROOMMARSHAL_SMTP_TRANSPORT': 'smtp', 'ROOMMARSHAL_SMTP_HOST': 'smtp.provider.example', 'ROOMMARSHAL_SMTP_PORT': '587'}
         base.update(values)
         return patch.dict(os.environ, base)
 
@@ -300,26 +300,26 @@ class DirectTransport(unittest.TestCase):
         with self.settings():
             self.assertEqual(M.transport()['tls'], 'starttls')
             self.assertEqual(M.transport()['username'], M.SENDER)
-        with self.settings(KEVENOS_SMTP_PORT='465', KEVENOS_SMTP_USERNAME='apikey'):
+        with self.settings(ROOMMARSHAL_SMTP_PORT='465', ROOMMARSHAL_SMTP_USERNAME='apikey'):
             self.assertEqual((M.transport()['tls'], M.transport()['username']), ('implicit', 'apikey'))
-        with self.settings(KEVENOS_SMTP_PORT='2525'):
+        with self.settings(ROOMMARSHAL_SMTP_PORT='2525'):
             self.assertEqual(M.transport()['port'], 2525)
-        for values in ({'KEVENOS_SMTP_PORT': '25'}, {'KEVENOS_SMTP_PORT': 'x'}, {'KEVENOS_SMTP_PORT': '５８７'},
-                       {'KEVENOS_SMTP_HOST': ''}, {'KEVENOS_SMTP_HOST': 'https://smtp.provider.example'},
-                       {'KEVENOS_SMTP_HOST': 'localhost'}, {'KEVENOS_SMTP_HOST': 'smtp.provider.example:587'},
-                       {'KEVENOS_SMTP_USERNAME': 'two words'}, {'KEVENOS_SMTP_TRANSPORT': 'http'}):
+        for values in ({'ROOMMARSHAL_SMTP_PORT': '25'}, {'ROOMMARSHAL_SMTP_PORT': 'x'}, {'ROOMMARSHAL_SMTP_PORT': '５８７'},
+                       {'ROOMMARSHAL_SMTP_HOST': ''}, {'ROOMMARSHAL_SMTP_HOST': 'https://smtp.provider.example'},
+                       {'ROOMMARSHAL_SMTP_HOST': 'localhost'}, {'ROOMMARSHAL_SMTP_HOST': 'smtp.provider.example:587'},
+                       {'ROOMMARSHAL_SMTP_USERNAME': 'two words'}, {'ROOMMARSHAL_SMTP_TRANSPORT': 'http'}):
             with self.settings(**values):
                 self.assertIsNone(M.transport(), values)
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, 'KEVENOS_SMTP_PASSWORD').write_text('synthetic-smtp-password')
-            with self.settings(KEVENOS_SMTP_ENABLED='1', KEVENOS_SECRETS_DIR=folder), \
+            Path(folder, 'ROOMMARSHAL_SMTP_PASSWORD').write_text('synthetic-smtp-password')
+            with self.settings(ROOMMARSHAL_SMTP_ENABLED='1', ROOMMARSHAL_SECRETS_DIR=folder), \
                     patch.object(M.Path, 'is_socket', return_value=False):
                 self.assertTrue(M.configured(), 'a direct transport does not need the relay socket')
-            with self.settings(KEVENOS_SMTP_ENABLED='1', KEVENOS_SECRETS_DIR=folder, KEVENOS_SMTP_PORT='25'):
+            with self.settings(ROOMMARSHAL_SMTP_ENABLED='1', ROOMMARSHAL_SECRETS_DIR=folder, ROOMMARSHAL_SMTP_PORT='25'):
                 self.assertFalse(M.configured())
 
     def test_starttls_port_requires_a_verified_upgrade_before_login(self):
-        with self.settings(KEVENOS_SMTP_USERNAME='mailer@event.example.com'), \
+        with self.settings(ROOMMARSHAL_SMTP_USERNAME='mailer@event.example.com'), \
                 patch.object(M, 'DirectSMTP') as smtp:
             client = smtp.return_value
             client.ehlo.return_value = (250, b'ready')
@@ -346,7 +346,7 @@ class DirectTransport(unittest.TestCase):
             client.sendmail.assert_not_called()
 
     def test_implicit_tls_port_verifies_the_certificate(self):
-        with self.settings(KEVENOS_SMTP_PORT='465'), patch.object(M, 'DirectSMTPS') as smtps:
+        with self.settings(ROOMMARSHAL_SMTP_PORT='465'), patch.object(M, 'DirectSMTPS') as smtps:
             client = smtps.return_value
             client.ehlo.return_value = (250, b'ready')
             M.authenticated_client('secret')

@@ -64,16 +64,16 @@
     $('signin').onsubmit=async event=>{
       event.preventDefault();if(signingIn)return;signingIn=true;$('continue').disabled=true;$('signin-error').textContent='';
       try{
-        await KEV.api('/api/access/login',{body:{password:$('password').value}});
+        await RM.api('/api/access/login',{body:{password:$('password').value}});
         $('password').value='';location.replace('/home');
       }catch(error){$('signin-error').textContent=error.status===403?(error.message||'That password did not match. Check it and try again.'):error.status?error.message:'Cannot reach the event. Try again.';$('password').select();}
       finally{signingIn=false;$('continue').disabled=false;}
     };
-    $('passkey-signin').hidden=!(KEV.profile.hosted && KEV.passkeys.supported);
+    $('passkey-signin').hidden=!(RM.profile.hosted && RM.passkeys.supported);
     $('passkey-continue').onclick=async()=>{
       if(signingIn)return;signingIn=true;$('passkey-continue').disabled=true;$('passkey-error').textContent='';
-      try{await KEV.passkeys.signIn();location.replace('/home');}
-      catch(error){$('passkey-error').textContent=KEV.passkeys.message(error);}
+      try{await RM.passkeys.signIn();location.replace('/home');}
+      catch(error){$('passkey-error').textContent=RM.passkeys.message(error);}
       finally{signingIn=false;$('passkey-continue').disabled=false;}
     };
     let emailFlow='';
@@ -88,35 +88,35 @@
         button.type='button';button.className='btn ghost';button.textContent='Continue with '+provider.label;
         button.onclick=async()=>{
           if(signingIn)return;signingIn=true;button.disabled=true;$('sso-error').textContent='';
-          try{const result=await KEV.api('/api/access/oidc/start',{body:{provider:provider.id}});location.assign(result.url);}
+          try{const result=await RM.api('/api/access/oidc/start',{body:{provider:provider.id}});location.assign(result.url);}
           catch(error){$('sso-error').textContent=error.status?error.message:'Cannot reach the event. Try again.';signingIn=false;button.disabled=false;}
         };
         return button;
       }));
       $('sso-signin').hidden=!providers.length;
     }
-    if(KEV.profile.hosted)KEV.api('/api/access/methods').then(methods=>{$('email-signin').hidden=!methods.email;renderSso(methods.sso||[]);}).catch(()=>{});
+    if(RM.profile.hosted)RM.api('/api/access/methods').then(methods=>{$('email-signin').hidden=!methods.email;renderSso(methods.sso||[]);}).catch(()=>{});
     $('email-start').onsubmit=async event=>{
       event.preventDefault();$('email-error').textContent='';$('email-send').disabled=true;
-      try{const result=await KEV.api('/api/access/email/start',{body:{email:$('email-address').value}});emailFlow=result.flow;
+      try{const result=await RM.api('/api/access/email/start',{body:{email:$('email-address').value}});emailFlow=result.flow;
         $('email-sent').textContent=result.message;$('email-verify').hidden=false;$('email-code').focus();}
       catch(error){$('email-error').textContent=error.status?error.message:'Cannot reach the event. Try again.';}
       finally{$('email-send').disabled=false;}
     };
     $('email-verify').onsubmit=async event=>{
       event.preventDefault();if(signingIn)return;signingIn=true;$('email-error').textContent='';$('email-continue').disabled=true;
-      try{await KEV.api('/api/access/email/verify',{body:{flow:emailFlow,code:$('email-code').value}});location.replace('/home');}
+      try{await RM.api('/api/access/email/verify',{body:{flow:emailFlow,code:$('email-code').value}});location.replace('/home');}
       catch(error){$('email-error').textContent=error.status?error.message:'Cannot reach the event. Try again.';}
       finally{signingIn=false;$('email-continue').disabled=false;}
     };
     async function resumeSession(){
       try{
-        const session=await KEV.profile.session();if(signingIn)return;
-        if(KEV.profile.hosted && session?.authenticated){location.replace('/home');return;}
-        if(!KEV.staff.hosted){const info=await KEV.api('/api/info');if(info.authed){$('local-signout').hidden=false;}}
-      }catch(error){if(error.code==='profile_expired')await KEV.profile.mount();}
+        const session=await RM.profile.session();if(signingIn)return;
+        if(RM.profile.hosted && session?.authenticated){location.replace('/home');return;}
+        if(!RM.staff.hosted){const info=await RM.api('/api/info');if(info.authed){$('local-signout').hidden=false;}}
+      }catch(error){if(error.code==='profile_expired')await RM.profile.mount();}
     }
-    $('local-signout').onclick=async()=>{try{await KEV.api('/api/site-logout',{body:{}});location.reload();}catch(error){$('signin-error').textContent='Could not sign out. Try again.';}};
+    $('local-signout').onclick=async()=>{try{await RM.api('/api/site-logout',{body:{}});location.reload();}catch(error){$('signin-error').textContent='Could not sign out. Try again.';}};
     resumeSession();
   </script>
 </body>

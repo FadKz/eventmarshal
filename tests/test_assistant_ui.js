@@ -39,7 +39,7 @@ function chat({preview = false, messages = [], request, enabled = true, clock} =
     enabled, role: 'desk', workspace: 'rehearsal', preview, can_apply: !preview,
     thread: {id: 'thread-1', messages}, suggestions: ['What should the Desk check?']
   };
-  w.KEV = {
+  w.RM = {
     staff: {token: 'fixture'},
     profile: {revision: 1, isPreview: preview, label: () => 'Organizer'},
     api: async (endpoint, options, token) => {
@@ -50,7 +50,7 @@ function chat({preview = false, messages = [], request, enabled = true, clock} =
     }
   };
   w.eval(assistant);
-  w.KEV.assistant.mount(doc.querySelector('#app'), 'desk');
+  w.RM.assistant.mount(doc.querySelector('#app'), 'desk');
   return {page, w, doc, calls, view, timers,
     advance: async milliseconds => {
       const target = now + milliseconds;
@@ -206,7 +206,7 @@ test('waiting shows elapsed time, explains a longer answer and stops all timers 
     assert.equal(page.calls.length, closedRequests);
     await page.open();
     assert.equal(page.doc.querySelector('.ppa-elapsed').textContent, '16s elapsed');
-    page.w.KEV.assistant.unmount();
+    page.w.RM.assistant.unmount();
     assert.equal(page.timers.size, 0);
   } finally { page.close(); }
 });
@@ -277,8 +277,8 @@ test('reset is explicit and a late response from an old sign-in cannot render', 
     assert.equal(page.calls.filter(call => call.body).length, 0);
     page.button('Start new').click();
     assert.deepEqual(page.calls.filter(call => call.body), [{endpoint: '/api/assistant/reset', body: {}}]);
-    page.w.KEV.profile.revision++;
-    page.w.KEV.assistant.unmount();
+    page.w.RM.profile.revision++;
+    page.w.RM.assistant.unmount();
     finish({enabled: true, thread: {id: 'late', messages: [{text: 'Old profile private result'}]}});
     await tick();
     assert(!page.doc.querySelector('dialog'));
@@ -290,7 +290,7 @@ function resize({workspace = 'rehearsal', preview, post} = {}) {
   const page = dom();
   const w = page.window, doc = w.document, calls = [];
   const setup = {configuration: {participant_count: 24, team_size: 2, judge_count: 3}, editable: true};
-  w.KEV = {
+  w.RM = {
     profile: {isPreview: false},
     esc: value => String(value ?? '').replace(/[<>&"]/g, ch => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[ch]))
   };
@@ -359,5 +359,5 @@ test('assistant assets are included on Admin and Desk only', () => {
 });
 
 test('operations prompt opens and prefills without submitting or mutating', async()=>{
- const page=chat();try{await tick();page.w.KEV.assistant.openWithPrompt('What needs attention?');await tick();assert(page.doc.querySelector('dialog').open);assert.equal(page.doc.querySelector('textarea').value,'What needs attention?');assert.equal(page.calls.filter(c=>c.body).length,0);}finally{page.close();}
+ const page=chat();try{await tick();page.w.RM.assistant.openWithPrompt('What needs attention?');await tick();assert(page.doc.querySelector('dialog').open);assert.equal(page.doc.querySelector('textarea').value,'What needs attention?');assert.equal(page.calls.filter(c=>c.body).length,0);}finally{page.close();}
 });

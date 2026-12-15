@@ -4,7 +4,7 @@ Email is optional. Without it, RoomMarshal works normally and Admins share acces
 hand. With it, Admins can email sign-in details and messages from the
 Notifications page; later releases also use it for invites and sign-in links.
 
-Mail is off unless `KEVENOS_SMTP_ENABLED=1`, the SMTP password secret file
+Mail is off unless `ROOMMARSHAL_SMTP_ENABLED=1`, the SMTP password secret file
 exists and the transport settings below are complete. Anything missing or unsafe
 leaves mail off; nothing falls back to plain text.
 
@@ -12,15 +12,15 @@ leaves mail off; nothing falls back to plain text.
 
 | Setting | Meaning |
 | --- | --- |
-| `KEVENOS_SMTP_ENABLED` | `1` turns mail on. |
-| `KEVENOS_SMTP_TRANSPORT` | `smtp` for a direct provider connection, or `relay` (the default) for the Unix-socket relay. |
-| `KEVENOS_SMTP_HOST` | The provider's SMTP hostname, such as `smtp.provider.example`. No scheme or port. |
-| `KEVENOS_SMTP_PORT` | `587` or `2525` (STARTTLS, required) or `465` (TLS from the start). Default `587`. Port 25 is not accepted. |
-| `KEVENOS_SMTP_USERNAME` | The SMTP login. Defaults to the sender address. Some providers use a fixed name such as `apikey`. |
-| `KEVENOS_SMTP_PASSWORD` | A secret **file** in `KEVENOS_SECRETS_DIR` holding the SMTP password or API key. |
-| `KEVENOS_MAIL_SENDER` | The From address. The provider must allow it. |
-| `KEVENOS_MAIL_HELO` | The name RoomMarshal announces to the server, usually the event hostname. |
-| `KEVENOS_MAIL_ID_DOMAIN` | The domain used in Message-ID headers, usually the sender's domain. |
+| `ROOMMARSHAL_SMTP_ENABLED` | `1` turns mail on. |
+| `ROOMMARSHAL_SMTP_TRANSPORT` | `smtp` for a direct provider connection, or `relay` (the default) for the Unix-socket relay. |
+| `ROOMMARSHAL_SMTP_HOST` | The provider's SMTP hostname, such as `smtp.provider.example`. No scheme or port. |
+| `ROOMMARSHAL_SMTP_PORT` | `587` or `2525` (STARTTLS, required) or `465` (TLS from the start). Default `587`. Port 25 is not accepted. |
+| `ROOMMARSHAL_SMTP_USERNAME` | The SMTP login. Defaults to the sender address. Some providers use a fixed name such as `apikey`. |
+| `ROOMMARSHAL_SMTP_PASSWORD` | A secret **file** in `ROOMMARSHAL_SECRETS_DIR` holding the SMTP password or API key. |
+| `ROOMMARSHAL_MAIL_SENDER` | The From address. The provider must allow it. |
+| `ROOMMARSHAL_MAIL_HELO` | The name RoomMarshal announces to the server, usually the event hostname. |
+| `ROOMMARSHAL_MAIL_ID_DOMAIN` | The domain used in Message-ID headers, usually the sender's domain. |
 
 RoomMarshal always verifies the server certificate and hostname, always upgrades to
 TLS before sending the password, and always logs in. A server that does not offer
@@ -33,7 +33,7 @@ before relying on them, then send yourself a message from the same page.
 
 `relay` keeps the original setup: a sidecar exposes `/run/notifications/smtp.sock`
 and RoomMarshal speaks SMTP with STARTTLS through it to the provider named in
-`KEVENOS_SMTP_HOST`, on port 587. Use it when the app container has no outbound
+`ROOMMARSHAL_SMTP_HOST`, on port 587. Use it when the app container has no outbound
 network access.
 
 ## Delivery
@@ -49,6 +49,6 @@ network access.
 ## Vercel
 
 Vercel blocks outbound port 25 only, so 587, 2525 and 465 work from a Vercel
-container, with `KEVENOS_SMTP_TRANSPORT=smtp` (the relay sidecar is not
+container, with `ROOMMARSHAL_SMTP_TRANSPORT=smtp` (the relay sidecar is not
 available there). The public demo always keeps mail off; a real event in
 [Vercel event mode](VERCEL-EVENT.md) can turn it on.

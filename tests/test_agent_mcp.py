@@ -144,7 +144,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
             async with streamable_http_client(self.mcp_url, http_client=client) as streams:
                 async with ClientSession(*streams, read_timeout_seconds=10) as session:
                     initialized = await session.initialize()
-                    self.assertEqual(initialized.server_info.name, "kevenos")
+                    self.assertEqual(initialized.server_info.name, "roommarshal")
                     yield session
 
     async def exercise(self, session):
@@ -255,7 +255,7 @@ class MCPTests(unittest.IsolatedAsyncioTestCase):
     async def test_stdio_sdk(self):
         config = StdioServerParameters(
             command=sys.executable, args=[str(APP_DIR / "agent_mcp.py"), "--api-url", self.base],
-            env={"KEVENOS_AGENT_TOKEN": TOKEN_A},
+            env={"ROOMMARSHAL_AGENT_TOKEN": TOKEN_A},
         )
         async with Client(config, mode="legacy", read_timeout_seconds=10) as client:
             await self.exercise(client)

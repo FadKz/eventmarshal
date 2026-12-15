@@ -6,7 +6,7 @@ deployment addresses.
 
 ## Enable agent access
 
-Agent access is off until `KEVENOS_AGENT_PRINCIPALS_FILE` names a JSON file of
+Agent access is off until `ROOMMARSHAL_AGENT_PRINCIPALS_FILE` names a JSON file of
 at most 64 KiB and 100 entries. The file holds a SHA-256 digest of each token,
 never the token itself:
 
@@ -21,7 +21,7 @@ never the token itself:
   "revoked": false,
   "realm": "event",
   "persona": "operator",
-  "audience": "kevenos"
+  "audience": "roommarshal"
 }]}
 ```
 
@@ -39,9 +39,9 @@ never the token itself:
 - `"workspaces"`: `live`, `rehearsal` or both.
 - `"expires_at"`: a Unix time in seconds (1 January 2027 in the example).
   `"revoked": true` disables the entry.
-- `"realm"`, `"persona"` and `"audience"` must equal `KEVENOS_AGENT_REALM`,
-  `KEVENOS_AGENT_PERSONA` and `KEVENOS_AGENT_AUDIENCE` (defaults `event`,
-  `operator` and `kevenos`), or that entry is refused.
+- `"realm"`, `"persona"` and `"audience"` must equal `ROOMMARSHAL_AGENT_REALM`,
+  `ROOMMARSHAL_AGENT_PERSONA` and `ROOMMARSHAL_AGENT_AUDIENCE` (defaults `event`,
+  `operator` and `roommarshal`), or that entry is refused.
 
 Every field is required. An unreadable file or one malformed entry disables
 every agent: a missing field other than those three, a repeated id or digest,
@@ -50,20 +50,20 @@ agent prompts.
 
 ## Connect
 
-- HTTP API: `${KEVENOS_PUBLIC_URL}/api/v1/agent/` with
+- HTTP API: `${ROOMMARSHAL_PUBLIC_URL}/api/v1/agent/` with
   `Authorization: Bearer <token>`. `GET` `status`, `capabilities`, `guide` and
   `openapi.json`; `POST` JSON to `read`, `prepare`, `execute` and `receipts`.
   Send no cookies, no `Origin` or `X-Profile-Token` header and no query
   parameters.
-- Local MCP over standard input and output: set `KEVENOS_AGENT_TOKEN_FILE` (or
-  `KEVENOS_AGENT_TOKEN`) and run `python agent_mcp.py --api-url <application address>`
-  from this directory. The address defaults to `KEVENOS_AGENT_API_URL`, then
+- Local MCP over standard input and output: set `ROOMMARSHAL_AGENT_TOKEN_FILE` (or
+  `ROOMMARSHAL_AGENT_TOKEN`) and run `python agent_mcp.py --api-url <application address>`
+  from this directory. The address defaults to `ROOMMARSHAL_AGENT_API_URL`, then
   `http://127.0.0.1:8080`. It must be an `https://` address, or `http://` on
   `127.0.0.1`, `::1` or `localhost`, with no path.
-- Remote MCP: `POST` to `${KEVENOS_PUBLIC_URL}/mcp` on the main application
+- Remote MCP: `POST` to `${ROOMMARSHAL_PUBLIC_URL}/mcp` on the main application
   address with the same bearer token, under the same header rules. The
   application forwards it to an internal listener on `127.0.0.1`, port
-  `KEVENOS_MCP_PORT` (default 8081). Never expose that port.
+  `ROOMMARSHAL_MCP_PORT` (default 8081). Never expose that port.
 
 ## Safe operating sequence
 

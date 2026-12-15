@@ -6,7 +6,7 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(message.title || 'RoomMarshal', {
     body: message.body || 'The Event Desk has an update.',
     data: {destination: destinationFor(message.kind)},
-    tag: 'kevenos-' + (['announcement','question','results','agenda','help','audience','test'].includes(message.kind) ? message.kind : 'announcement')
+    tag: 'roommarshal-' + (['announcement','question','results','agenda','help','audience','test'].includes(message.kind) ? message.kind : 'announcement')
   }));
 });
 self.addEventListener('notificationclick', event => {
@@ -20,7 +20,7 @@ self.addEventListener('notificationclick', event => {
       return url.origin === self.location.origin && url.pathname === '/participant';
     });
     if (existing) {
-      existing.postMessage(target === 'messages' ? {type:'kevenos:open-messages'} : {type:'kevenos:open-notification', destination:target});
+      existing.postMessage(target === 'messages' ? {type:'roommarshal:open-messages'} : {type:'roommarshal:open-notification', destination:target});
       return existing.focus();
     }
     return clients.openWindow('/participant#' + target);

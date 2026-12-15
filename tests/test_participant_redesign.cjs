@@ -1,8 +1,8 @@
 const {webkit}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const base=process.env.KEVENOS_REVIEW_URL||'http://localhost:8778';
-const out=process.env.KEVENOS_SHOTS||'/tmp/pitch-582-screens';
+const base=process.env.ROOMMARSHAL_REVIEW_URL||'http://localhost:8778';
+const out=process.env.ROOMMARSHAL_SHOTS||'/tmp/pitch-582-screens';
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
  const browser=await webkit.launch();

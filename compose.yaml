@@ -3,7 +3,7 @@ services:
     build: .
     image: roommarshal:1.2.0
     ports: ["8080:8080"]
-    volumes: ["kevenos_data:/data"]
+    volumes: ["roommarshal_data:/data"]
     restart: unless-stopped
 volumes:
-  kevenos_data:
+  roommarshal_data:

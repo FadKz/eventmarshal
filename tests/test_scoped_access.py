@@ -24,7 +24,7 @@ class ScopedAccess(unittest.TestCase):
         S.CONTENT = S.bundled_content()
         S.FAILS.clear()
         S.LIVE.clear()
-        env = patch.dict(os.environ, {"KEVENOS_HOSTED": "1", "KEVENOS_GATEWAY_ENABLED": "0"})
+        env = patch.dict(os.environ, {"ROOMMARSHAL_HOSTED": "1", "ROOMMARSHAL_GATEWAY_ENABLED": "0"})
         env.start()
         self.addCleanup(env.stop)
         _, self.admin = self.login(S.CFG['password'])

@@ -14,7 +14,7 @@ a button to use it, because mail scanners open links on their own.
   same whether or not the address belongs to someone. Five wrong codes end the
   flow. Sessions have assurance 'email'.
 
-Neither assurance opens Admin when KEVENOS_ADMIN_PASSKEY_REQUIRED=1. Both may add
+Neither assurance opens Admin when ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1. Both may add
 a passkey even when the account already has one (that is how a lost device is
 replaced), and the account's email address is told when that happens.
 """
@@ -123,7 +123,7 @@ def handle_post(s, h, path, body):
             raise LookupError
         routes[path](s, h, body)
     except LookupError:
-        h.send(503, {'error': 'Set the event address (KEVENOS_PUBLIC_URL) first.'})
+        h.send(503, {'error': 'Set the event address (ROOMMARSHAL_PUBLIC_URL) first.'})
     except ValueError as error:
         h.send(400, {'error': str(error)})
     return True

@@ -84,7 +84,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .usage-error { color: var(--bad); }
 .usage-error:empty { display: none; }
 
-.workspace { min-height: calc(100dvh - var(--kevenos-nav-height, 0px)); }
+.workspace { min-height: calc(100dvh - var(--roommarshal-nav-height, 0px)); }
 .workspace .workspace-nav { display: flex; gap: 4px; }
 .workspace .workspace-nav button { padding: 10px 14px; border: 1px solid transparent; border-radius: 9px; font-weight: 650; color: inherit; background: transparent; cursor: pointer; text-align: left; white-space: nowrap; }
 .workspace .workspace-nav button.on { background: var(--blue2); color: var(--blue); }
@@ -119,7 +119,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .workspace dialog::backdrop { background: #112c4c78; }
 
 .admin-workspace { display: grid; grid-template-columns: 228px minmax(0, 1fr); }
-.admin-sidebar { background: var(--navy); color: #fff; padding: 22px 14px; display: flex; flex-direction: column; gap: 18px; align-self: start; min-height: calc(100dvh - var(--kevenos-nav-height, 0px)); position: sticky; top: var(--kevenos-nav-height, 0px); }
+.admin-sidebar { background: var(--navy); color: #fff; padding: 22px 14px; display: flex; flex-direction: column; gap: 18px; align-self: start; min-height: calc(100dvh - var(--roommarshal-nav-height, 0px)); position: sticky; top: var(--roommarshal-nav-height, 0px); }
 .admin-sidebar .workspace-nav { flex-direction: column; }
 .admin-sidebar .workspace-nav button:hover { background: #ffffff12; }
 .admin-sidebar .workspace-nav button.on { background: var(--blue2); color: var(--blue); }
@@ -143,7 +143,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 .desk-workspace .desk-links { margin-left: auto; }
 .desk-workspace .workspace-nav { min-width: 0; overflow-x: auto; }
 .desk-workspace .workspace-nav button { color: var(--mut); }
-.desk-workspace .desk-clock { position: sticky; top: var(--kevenos-nav-height, 0px); z-index: 10; background: var(--navy); color: #fff; }
+.desk-workspace .desk-clock { position: sticky; top: var(--roommarshal-nav-height, 0px); z-index: 10; background: var(--navy); color: #fff; }
 .desk-workspace .desk-clock-inner { max-width: 1440px; margin: auto; padding: 10px clamp(14px, 3vw, 36px); }
 .desk-workspace .desk-clock .btn.ghost { color: #fff; border-color: #ffffff55; }
 .desk-workspace .desk-clock .btn.alt { background: var(--teal2); color: var(--teal); }

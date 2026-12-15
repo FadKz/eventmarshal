@@ -252,7 +252,7 @@
 <script src="/static/event-quiz.js"></script>
 <script src="/static/audience-questions.js"></script>
 <script>
-    const $ = id => document.getElementById(id), esc = KEV.esc;
+    const $ = id => document.getElementById(id), esc = RM.esc;
     let participantState = null, guideState = null, assignmentKey = '', liveState = null, guideVersion = null;
     let inFlight = false, signedOut = false, blocked = false, lastSuccess = 0, lastReceived = 0, changeKey = '';
     let activeRequest = null, timelineKey = '';
@@ -267,7 +267,7 @@
       const controller = new AbortController(); activeRequest = controller;
       const timer = setTimeout(() => controller.abort(), 10000);
       try {
-        return await KEV.api(path, {signal:controller.signal});
+        return await RM.api(path, {signal:controller.signal});
       } finally { clearTimeout(timer); if (activeRequest === controller) activeRequest = null; }
     }
 
@@ -342,7 +342,7 @@
     }
 
     function setFinal(final) {
-      const selected = final?.qualified === true, phase = KEV.finalStatus(final), teams = final?.pairs || [];
+      const selected = final?.qualified === true, phase = RM.finalStatus(final), teams = final?.pairs || [];
       const index = teams.findIndex(team => (typeof team === 'object' ? team.pair : team) === participantState?.pair);
       const code = liveState?.action?.code;
       const pitched = ['review','completed'].includes(phase) || ['final_submitted','final_feedback'].includes(code);
@@ -427,7 +427,7 @@
       let clockText = '';
       if (clock && clock.started_any && !clock.ended && clock.phase !== 'over') {
         const seconds = clock.phase === 'pitch' ? (clock.kind === 'final' ? clock.round_left : Math.max(0,600-clock.elapsed)) : clock.step_left;
-        if(Number.isFinite(seconds)) clockText = ({pitch:'Pitch',feedback:'Feedback',change:'Changeover'})[clock.phase] + ' · ' + KEV.mmss(seconds) + ' left at last update' + (!clock.running ? ' · paused' : '');
+        if(Number.isFinite(seconds)) clockText = ({pitch:'Pitch',feedback:'Feedback',change:'Changeover'})[clock.phase] + ' · ' + RM.mmss(seconds) + ' left at last update' + (!clock.running ? ' · paused' : '');
       }
       setText('now-clock',clockText); $('now-clock').hidden = !clockText;
       if (state.workspace) {
@@ -458,7 +458,7 @@
 
     function clearPrivate() {
       timelineKey = '';
-      KEV.messages?.clear();
+      RM.messages?.clear();
       window.EventQuiz?.clear();
       window.AudienceQuestions?.clear();
       window.ParticipantPrep?.clear();
@@ -467,7 +467,7 @@
       setText('today-team','');
       window.ParticipantWorkspace?.clear();
       participantState = guideState = liveState = guideVersion = null; assignmentKey = changeKey = ''; lastSuccess = lastReceived = 0;
-      $('guide').hidden = $('participant-help').hidden = true; KEV.closeHelp(); KEV.nav.render();
+      $('guide').hidden = $('participant-help').hidden = true; RM.closeHelp(); RM.nav.render();
       for (const id of ['name','assignment-heading','assignment-note','facts','scenario-title','scenario-summary','documents','participant-final','now-title','now-instruction','now-detail','now-clock','next-title','result-label','result-score','announcement-text','announcement-time','live-changes','steps','checklist','scoring','reading','agenda','last-updated']) setText(id,'');
       setText('event-meta','RoomMarshal Competition');
     }
@@ -484,8 +484,8 @@
     async function refresh() {
       if (document.hidden || inFlight || signedOut || blocked) return;
       inFlight = true;
-      const profileRevision = KEV.profile.revision, eventContext = KEV.context;
-      const currentRequest = () => !signedOut && !blocked && !KEV.workspaceChanging && profileRevision === KEV.profile.revision && (!eventContext || eventContext === KEV.context);
+      const profileRevision = RM.profile.revision, eventContext = RM.context;
+      const currentRequest = () => !signedOut && !blocked && !RM.workspaceChanging && profileRevision === RM.profile.revision && (!eventContext || eventContext === RM.context);
       try {
         const state = await request('/api/participant/state');
         if (!currentRequest()) return;
@@ -494,13 +494,13 @@
         const contentChanged = state.content_version != null && state.content_version !== guideVersion;
         if (assignmentChanged || contentChanged) {
           if (assignmentChanged) {
-            KEV.messages?.clear();
+            RM.messages?.clear();
             window.ParticipantWorkspace?.clear();
             window.EventQuiz?.clear();
             window.AudienceQuestions?.clear();
             window.ParticipantPrep?.clear();
             // Remove old assignment and protected links before fetching a changed assignment.
-            $('guide').hidden = true; $('participant-help').hidden = true; KEV.closeHelp(); KEV.nav.render();
+            $('guide').hidden = true; $('participant-help').hidden = true; RM.closeHelp(); RM.nav.render();
             setHTML('documents',''); setHTML('facts',''); setHTML('team-members','');
           }
           const data = await request('/api/event');
@@ -511,17 +511,17 @@
           renderGuide(data);
         }
         renderLive(state);
-        KEV.messages?.receive(state);
+        RM.messages?.receive(state);
         window.EventQuiz?.participant(state);
-        window.AudienceQuestions?.participant($('audience-questions-player'), KEV.api);
+        window.AudienceQuestions?.participant($('audience-questions-player'), RM.api);
         lastSuccess = Number.isFinite(state.now) ? state.now : Date.now()/1000; lastReceived = Date.now();
         connection(true);
-        KEV.operations?.mount($('participant-operations-help'),true);
+        RM.operations?.mount($('participant-operations-help'),true);
         const helpWasHidden = $('participant-help').hidden;
         $('guide').hidden = $('participant-help').hidden = $('signout').hidden = false;
-        if (helpWasHidden) KEV.nav.render();
+        if (helpWasHidden) RM.nav.render();
         $('status-box').hidden = true;
-        if(KEV.staff.hosted)$('signout').hidden=true;
+        if(RM.staff.hosted)$('signout').hidden=true;
       } catch (error) {
         if (!currentRequest()) return;
         if (error.status === 401 || error.status === 403) { showAccess(error.status); return; }
@@ -536,17 +536,17 @@
     }
 
     async function signout() {
-      if(KEV.staff.hosted)return KEV.profile.signOut({switching:true});
-      signedOut=true;clearPrivate();await KEV.api('/api/access/logout',{body:{}});location.replace('/?access=participant');
+      if(RM.staff.hosted)return RM.profile.signOut({switching:true});
+      signedOut=true;clearPrivate();await RM.api('/api/access/logout',{body:{}});location.replace('/?access=participant');
     }
-    if(KEV.staff.hosted)KEV.profile.mount({onEnd:message=>{
+    if(RM.staff.hosted)RM.profile.mount({onEnd:message=>{
       blocked=true;signedOut=true;if(activeRequest)activeRequest.abort();clearPrivate();
       $('status-box').hidden=false;setText('status-heading','Sign in to continue');setText('status',message);
       $('signin').hidden=false;$('switch-access').hidden=$('signout').hidden=$('retry').hidden=true;
     }});
 
     $('retry').onclick = $('retry-updates').onclick = refresh;
-    KEV.bindHelp($('participant-help')); $('signout').onclick = $('switch-access').onclick = signout;
+    RM.bindHelp($('participant-help')); $('signout').onclick = $('switch-access').onclick = signout;
     setInterval(refresh,5000);
     setInterval(()=>{if(lastReceived && Date.now()-lastReceived > 15000) connection(false);},1000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(lastReceived && Date.now()-lastReceived > 15000) connection(false);refresh();}});

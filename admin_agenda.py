@@ -29,7 +29,7 @@ def handle(s, h, path, body):
             binding = (ident or {}).get('digest') or str(s.who(h.headers))
             principal = {'id': 'agenda-' + hashlib.sha256(binding.encode()).hexdigest()[:32],
                          'label': 'Admin agenda', 'realm': 'event', 'persona': 'operator',
-                         'audience': 'kevenos', 'scopes': ['event:read', 'content:read', 'content:write'],
+                         'audience': 'roommarshal', 'scopes': ['event:read', 'content:read', 'content:write'],
                          'workspaces': ['live', 'rehearsal'], 'expires_at': time.time() + 60,
                          '_browser_identity': ident}
             status, result = agent_api.operate(s, principal, action, envelope, uuid.uuid4().hex)

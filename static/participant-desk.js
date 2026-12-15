@@ -1,6 +1,6 @@
 /* Organizer controls for private team results and participant updates. */
 window.ParticipantDesk = (() => {
-  const esc = KEV.esc;
+  const esc = RM.esc;
   const endpoint = '/api/desk/participant-workspace';
   const format = new Intl.DateTimeFormat('en-GB', {timeZone: 'UTC', hour: '2-digit', minute: '2-digit'});
   let state, container, busy = false, editing = null, generation = 0;
@@ -33,20 +33,20 @@ window.ParticipantDesk = (() => {
   }
 
   async function change(body) {
-    if (busy || KEV.profile.isPreview || !container) return;
+    if (busy || RM.profile.isPreview || !container) return;
     busy = true;
     const guard = generation;
     const status = container.querySelector('#participant-desk-status');
     status.textContent = 'Saving…';
     try {
-      const result = await KEV.api(endpoint, {body}, KEV.staff.token);
+      const result = await RM.api(endpoint, {body}, RM.staff.token);
       if (guard !== generation || !container.isConnected) return;
       if (body.action === 'post_news' || body.action === 'edit_news') {
         editing = null;
         container.querySelector('#participant-news-form').reset();
       }
       message = result.released ? 'Released feedback for ' + result.released + ' team(s).' : 'Saved.';
-      const updated = await KEV.api(endpoint, null, KEV.staff.token);
+      const updated = await RM.api(endpoint, null, RM.staff.token);
       if (guard === generation && container.isConnected) render(container, updated, true);
     } catch (error) {
       if (guard === generation) status.textContent = error.message;
@@ -56,7 +56,7 @@ window.ParticipantDesk = (() => {
   }
 
   function render(target, next, force = false) {
-    const scoped=KEV.profile.identity?.dashboard;
+    const scoped=RM.profile.identity?.dashboard;
     next={review:{entries:[],can_release:false},news:[],nominations:[],nominations_open:false,...next};
     state = next;
     container = target;
@@ -72,7 +72,7 @@ window.ParticipantDesk = (() => {
     const ready = next.review.entries.filter(entry => entry.status === 'ready').length;
     const released = next.review.entries.filter(entry => entry.status === 'released').length;
     const submitted = next.nominations.filter(team => team.submitted_at).length;
-    const locked = KEV.profile.isPreview ? ' disabled' : '';
+    const locked = RM.profile.isPreview ? ' disabled' : '';
     target.innerHTML =
       '<p id="participant-desk-status" role="status">' + esc(message) + '</p>' +
       '<section class="card participant-news" data-participant-panel="updates"><div class="ops-participant-grid"><div><h2>Post an update</h2><p class="small mut">Adds a message to the participant page. Use Live View for time-sensitive phone alerts or a message on the room screen.</p>' +
@@ -98,7 +98,7 @@ window.ParticipantDesk = (() => {
       (next.nominations_open ? 'Accepting nominations' : 'Nominations closed')+'</span></div><p>' + submitted + ' of ' + next.nominations.length +
       ' teams submitted</p><progress aria-label="Teams that submitted nominations" value="' + submitted + '" max="' + Math.max(next.nominations.length,1) + '"></progress><div class="row section-tools"><button class="btn alt" id="participant-nom-window"' + locked + '>' +
       (next.nominations_open ? 'Close nominations' : 'Open nominations now') + '</button><button class="btn ghost" id="participant-nom-export"' +
-      (!submitted || KEV.profile.isPreview ? ' disabled' : '') + '>Export submitted companies</button></div>' +
+      (!submitted || RM.profile.isPreview ? ' disabled' : '') + '>Export submitted companies</button></div>' +
       (next.nominations.length ? '<h3>Team submissions</h3>' : '<p class="mut">Team nominations appear here once the roster is available.</p>') +
       next.nominations.map(team => '<details data-expand="nom-' + team.pair + '"' + (expanded.has('nom-' + team.pair) ? ' open' : '') +
       '><summary>Team ' + team.pair + ' · ' + esc(team.partner) + ' · ' + (team.submitted_at ? 'Submitted' : 'Awaiting submission') + '</summary>' +

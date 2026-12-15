@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_release_tool():
     path = ROOT / "tools" / "release.py"
-    spec = importlib.util.spec_from_file_location("kevenos_release", path)
+    spec = importlib.util.spec_from_file_location("roommarshal_release", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

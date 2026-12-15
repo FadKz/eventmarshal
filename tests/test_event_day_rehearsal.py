@@ -34,7 +34,7 @@ class EventDayRehearsal(unittest.TestCase):
         # The scenario registers its own roster and produces its own scoring receipts.
         with patch.object(self.f.ws, '_seed'):
             self.f.ws.switch('rehearsal','REHEARSAL')
-        env = patch.dict(os.environ, {'KEVENOS_SECRETS_DIR': S.DATA, 'KEVENOS_ASSISTANT_ENABLED': '0'})
+        env = patch.dict(os.environ, {'ROOMMARSHAL_SECRETS_DIR': S.DATA, 'ROOMMARSHAL_ASSISTANT_ENABLED': '0'})
         env.start()
         self.addCleanup(env.stop)
         scopes = set()

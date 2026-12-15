@@ -211,7 +211,7 @@ class Passkeys(base.unittest.TestCase):
         self.call('POST', '/api/access/passkeys/register/options', {}, cookie='-', status=401)
 
     def test_admin_requires_a_passkey_session_when_enabled(self):
-        env = patch.dict(os.environ, {'KEVENOS_ADMIN_PASSKEY_REQUIRED': '1'})
+        env = patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED': '1'})
         env.start(); self.addCleanup(env.stop)
         issued, cookie = self.person([{'role': 'admin'}, {'role': 'registration'}])
         me, _ = self.call('GET', '/api/access/me', cookie=cookie, dashboard='home')
@@ -233,7 +233,7 @@ class Passkeys(base.unittest.TestCase):
         self.call('GET', '/api/admin/credentials', cookie=signed, dashboard='admin')
         data, _ = self.call('POST', '/api/access/passkeys/manage', {'action': 'remove', 'id': added['id']}, signed, status=400)
         self.assertIn('Admin', data['error'])
-        # Without KEVENOS_ADMIN_EMAIL (an older install) the owner password is not retired, but
+        # Without ROOMMARSHAL_ADMIN_EMAIL (an older install) the owner password is not retired, but
         # once an Admin has a passkey the requirement covers it too: it no longer opens Admin.
         me, _ = self.call('GET', '/api/access/me', cookie=self.admin, dashboard='home')
         self.assertTrue(me['passkey_required'])
@@ -241,7 +241,7 @@ class Passkeys(base.unittest.TestCase):
         self.call('POST', '/api/access/passkeys/manage', {'action': 'rename', 'id': added['id'], 'label': 'x'}, self.admin, status=403)
 
     def test_owner_password_opens_admin_until_an_admin_has_a_passkey(self):
-        env = patch.dict(os.environ, {'KEVENOS_ADMIN_PASSKEY_REQUIRED': '1'})
+        env = patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED': '1'})
         env.start(); self.addCleanup(env.stop)
         self.call('GET', '/api/admin/credentials', cookie=self.admin, dashboard='admin')
         _, cookie = self.person([{'role': 'judge', 'station': 1}])
@@ -273,10 +273,10 @@ class Passkeys(base.unittest.TestCase):
         self.call('GET', '/api/admin/credentials', cookie=cookie, dashboard='admin')
 
     def test_passkeys_need_hosted_mode_and_an_https_address(self):
-        with patch.dict(os.environ, {'KEVENOS_PUBLIC_URL': ''}):
-            os.environ.pop('KEVENOS_PUBLIC_URL')
+        with patch.dict(os.environ, {'ROOMMARSHAL_PUBLIC_URL': ''}):
+            os.environ.pop('ROOMMARSHAL_PUBLIC_URL')
             self.call('POST', '/api/access/passkeys/login/options', {}, cookie='-', status=503)
-        with patch.dict(os.environ, {'KEVENOS_HOSTED': '0'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '0'}):
             code, _, _ = access.request('POST', '/api/access/passkeys/login/options', {}, headers={'Host': 'localhost'}, auto_context=False)
             self.assertEqual(code, 404)
 

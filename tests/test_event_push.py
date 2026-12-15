@@ -24,8 +24,8 @@ class PushRoutes(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.private = ec.generate_private_key(ec.SECP256R1())
         der = self.private.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
-        Path(temporary.name, 'KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY').write_text(b64(der))
-        env = patch.dict('os.environ', {'KEVENOS_SECRETS_DIR': temporary.name})
+        Path(temporary.name, 'ROOMMARSHAL_WEB_PUSH_VAPID_PRIVATE_KEY').write_text(b64(der))
+        env = patch.dict('os.environ', {'ROOMMARSHAL_SECRETS_DIR': temporary.name})
         env.start()
         self.addCleanup(env.stop)
         self.password = self.f.issue('participant', pair=1, member=1)
@@ -197,7 +197,7 @@ class PushRoutes(unittest.TestCase):
         response = requests.Response()
         response.status_code = 201
         response._content = b''
-        with patch.dict('os.environ', {'KEVENOS_PUSH_SOCKET':'/run/push/relay.sock'}):
+        with patch.dict('os.environ', {'ROOMMARSHAL_PUSH_SOCKET':'/run/push/relay.sock'}):
             with patch('event_push.relay_post', return_value=response) as relay:
                 self.assertEqual(event_push.send(self.subscription, 'test', 60), 201)
         socket_path, endpoint, payload, headers, timeout = relay.call_args.args

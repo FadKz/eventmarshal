@@ -4,8 +4,8 @@ const {CookieJar, JSDOM, VirtualConsole} = require('jsdom');
 const {spawn} = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..');
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kevenos-ui-'));
-const py = spawn('python3', [path.join(__dirname, 'bridge.py')], {env: Object.assign({}, process.env, {KEVENOS_BRIDGE_DIR: tmp})});
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'roommarshal-ui-'));
+const py = spawn('python3', [path.join(__dirname, 'bridge.py')], {env: Object.assign({}, process.env, {ROOMMARSHAL_BRIDGE_DIR: tmp})});
 let buf = '', waiters = {}, nid = 1, readyRes; const ready = new Promise(r => readyRes = r);
 py.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l.trim()) continue; const m = JSON.parse(l); if (m.ready) readyRes(m); else { waiters[m.id](m); delete waiters[m.id]; } } });
 py.stderr.on('data', d => process.stderr.write(d));
@@ -79,7 +79,7 @@ async function load(file, urlPath, tokens, jar, fetchOverride) {
     }});
   return dom;
 }
-const SHOTS = process.env.KEVENOS_SHOTS;
+const SHOTS = process.env.ROOMMARSHAL_SHOTS;
 function snap(dom, name) {   // static copy of the current DOM with the CSS inlined, for a WebKit screenshot
   if (!SHOTS) return; fs.mkdirSync(SHOTS, {recursive: true});
   let h = dom.serialize().replace(/<script[\s\S]*?<\/script>/g, '').replace('<link rel="stylesheet" href="/static/app.css">', '<style>' + fs.readFileSync(path.join(ROOT, 'static', 'app.css'), 'utf8') + '</style>');
@@ -92,7 +92,7 @@ async function until(fn, ms = 4000) { const t = Date.now(); while (Date.now() - 
 
 async function checkRoleHelp(dom, selector, title) {
   const localTrigger = $(dom, selector);
-  const trigger = $(dom, '#kevenos-nav [data-kevenos-help="' + localTrigger?.id + '"]') || localTrigger;
+  const trigger = $(dom, '#roommarshal-nav [data-roommarshal-help="' + localTrigger?.id + '"]') || localTrigger;
   check(title + ' is optional', trigger && !trigger.hidden && !$(dom, '#role-help-dialog'));
   if (!trigger) return;
   trigger.focus(); click(dom, trigger);
@@ -179,10 +179,10 @@ async function checkHostedStaff(info) {
   check('Staff creation requires explicit roles', /Choose at least one/.test($(admin, '#staff-form-error').textContent));
   click(admin, '#staff-access-form [name="role"][value="organizer"]');
   submit(admin, '#staff-access-form');
-  check('Creating staff shows an invite link, never a password', await until(() => /^https:\/\/event\.example\.com\/welcome#invite=/.test($(admin, '#staff-invite-result .kevenos-invite-url')?.value || '')) &&
+  check('Creating staff shows an invite link, never a password', await until(() => /^https:\/\/event\.example\.com\/welcome#invite=/.test($(admin, '#staff-invite-result .roommarshal-invite-url')?.value || '')) &&
     $(admin, '#staff-invite-result').textContent.includes('Example Operator') && !$(admin, '#issue-dialog').open && !$(admin, '[data-staff-action="reveal"]'));
   check('Staff rows offer Invite and Clear password', !!$(admin, '[data-staff-invite]') && [...admin.window.document.querySelectorAll('[data-staff-action="reset"]')].every(b => b.textContent === 'Clear password'));
-  const inviteToken = $(admin, '#staff-invite-result .kevenos-invite-url').value.split('#invite=')[1];
+  const inviteToken = $(admin, '#staff-invite-result .roommarshal-invite-url').value.split('#invite=')[1];
   const deskPassword = 'Example operator chosen 1';
   const deskJar = new CookieJar();
   const accepted = await hosted('POST', '/api/access/invite/accept', {token: inviteToken, password: deskPassword}, deskJar);
@@ -190,7 +190,7 @@ async function checkHostedStaff(info) {
   const deskLogin = await hosted('POST', '/api/access/login', {password: deskPassword}, deskJar);
   check('issued Organizer password opens Home with Event Operations', deskLogin.code === 200 && deskLogin.body.next === '/home' && deskLogin.body.dashboards.map(view=>view.url).join(',') === '/organizer');
   const deskDom = await load('desk.html', '/organizer', {}, deskJar);
-  check('hosted Organizer runs without local staff tokens or other dashboard shortcuts', await until(() => !!$(deskDom, '#desk-home')) && !$(deskDom, '#kevenos-nav-links') && !$(deskDom, '[data-t="scores"],[data-t="notifications"]') && deskDom.window.localStorage.getItem('kevenos:token:desk') === null);
+  check('hosted Organizer runs without local staff tokens or other dashboard shortcuts', await until(() => !!$(deskDom, '#desk-home')) && !$(deskDom, '#roommarshal-nav-links') && !$(deskDom, '[data-t="scores"],[data-t="notifications"]') && deskDom.window.localStorage.getItem('roommarshal:token:desk') === null);
   await checkRoleHelp(deskDom, '#desk-help', 'How to run Event Operations');
   check('Event Operations opens at the run-of-show overview', !!$(deskDom, '.ops-overview') &&
     $(deskDom, '.ops-overview').textContent.includes('Registration and coffee') && !!$(deskDom, '[data-home-tab="participant-help"]'));
@@ -228,8 +228,8 @@ async function checkHostedStaff(info) {
   check('the cleared password no longer signs in', (await hosted('POST', '/api/access/login', {password: deskPassword}, deskJar)).code === 403);
   await until(() => !!staffRow());
   click(admin, staffRow().querySelector('[data-staff-invite]'));
-  check('Invite makes a new one-time link for the person', await until(() => /welcome#invite=/.test($(admin, '#staff-invite-result .kevenos-invite-url')?.value || '')));
-  const again = $(admin, '#staff-invite-result .kevenos-invite-url').value.split('#invite=')[1];
+  check('Invite makes a new one-time link for the person', await until(() => /welcome#invite=/.test($(admin, '#staff-invite-result .roommarshal-invite-url')?.value || '')));
+  const again = $(admin, '#staff-invite-result .roommarshal-invite-url').value.split('#invite=')[1];
   check('the new invite permits a new Organizer session', (await hosted('POST', '/api/access/invite/accept', {token: again}, deskJar)).code === 200);
   await until(() => !!staffRow());
   click(admin, staffRow().querySelector('[data-staff-action="revoke"]'));
@@ -243,9 +243,9 @@ async function checkHostedStaff(info) {
   check('Judge role requires an assigned station', !$(admin, '#staff-access-form [name="station"]').validity.valid);
   $(admin, '#staff-access-form [name="station"]').value = '1';
   submit(admin, '#staff-access-form');
-  check('Admin creates a managed Judge account with an invite', await until(() => /welcome#invite=/.test($(admin, '#staff-invite-result .kevenos-invite-url')?.value || '')) && $(admin, '#main').textContent.includes('Example Judge'));
+  check('Admin creates a managed Judge account with an invite', await until(() => /welcome#invite=/.test($(admin, '#staff-invite-result .roommarshal-invite-url')?.value || '')) && $(admin, '#main').textContent.includes('Example Judge'));
   const staffJar = new CookieJar();
-  const staffLogin = await hosted('POST', '/api/access/invite/accept', {token: $(admin, '#staff-invite-result .kevenos-invite-url').value.split('#invite=')[1]}, staffJar);
+  const staffLogin = await hosted('POST', '/api/access/invite/accept', {token: $(admin, '#staff-invite-result .roommarshal-invite-url').value.split('#invite=')[1]}, staffJar);
   check('Judge invite assigns its station dashboard', staffLogin.code === 200 && staffLogin.body.dashboards.map(view=>view.url).join(',') === '/judge/1');
 
   click(admin, '#nav [data-t="activity"]');
@@ -327,7 +327,7 @@ async function checkFinalDisplay(desk, judge) {
   await bridge('POST', '/api/desk/clock', {action: 'finish'}, desk);
   const prepared = await bridge('POST', '/api/desk/final', {action: 'set', pairs: [1, 3, 2], panel: [3]}, desk);
   check('Final setup accepts three finalists and an explicit panel', prepared.code === 200, JSON.stringify(prepared.body));
-  const operator = await load('desk.html', '/desk#final', {'kevenos:token:desk': desk});
+  const operator = await load('desk.html', '/desk#final', {'roommarshal:token:desk': desk});
   check('Desk explains original scenarios and the paused eight-minute clock', await until(() => !!$(operator, '#fgo')) &&
     $(operator, '#main').textContent.includes('original customer scenario') && $(operator, '#main').textContent.includes('8:00'));
   click(operator, '#fgo');
@@ -340,7 +340,7 @@ async function checkFinalDisplay(desk, judge) {
   check('first finalist starts ready with a paused 8:00 clock', await until(() => $(operator, '#htt').textContent === '8:00' && !$(operator, '#cstart').hidden && $(operator, '#cpause').hidden));
   check('Desk cannot advance before the configured panel receipt', $(operator, '#fnext').disabled && $(operator, '#main').textContent.includes('0 / 1'));
   const [station, live, board] = await Promise.all([
-    load('judge.html', '/judge/3', {'kevenos:token:judge:3': judge}), load('live.html', '/live'), load('board.html', '/board')
+    load('judge.html', '/judge/3', {'roommarshal:token:judge:3': judge}), load('live.html', '/live'), load('board.html', '/board')
   ]);
   check('Judge, Live and board show the same ready finalist clock', await until(() => [$(station, '#tt'), $(live, '#stage #cd .t'), $(board, '#wrap .time')].every(node=>node?.textContent==='8:00')));
   const initial = (await bridge('GET','/api/state',null,judge)).body, original = initial.scenario_snapshot || (await bridge('GET','/api/content',null,judge)).body.scenarios.find(s=>s.id===initial.scenario);
@@ -387,7 +387,7 @@ async function checkFinalDisplay(desk, judge) {
 
 async function checkJudgeReferences(desk, judge) {
   let helpAttempts = 0, pdfAttempts = 0, helpToken, pdfToken;
-  const dom = await load('judge.html', '/judge/1', {'kevenos:token:judge:1': judge}, null, (method, url, body, headers) => {
+  const dom = await load('judge.html', '/judge/1', {'roommarshal:token:judge:1': judge}, null, (method, url, body, headers) => {
     if (url === '/api/help') {
       helpToken = headers['X-Token'];
       if (++helpAttempts === 1) return {code: 503, body: {error: 'Synthetic guide outage'}};
@@ -548,8 +548,8 @@ async function checkWorkspace(info) {
   confirmText.dispatchEvent(new admin.window.Event('input', {bubbles: true}));
   click(admin, '#workspace-apply');
   check('explicit rehearsal confirmation activates sample data', await until(async () => (await hosted('GET', '/api/admin/workspace', undefined, adminJar)).body.mode === 'rehearsal'));
-  check('a changed context reloads before applying new data to the old page', await until(() => admin.window.eval('KEV.workspaceChanging')) &&
-    $(admin, '#workspace-badge').hidden && admin.window.eval('KEV.workspaceMode') === 'live');
+  check('a changed context reloads before applying new data to the old page', await until(() => admin.window.eval('RM.workspaceChanging')) &&
+    $(admin, '#workspace-badge').hidden && admin.window.eval('RM.workspaceMode') === 'live');
   await admin.window.close();
 
   const rehearsal = await load('admin.html', '/admin', {}, adminJar);
@@ -591,7 +591,7 @@ async function checkWorkspace(info) {
     load('judge.html', '/judge/1', {}, adminJar)
   ]);
   check('rehearsal is labeled on Admin, embedded Live View, Board and judge sign-in', [rehearsal, live, board, judge]
-    .every(dom => $(dom, '#kevenos-nav #workspace-badge')?.textContent === 'Rehearsal' && !$(dom, '#workspace-badge').hidden && $(dom, '#workspace-badge').getAttribute('aria-label') === 'Rehearsal — sample data'));
+    .every(dom => $(dom, '#roommarshal-nav #workspace-badge')?.textContent === 'Rehearsal' && !$(dom, '#workspace-badge').hidden && $(dom, '#workspace-badge').getAttribute('aria-label') === 'Rehearsal — sample data'));
   await Promise.all([rehearsal, live, board, judge].map(dom => dom.window.close()));
 }
 
@@ -603,7 +603,7 @@ async function checkWorkspace(info) {
   const csv = Array.from({length: 30}, (_, i) => `${i + 1}, Partner ${String.fromCharCode(65 + Math.floor(i / 2))}, Aya ${i + 1}, Customer contact ${i + 1}, ${i % 3 === 0 ? 1 : 0}, 0`).join('\n');
   await R('POST', '/api/desk/roster', {csv}, desk);
   await checkJudgeReferences(desk, jt[1]);
-  if (process.env.KEVENOS_JUDGE_REFERENCES_ONLY) {
+  if (process.env.ROOMMARSHAL_JUDGE_REFERENCES_ONLY) {
     check('no judge reference script errors', errors.length === 0, errors.join(' || '));
     py.kill(); process.exit(fails ? 1 : 0);
   }
@@ -611,11 +611,11 @@ async function checkWorkspace(info) {
 
   // ── index
   let d = await load('index.html', '/');
-  check('local landing navigation links to each workspace and a names-safe audience screen', await until(() => ['/admin', '/desk', '/judge', '/live?names=0'].every(h => !!$(d, '#kevenos-nav a[href="' + h + '"]'))));
+  check('local landing navigation links to each workspace and a names-safe audience screen', await until(() => ['/admin', '/desk', '/judge', '/live?names=0'].every(h => !!$(d, '#roommarshal-nav a[href="' + h + '"]'))));
   await d.window.close();
 
   // ── judge page: station list
-  const jl = await load('judges.html', '/judge', {'kevenos:token:judge:2': jt[2]});
+  const jl = await load('judges.html', '/judge', {'roommarshal:token:judge:2': jt[2]});
   check('judge page lists 8 stations', await until(() => $$(jl, '.st').length === 8), $$(jl, '.st').length);
   check('your own station is marked', $$(jl, '.st.mine').length === 1 && $(jl, '.st.mine b').textContent === '2');
   click(jl, $$(jl, '.st')[4]); check('choosing a free station asks for a name', !$(jl, '#m').hidden && $(jl, '#mt').textContent === 'Station 5');
@@ -730,7 +730,7 @@ async function checkWorkspace(info) {
 
   // second judge: offline retry
   let submitResult = 'offline';
-  const d2 = await load('judge.html', '/judge/2', {'kevenos:token:judge:2': jt[2], 'roommarshal:judgeName': 'Sami'}, null, (method, url) => {
+  const d2 = await load('judge.html', '/judge/2', {'roommarshal:token:judge:2': jt[2], 'roommarshal:judgeName': 'Sami'}, null, (method, url) => {
     if (method !== 'POST' || url !== '/api/submit') return null;
     if (submitResult === 'offline') throw new Error('Synthetic network outage');
     return {code: 409, body: {error: 'The round moved on.'}};
@@ -749,10 +749,10 @@ async function checkWorkspace(info) {
   await d2.window.close();
 
   // ── desk
-  const dk = await load('desk.html', '/desk#run', {'kevenos:token:desk': desk});
+  const dk = await load('desk.html', '/desk#run', {'roommarshal:token:desk': desk});
   check('desk opens with the stored sign-in', await until(() => !$(dk, '#app').hidden && $$(dk, '.grid .st').length === 8), $$(dk, '.grid .st').length);
   snap(dk, 'desk-run');
-  check('desk shows the round and links back to Admin', $(dk, '#hr').textContent.includes('Round 1') && !!$(dk, '#kevenos-nav-links a[href="/admin"]'));
+  check('desk shows the round and links back to Admin', $(dk, '#hr').textContent.includes('Round 1') && !!$(dk, '#roommarshal-nav-links a[href="/admin"]'));
   check('desk lists operational sections and omits management', $$(dk, '#nav button').map(b => b.dataset.t).join(',') === 'home,run,scores,quiz,audience,participants,display,final,calib');
   check('station 1 card shows submitted', $$(dk, '.grid .st')[0].textContent.includes('Submitted'), $$(dk, '.grid .st')[0].textContent);
   for (const [t, needle] of [['scores', 'Leaderboard'], ['final', 'Final control'], ['calib', 'Calibration']]) {
@@ -792,13 +792,13 @@ async function checkWorkspace(info) {
   await bd.window.close();
 
   // ── content editor
-  const ce = await load('admin.html', '/admin', {'kevenos:token:desk': desk});
+  const ce = await load('admin.html', '/admin', {'roommarshal:token:desk': desk});
   check('Admin opens on the event overview', await until(() => $(ce, '#main').textContent.includes('Current assignments submitted')));
-  check('Admin exposes the distinct event Desk link', !!$(ce, '#kevenos-nav-links a[href="/desk"]') && !$(ce, '#nav [data-t="run"]'));
+  check('Admin exposes the distinct event Desk link', !!$(ce, '#roommarshal-nav-links a[href="/desk"]') && !$(ce, '#nav [data-t="run"]'));
   click(ce, '#nav [data-t="reports"]');
   check('Admin lists all event reports', $$(ce, '#main [data-export]').length === 3);
   click(ce, '#nav [data-t="system"]');
-  check('Admin system explains the HTTPS address and has reset controls', await until(() => $(ce, '#main').textContent.includes('KEVENOS_PUBLIC_URL') && !!$(ce, '#rtx')));
+  check('Admin system explains the HTTPS address and has reset controls', await until(() => $(ce, '#main').textContent.includes('ROOMMARSHAL_PUBLIC_URL') && !!$(ce, '#rtx')));
   check('Admin has an Event content section', $(ce, '#nav [data-t="content"]').textContent === 'Event content');
   click(ce, '#nav [data-t="content"]');
   check('content form lists fields', await until(() => $$(ce, '#main details').length > 5 && $$(ce, '#main [data-p]').length > 50), $$(ce, '#main details').length);
@@ -807,13 +807,13 @@ async function checkWorkspace(info) {
   click(ce, '#ctsave');
   check('content saved from the form', await until(async () => (await R('GET', '/api/info')).body.version.content >= 2 && (await R('GET', '/api/desk/content', null, desk)).body.content.event.name === 'RoomMarshal (edited)', 5000));
   await ce.window.close();
-  const jc = await load('judge.html', '/judge/2', {'kevenos:token:judge:2': jt[2]});
+  const jc = await load('judge.html', '/judge/2', {'roommarshal:token:judge:2': jt[2]});
   check('judge page shows the version stamp', await until(() => /content v\d/.test(($(jc, '#ppver') || {}).textContent || ''), 5000), ($(jc, '#ppver') || {}).textContent);
   await jc.window.close();
 
   // ── team names table; changes require paused event clocks.
   await R('POST', '/api/desk/clock', {action: 'pause'}, desk);
-  const rt = await load('admin.html', '/admin', {'kevenos:token:desk': desk});
+  const rt = await load('admin.html', '/admin', {'roommarshal:token:desk': desk});
   await until(() => !!$(rt, '#nav [data-t="people"]'));
   click(rt, '#nav [data-t="people"]');
   check('pairs table has one row per pair', await until(() => $$(rt, '#rt tr[data-i]').length === 30), $$(rt, '#rt tr[data-i]').length);
@@ -867,7 +867,7 @@ async function checkWorkspace(info) {
   // ── judge-paced sessions
   await R('POST', '/api/desk/mode', {mode: 'self'}, desk); await R('POST', '/api/desk/clock', {action: 'reset'}, desk);
   let selfOffline = false, skipped = 0;
-  const sj = await load('judge.html', '/judge/5', {'kevenos:token:judge:5': jt[5]}, null, (method, url, body) => {
+  const sj = await load('judge.html', '/judge/5', {'roommarshal:token:judge:5': jt[5]}, null, (method, url, body) => {
     if (url === '/api/session' && body.action === 'next') skipped++;
     if (url === '/api/submit' && selfOffline) throw new Error('Synthetic network outage');
     return null;
@@ -916,7 +916,7 @@ async function checkWorkspace(info) {
   click(sj, '#bsub2'); click(sj, '#mgo');
   check('a pending resubmission replaces the older receipt and hides primary Next pair', await until(() => /Pending on this device/.test($(sj, '#subbed').textContent)) &&
     !$(sj, '#ctl [data-a="next"]') && !/Accepted/.test($(sj, '#subbed').textContent));
-  const dk2 = await load('desk.html', '/desk#run', {'kevenos:token:desk': desk});
+  const dk2 = await load('desk.html', '/desk#run', {'roommarshal:token:desk': desk});
   check('self: desk shows judge-paced and per-station cards', await until(() => $(dk2, '#hr').textContent.includes('Judge-paced') && $$(dk2, '[data-sa]').length >= 8), $(dk2, '#hr').textContent);
   const recovery = $(dk2, '.st details');
   check('Desk keeps live status visible with recovery controls collapsed', recovery?.textContent.includes('Station controls') && !recovery.open &&
@@ -927,7 +927,7 @@ async function checkWorkspace(info) {
   await bd2.window.close(); await sj.window.close();
 
   // regression: elements with the hidden attribute must really be hidden, or an invisible layer eats every click
-  const hd = await load('judge.html', '/judge/3', {'kevenos:token:judge:3': jt[3]});
+  const hd = await load('judge.html', '/judge/3', {'roommarshal:token:judge:3': jt[3]});
   await until(() => $$(hd, '.tick[data-i]').length > 0);
   const st = hd.window.document.createElement('style'); st.textContent = fs.readFileSync(path.join(ROOT, 'static', 'app.css'), 'utf8'); hd.window.document.head.appendChild(st);
   check('closed dialog is display:none', hd.window.getComputedStyle($(hd, '#modal')).display === 'none', hd.window.getComputedStyle($(hd, '#modal')).display);

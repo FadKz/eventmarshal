@@ -18,7 +18,7 @@ S = access.S
 TENANT = '11111111-2222-3333-4444-555555555555'
 ISSUERS = {'google': 'https://accounts.google.com',
            'entra': 'https://login.microsoftonline.com/' + TENANT + '/v2.0',
-           'authentik': 'https://auth.example.org/application/o/kevenos/'}
+           'authentik': 'https://auth.example.org/application/o/roommarshal/'}
 
 
 class FakeProvider:
@@ -59,13 +59,13 @@ class Oidc(unittest.TestCase):
         self.secrets = TemporaryDirectory()
         self.addCleanup(self.secrets.cleanup)
         for name in ('GOOGLE', 'ENTRA', 'AUTHENTIK'):
-            Path(self.secrets.name, 'KEVENOS_OIDC_' + name + '_CLIENT_SECRET').write_text('synthetic-secret')
+            Path(self.secrets.name, 'ROOMMARSHAL_OIDC_' + name + '_CLIENT_SECRET').write_text('synthetic-secret')
         env = patch.dict(os.environ, {
-            'KEVENOS_SECRETS_DIR': self.secrets.name,
-            'KEVENOS_OIDC_GOOGLE_CLIENT_ID': 'google-client',
-            'KEVENOS_OIDC_ENTRA_TENANT': TENANT, 'KEVENOS_OIDC_ENTRA_CLIENT_ID': 'entra-client',
-            'KEVENOS_OIDC_ENTRA_DOMAINS': 'example.com',
-            'KEVENOS_OIDC_AUTHENTIK_ISSUER': ISSUERS['authentik'], 'KEVENOS_OIDC_AUTHENTIK_CLIENT_ID': 'authentik-client',
+            'ROOMMARSHAL_SECRETS_DIR': self.secrets.name,
+            'ROOMMARSHAL_OIDC_GOOGLE_CLIENT_ID': 'google-client',
+            'ROOMMARSHAL_OIDC_ENTRA_TENANT': TENANT, 'ROOMMARSHAL_OIDC_ENTRA_CLIENT_ID': 'entra-client',
+            'ROOMMARSHAL_OIDC_ENTRA_DOMAINS': 'example.com',
+            'ROOMMARSHAL_OIDC_AUTHENTIK_ISSUER': ISSUERS['authentik'], 'ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_ID': 'authentik-client',
         })
         env.start(); self.addCleanup(env.stop)
         self.idp = FakeProvider()
@@ -120,7 +120,7 @@ class Oidc(unittest.TestCase):
     def test_methods_list_the_configured_providers(self):
         methods, _ = self.call('GET', '/api/access/methods', cookie='-')
         self.assertEqual([p['id'] for p in methods['sso']], ['google', 'entra', 'authentik'])
-        with patch.dict(os.environ, {'KEVENOS_OIDC_ENTRA_TENANT': 'common'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_OIDC_ENTRA_TENANT': 'common'}):
             self.assertNotIn('entra', oidc.providers())
 
     def test_google_links_by_verified_email_then_signs_in_by_subject(self):
@@ -142,7 +142,7 @@ class Oidc(unittest.TestCase):
         self.assertEqual(self.sign_in('google', sub='s2', email='staff@example.com', email_verified=False), ('/?sso=not-linked', None))
         # Authentik does not link by email unless the operator trusts its email claim.
         self.assertEqual(self.sign_in('authentik', email='staff@example.com', email_verified=True), ('/?sso=not-linked', None))
-        with patch.dict(os.environ, {'KEVENOS_OIDC_AUTHENTIK_TRUST_EMAIL': '1'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_OIDC_AUTHENTIK_TRUST_EMAIL': '1'}):
             self.assertEqual(self.sign_in('authentik', email='staff@example.com', email_verified=True)[0], '/home')
 
     def test_entra_needs_its_tenant_and_links_only_allowed_domains(self):
@@ -166,7 +166,7 @@ class Oidc(unittest.TestCase):
         for changes in ({'aud': 'another-app'}, {'iss': 'https://evil.example'}, {'nonce': 'wrong'},
                         {'exp': int(time.time()) - 600}, {'aud': ['google-client', 'other'], 'azp': 'other'}):
             self.assertEqual(self.sign_in('google', **good, **changes), ('/?sso=failed', None), changes)
-        with patch.dict(os.environ, {'KEVENOS_OIDC_GOOGLE_DOMAINS': 'example.com'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_OIDC_GOOGLE_DOMAINS': 'example.com'}):
             self.assertEqual(self.sign_in('google', **good), ('/?sso=failed', None))
             self.assertEqual(self.sign_in('google', **good, hd='example.com')[0], '/home')
         # A token signed by another key.
@@ -253,7 +253,7 @@ class Oidc(unittest.TestCase):
         issued, password_session = self.person([{'role': 'admin'}])
         query, browser = self.begin('google', password_session, link=True)
         self.assertEqual(self.finish(query, browser, self.claims('google', query, sub='admin-1'), cookie=password_session)[0], '/home?sso=linked')
-        with patch.dict(os.environ, {'KEVENOS_ADMIN_PASSKEY_REQUIRED': '1'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED': '1'}):
             _, cookie = self.sign_in('google', sub='admin-1')
             me = self.me(cookie)
             self.assertTrue(me['passkey_required'])
@@ -264,7 +264,7 @@ class Oidc(unittest.TestCase):
         self.set_email(issued, 'staff@example.com')
         self.request('POST', '/api/desk/roster', {'rows': [{'pair': 1, 'partner': 'Example', 'p1': 'Synthetic Player'}]}, self.admin)
         participant = self.issue('participant', pair=1, member=1)
-        with patch.dict(os.environ, {'KEVENOS_SSO_REQUIRED': '1'}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_SSO_REQUIRED': '1'}):
             data, _ = self.request('POST', '/api/access/login', {'password': issued['password']}, status=403)
             wrong, _ = self.request('POST', '/api/access/login', {'password': 'Not-the-password-1'}, status=403)
             # The same answer whether or not the staff password matched.
@@ -276,8 +276,8 @@ class Oidc(unittest.TestCase):
             self.assertEqual(self.sent, [])
             self.assertEqual(self.sign_in('google', email='staff@example.com', email_verified=True)[0], '/home')
             # With no provider configured the switch does nothing, so nobody is locked out.
-            with patch.dict(os.environ, {'KEVENOS_OIDC_GOOGLE_CLIENT_ID': '', 'KEVENOS_OIDC_ENTRA_CLIENT_ID': '',
-                                         'KEVENOS_OIDC_AUTHENTIK_CLIENT_ID': ''}):
+            with patch.dict(os.environ, {'ROOMMARSHAL_OIDC_GOOGLE_CLIENT_ID': '', 'ROOMMARSHAL_OIDC_ENTRA_CLIENT_ID': '',
+                                         'ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_ID': ''}):
                 self.login('desk', issued['password'])
 
     def test_odd_email_claims_never_break_the_callback(self):

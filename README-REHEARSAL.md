@@ -14,7 +14,7 @@ QR links carry a temporary sign-in token. They leave existing participant passwo
 
 The browser rehearsal exercises registration sign-in, walk-in check-in, QR display, mobile redemption and reuse rejection. It uses the link encoded in the QR in an isolated mobile browser session. Physical camera scanning remains a deployment rehearsal check.
 
-To rerun the registration browser journey, set `KEVENOS_REGISTRATION_ONLY=1` when running the command below.
+To rerun the registration browser journey, set `ROOMMARSHAL_REGISTRATION_ONLY=1` when running the command below.
 
 The local review instance runs at http://127.0.0.1:18154/. It contains synthetic team, score, and customer data. The sample is already at the follow-up stage, with released feedback and three submitted nominations.
 
@@ -30,8 +30,8 @@ Open **My Pitch** to see the shared worksheet and switch to **Pitch Mode**. Open
 The three-device test starts a separate synthetic rehearsal. It signs in as Alex and Sam in separate mobile touch sessions, plus a judge and Desk operator. It covers shared cues, conflicting edits, the judge clock, a disconnected phone, private release and the nomination handoff. Run it from this directory with Node and Chrome installed:
 
 ```sh
-KEVENOS_TEST_PYTHON=/path/to/python-with-agent-requirements \
-KEVENOS_SHOTS=/path/to/rehearsal-screenshots \
+ROOMMARSHAL_TEST_PYTHON=/path/to/python-with-agent-requirements \
+ROOMMARSHAL_SHOTS=/path/to/rehearsal-screenshots \
 node tests/test_participant_rehearsal.mjs
 ```
 

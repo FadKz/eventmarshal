@@ -113,7 +113,7 @@ def handle(s, h, path, body=None):
         if not s.event_access.participant_assignment(s, ident):
             h.send(409, {'error': 'Your participant assignment is unavailable.'})
             return True
-        secret = Path(os.environ.get('KEVENOS_SECRETS_DIR', '/run/secrets')) / 'KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY'
+        secret = Path(os.environ.get('ROOMMARSHAL_SECRETS_DIR', '/run/secrets')) / 'ROOMMARSHAL_WEB_PUSH_VAPID_PRIVATE_KEY'
         try:
             vapid_public_key = public_key(secret)
         except (OSError, ValueError):
@@ -344,18 +344,18 @@ def send(subscription, kind, ttl):
 
     class NoRedirects(requests.Session):
         def post(self, url, **kwargs):
-            relay = os.environ.get('KEVENOS_PUSH_SOCKET')
+            relay = os.environ.get('ROOMMARSHAL_PUSH_SOCKET')
             if relay:
                 return relay_post(relay, url, kwargs['data'], kwargs['headers'], kwargs['timeout'])
             return super().post(url, **kwargs, allow_redirects=False)
 
     try:
         subscription = validate_subscription(subscription)
-        secret = Path(os.environ.get('KEVENOS_SECRETS_DIR', '/run/secrets')) / 'KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY'
+        secret = Path(os.environ.get('ROOMMARSHAL_SECRETS_DIR', '/run/secrets')) / 'ROOMMARSHAL_WEB_PUSH_VAPID_PRIVATE_KEY'
         with NoRedirects() as session:
             result = webpush(subscription, data=json.dumps({'title': 'RoomMarshal', 'body': MESSAGES[kind],
                              'kind': kind}), vapid_private_key=secret.read_text(encoding='utf-8').strip(),
-                             vapid_claims={'sub': os.environ.get('KEVENOS_VAPID_SUBJECT', 'mailto:noreply@example.com')}, ttl=ttl,
+                             vapid_claims={'sub': os.environ.get('ROOMMARSHAL_VAPID_SUBJECT', 'mailto:noreply@example.com')}, ttl=ttl,
                              timeout=5, requests_session=session)
         return result.status_code
     except WebPushException as error:

@@ -32,8 +32,8 @@
   <script>
     const goHome = document.getElementById('go-home');
     const help = document.getElementById('signin-help');
-    if (KEV.staff.hosted) {
-      KEV.profile.mount();
+    if (RM.staff.hosted) {
+      RM.profile.mount();
       const role=location.pathname.startsWith('/judge')?'judge':location.pathname.startsWith('/admin')?'admin':location.pathname.startsWith('/desk')?'desk':location.pathname.startsWith('/participant')?'participant':'guest';
       help.textContent='Choose your role and enter its password. Staff use the password issued by Admin.';
       goHome.textContent='Go to sign-in';goHome.href='/?access='+role;
@@ -50,7 +50,7 @@
         button.disabled = true;
         errorText.textContent = '';
         try {
-          await KEV.api('/api/site-login', {body: {password: password.value}});
+          await RM.api('/api/site-login', {body: {password: password.value}});
           location.reload();
         } catch (error) {
           errorText.textContent = error.status ? error.message : 'Cannot reach the event. Try again.';

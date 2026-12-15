@@ -24,7 +24,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 function fixture(respond) {
   const dom = new JSDOM('<main></main>', {runScripts: 'outside-only', url: 'https://event.example/admin'});
   const w = dom.window, root = w.document.querySelector('main'), requests = [];
-  w.KEV = {profile: {revision: 1, active: true}, esc: value => String(value ?? '').replace(/[&<>"']/g,
+  w.RM = {profile: {revision: 1, active: true}, esc: value => String(value ?? '').replace(/[&<>"']/g,
     char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]))};
   const request = async (body, signal) => {
     const requestBody = JSON.parse(JSON.stringify(body));
@@ -40,7 +40,7 @@ function fixture(respond) {
     throw new Error('Unexpected agenda request');
   };
   try { w.eval(script()); } catch (error) { w.close(); throw error; }
-  const page = w.KEV.agenda;
+  const page = w.RM.agenda;
   const click = label => {
     const button = [...root.querySelectorAll('button')].find(node => node.textContent.trim() === label);
     assert.ok(button, `Missing button ${label}`);
@@ -156,7 +156,7 @@ test('a late preview is discarded after a profile change and unmount', async t =
   f.edit('title', 'Lunch');
   f.click('Preview changes');
   assert.equal(f.page.busy, true);
-  f.w.KEV.profile.revision++;
+  f.w.RM.profile.revision++;
   f.page.unmount();
   assert.equal(signal.aborted, true);
   reply(envelope(preview));

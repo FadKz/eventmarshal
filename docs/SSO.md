@@ -1,6 +1,6 @@
 # Single sign-on (Google, Microsoft Entra ID, Authentik)
 
-Hosted events (`KEVENOS_HOSTED=1`) with an `https://` `KEVENOS_PUBLIC_URL` can offer
+Hosted events (`ROOMMARSHAL_HOSTED=1`) with an `https://` `ROOMMARSHAL_PUBLIC_URL` can offer
 "Continue with Google", "Continue with Microsoft" and "Continue with Authentik" on the
 sign-in page. Each provider is optional and appears only when it is fully configured.
 Roles stay in RoomMarshal: single sign-on only proves who someone is.
@@ -16,22 +16,22 @@ PKCE and a client secret.
 
 ## Configure
 
-Client secrets are files in `KEVENOS_SECRETS_DIR` (default `/run/secrets`), like the SMTP
+Client secrets are files in `ROOMMARSHAL_SECRETS_DIR` (default `/run/secrets`), like the SMTP
 password. They are never read from request data or plain environment values.
 
 | Provider | Environment | Secret file |
 | --- | --- | --- |
-| Google | `KEVENOS_OIDC_GOOGLE_CLIENT_ID`; optional `KEVENOS_OIDC_GOOGLE_DOMAINS` | `KEVENOS_OIDC_GOOGLE_CLIENT_SECRET` |
-| Microsoft Entra ID | `KEVENOS_OIDC_ENTRA_TENANT` (directory ID), `KEVENOS_OIDC_ENTRA_CLIENT_ID`; optional `KEVENOS_OIDC_ENTRA_DOMAINS` | `KEVENOS_OIDC_ENTRA_CLIENT_SECRET` |
-| Authentik | `KEVENOS_OIDC_AUTHENTIK_ISSUER`, `KEVENOS_OIDC_AUTHENTIK_CLIENT_ID`; optional `KEVENOS_OIDC_AUTHENTIK_TRUST_EMAIL=1`, `KEVENOS_OIDC_AUTHENTIK_LABEL` | `KEVENOS_OIDC_AUTHENTIK_CLIENT_SECRET` |
+| Google | `ROOMMARSHAL_OIDC_GOOGLE_CLIENT_ID`; optional `ROOMMARSHAL_OIDC_GOOGLE_DOMAINS` | `ROOMMARSHAL_OIDC_GOOGLE_CLIENT_SECRET` |
+| Microsoft Entra ID | `ROOMMARSHAL_OIDC_ENTRA_TENANT` (directory ID), `ROOMMARSHAL_OIDC_ENTRA_CLIENT_ID`; optional `ROOMMARSHAL_OIDC_ENTRA_DOMAINS` | `ROOMMARSHAL_OIDC_ENTRA_CLIENT_SECRET` |
+| Authentik | `ROOMMARSHAL_OIDC_AUTHENTIK_ISSUER`, `ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_ID`; optional `ROOMMARSHAL_OIDC_AUTHENTIK_TRUST_EMAIL=1`, `ROOMMARSHAL_OIDC_AUTHENTIK_LABEL` | `ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_SECRET` |
 
-- **Google**: `KEVENOS_OIDC_GOOGLE_DOMAINS` (comma-separated) accepts only Google Workspace
+- **Google**: `ROOMMARSHAL_OIDC_GOOGLE_DOMAINS` (comma-separated) accepts only Google Workspace
   accounts from those domains (the `hd` claim). Without it, any Google account can try.
-- **Entra**: register a single-tenant app. `KEVENOS_OIDC_ENTRA_TENANT` must be the
+- **Entra**: register a single-tenant app. `ROOMMARSHAL_OIDC_ENTRA_TENANT` must be the
   directory ID (a GUID); `common`, `organizations` and `consumers` are refused, and tokens
   from any other tenant are rejected.
-- **Authentik**: `KEVENOS_OIDC_AUTHENTIK_ISSUER` is the provider's issuer URL, for example
-  `https://auth.example.org/application/o/kevenos/` (with the trailing slash Authentik uses).
+- **Authentik**: `ROOMMARSHAL_OIDC_AUTHENTIK_ISSUER` is the provider's issuer URL, for example
+  `https://auth.example.org/application/o/roommarshal/` (with the trailing slash Authentik uses).
 
 ## Who can sign in
 
@@ -45,10 +45,10 @@ provider account is linked to an existing RoomMarshal account, which happens in 
    their account and the provider vouches for that address, the first sign-in links it:
    - Google: when `email_verified` is true.
    - Entra: its email claim comes from the editable mail attribute, so only for
-     addresses in `KEVENOS_OIDC_ENTRA_DOMAINS` and only when the token carries the
+     addresses in `ROOMMARSHAL_OIDC_ENTRA_DOMAINS` and only when the token carries the
      `xms_edov` optional claim set to true (add it under **Token configuration** in the app
      registration). Without both, Entra links from Home only.
-   - Authentik: only with `KEVENOS_OIDC_AUTHENTIK_TRUST_EMAIL=1` and `email_verified`
+   - Authentik: only with `ROOMMARSHAL_OIDC_AUTHENTIK_TRUST_EMAIL=1` and `email_verified`
      true. Turn this on only if your Authentik property mappings verify email.
 
    - Never for accounts that hold the Admin role or already have a passkey: those people
@@ -71,13 +71,13 @@ passkey. An outage at the provider therefore never locks Admin out.
 
 ## SSO required for staff
 
-`KEVENOS_SSO_REQUIRED=1` turns off password and email-code sign-in for staff and judges,
+`ROOMMARSHAL_SSO_REQUIRED=1` turns off password and email-code sign-in for staff and judges,
 so they use single sign-on or a passkey. It does not change:
 
 - passkeys, including the Admin passkey requirement;
 - invite links (how new staff get in and link their provider);
 - participants (QR and password), the shared Guest password and the demo sign-ins;
-- owner recovery (`KEVENOS_ADMIN_RECOVERY`).
+- owner recovery (`ROOMMARSHAL_ADMIN_RECOVERY`).
 
 A refused staff password gets the same answer as a wrong one, so the sign-in page cannot
 be used to test staff passwords. The switch only applies while at least one provider is configured, so removing the last

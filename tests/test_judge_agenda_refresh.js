@@ -19,7 +19,7 @@ async function judgePage() {
   w.scrollTo = () => {};
   w.HTMLDialogElement.prototype.show = w.HTMLDialogElement.prototype.showModal = function () {this.open = true;};
   w.HTMLDialogElement.prototype.close = function () {this.open = false;};
-  w.KEV = {context:'synthetic-event', workspaceMode:'rehearsal', workspaceChanging:false,
+  w.RM = {context:'synthetic-event', workspaceMode:'rehearsal', workspaceChanging:false,
     esc:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
     nav:{render(){}}, tokenKey:()=> 'unused', stamp(){}, members:()=> '', mmss:seconds=>String(seconds),
     focusedControl:()=>()=>{}, profile:{active:true, context:'synthetic-profile', revision:1, isPreview:false,

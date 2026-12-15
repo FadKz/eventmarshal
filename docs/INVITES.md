@@ -1,6 +1,6 @@
 # Invites and email sign-in
 
-Hosted events (`KEVENOS_HOSTED=1`) with an `https://` `KEVENOS_PUBLIC_URL` offer two
+Hosted events (`ROOMMARSHAL_HOSTED=1`) with an `https://` `ROOMMARSHAL_PUBLIC_URL` offer two
 one-time ways in, next to passwords and passkeys.
 
 ## Invite links (staff and judges)
@@ -46,7 +46,7 @@ Staff and judges choose their own password; Admin never chooses, sees or emails 
   audit log records who created it.
 - Giving a staff role to a participant account replaces the participant password
   (which Admin issued) with one nobody knows.
-- Local kits (`KEVENOS_HOSTED=0`, loopback only) have no invites, so Admin still
+- Local kits (`ROOMMARSHAL_HOSTED=0`, loopback only) have no invites, so Admin still
   issues and can show staff passwords there.
 - On upgrade, the copies of staff passwords that older releases kept so Admin could
   show them are deleted at startup. Existing staff passwords keep working.
@@ -70,7 +70,7 @@ When mail is configured, the sign-in page offers **Email me a code**.
 
 Sessions from an invite or an email code count like password sessions:
 
-- With `KEVENOS_ADMIN_PASSKEY_REQUIRED=1` they do not open the Admin dashboard. Adding a
+- With `ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1` they do not open the Admin dashboard. Adding a
   passkey from such a session upgrades it.
 - Unlike a password, they can add a passkey even when the account already has one. This
   is how a person replaces a lost device. When that happens, the account's email address

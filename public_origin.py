@@ -12,11 +12,11 @@ import re
 from urllib.parse import urlsplit
 
 LOOPBACK_NAMES = frozenset({'localhost'})
-HTTPS_REQUIRED = ('KEVENOS_PUBLIC_URL must be a complete https:// address, such as https://event.example.com. '
+HTTPS_REQUIRED = ('ROOMMARSHAL_PUBLIC_URL must be a complete https:// address, such as https://event.example.com. '
                   'Plain http:// is only accepted for localhost.')
-HOSTED_NEEDS_ADDRESS = 'Hosted mode needs KEVENOS_PUBLIC_URL set to the https:// address people open.'
+HOSTED_NEEDS_ADDRESS = 'Hosted mode needs ROOMMARSHAL_PUBLIC_URL set to the https:// address people open.'
 INSECURE_MESSAGE = ('RoomMarshal needs HTTPS on other devices. Open it on this computer at http://localhost, '
-                    'or set KEVENOS_PUBLIC_URL to an https:// address served by a TLS proxy and use that address.')
+                    'or set ROOMMARSHAL_PUBLIC_URL to an https:// address served by a TLS proxy and use that address.')
 
 
 def is_loopback(hostname):
@@ -57,9 +57,9 @@ def validate(value):
 
 
 def configured(environment=None):
-    """The validated KEVENOS_PUBLIC_URL, or '' when it is not set."""
+    """The validated ROOMMARSHAL_PUBLIC_URL, or '' when it is not set."""
     values = os.environ if environment is None else environment
-    value = str(values.get('KEVENOS_PUBLIC_URL', '') or '').strip()
+    value = str(values.get('ROOMMARSHAL_PUBLIC_URL', '') or '').strip()
     return validate(value) if value else ''
 
 

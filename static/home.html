@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/static/role-home.css">
 </head>
 <body class="role-home-page">
-  <main class="role-shell kevenos-home">
+  <main class="role-shell roommarshal-home">
     <header class="role-heading">
       <p id="home-event" class="role-kicker">RoomMarshal</p>
       <h1 id="home-title">Home</h1>
@@ -78,23 +78,23 @@
     }
 
     function renderDashboards(me, dashboards) {
-      const last = dashboards.length > 1 && KEV.nav.resume(me);
+      const last = dashboards.length > 1 && RM.nav.resume(me);
       const cards = dashboards.map(({role, label, url}) =>
-        '<a href="' + KEV.esc(url) + '"><strong>' + KEV.esc(label) + '</strong><span>' + KEV.esc(details[role]) + '</span></a>');
+        '<a href="' + RM.esc(url) + '"><strong>' + RM.esc(label) + '</strong><span>' + RM.esc(details[role]) + '</span></a>');
       $('home-dashboards').innerHTML = dashboards.length === 1 ?
-        '<p>' + KEV.esc(details[dashboards[0].role]) + '</p><a class="btn" href="' +
-        KEV.esc(dashboards[0].url) + '">Continue to ' + KEV.esc(dashboards[0].label) + '</a>' :
-        '<h2>Your dashboards</h2>' + (last ? '<a class="btn" href="' + KEV.esc(last) + '">Resume last task</a>' : '') +
-        '<div class="role-action-grid kevenos-home-dashboards">' + cards.join('') + '</div>';
+        '<p>' + RM.esc(details[dashboards[0].role]) + '</p><a class="btn" href="' +
+        RM.esc(dashboards[0].url) + '">Continue to ' + RM.esc(dashboards[0].label) + '</a>' :
+        '<h2>Your dashboards</h2>' + (last ? '<a class="btn" href="' + RM.esc(last) + '">Resume last task</a>' : '') +
+        '<div class="role-action-grid roommarshal-home-dashboards">' + cards.join('') + '</div>';
       $('home-dashboards').hidden = false;
     }
 
     async function refreshEvent() {
-      const revision = KEV.profile.revision;
+      const revision = RM.profile.revision;
       const [info, state] = await Promise.allSettled([
-        KEV.api('/api/info'), KEV.api('/api/public?names=0')
+        RM.api('/api/info'), RM.api('/api/public?names=0')
       ]);
-      if (!KEV.profile.active || KEV.profile.revision !== revision) return;
+      if (!RM.profile.active || RM.profile.revision !== revision) return;
       if (info.status === 'fulfilled') {
         const {event, date, venue, rehearsal, workspace} = info.value;
         $('home-event').textContent = [event || 'RoomMarshal', (workspace?.mode === 'rehearsal' || rehearsal) ? 'Rehearsal' : 'Live'].join(' · ');
@@ -111,11 +111,11 @@
     }
 
     async function renderPasskeys(me) {
-      if (KEV.profile.token || me.account_id === 'owner-recovery' || me.role === 'guest') return;
+      if (RM.profile.token || me.account_id === 'owner-recovery' || me.role === 'guest') return;
       let data;
-      try { data = await KEV.passkeys.list(); } catch (error) { return; }
+      try { data = await RM.passkeys.list(); } catch (error) { return; }
       if (!data.available) return;
-      const items = data.passkeys.map(p => '<li data-id="' + KEV.esc(p.id) + '"><strong>' + KEV.esc(p.label) + '</strong> <span class="small mut">' +
+      const items = data.passkeys.map(p => '<li data-id="' + RM.esc(p.id) + '"><strong>' + RM.esc(p.label) + '</strong> <span class="small mut">' +
         (p.last_used ? 'last used ' + new Date(p.last_used * 1000).toLocaleDateString() : 'not used yet') + '</span> ' +
         '<button class="btn ghost" type="button" data-action="rename">Rename</button> <button class="btn ghost" type="button" data-action="remove">Remove</button></li>');
       $('home-passkeys-list').innerHTML = items.join('');
@@ -124,7 +124,7 @@
         'Admin needs a passkey sign-in. ' + (data.passkeys.length ? 'Sign out and sign in with your passkey to open Admin.' : 'Add a passkey to open Admin.') :
         change ? 'Sign in with one of your passkeys to add, rename or remove passkeys.' :
         'Sign in with your fingerprint, face or device PIN instead of a password.';
-      $('home-passkeys-add').hidden = change || !KEV.passkeys.supported || me.assurance === 'participant_qr';
+      $('home-passkeys-add').hidden = change || !RM.passkeys.supported || me.assurance === 'participant_qr';
       if (me.assurance === 'participant_qr' && !data.passkeys.length) $('home-passkeys-note').textContent = 'Sign in with your password to add a passkey.';
       $('home-passkeys-list').querySelectorAll('button').forEach(b => b.hidden = change);
       $('home-passkeys').hidden = false;
@@ -133,9 +133,9 @@
     $('home-passkeys-add').onsubmit = async event => {
       event.preventDefault(); $('home-passkey-create').disabled = true; $('home-passkeys-status').textContent = '';
       try {
-        await KEV.passkeys.add($('home-passkey-name').value.trim());
+        await RM.passkeys.add($('home-passkey-name').value.trim());
         $('home-passkey-name').value = ''; location.reload();
-      } catch (error) { $('home-passkeys-status').textContent = KEV.passkeys.message(error); }
+      } catch (error) { $('home-passkeys-status').textContent = RM.passkeys.message(error); }
       finally { $('home-passkey-create').disabled = false; }
     };
     $('home-passkeys-list').onclick = async event => {
@@ -143,17 +143,17 @@
       const id = button.closest('li').dataset.id, action = button.dataset.action;
       const body = {action, id};
       if (action === 'rename') { const label = prompt('New name for this passkey'); if (!label) return; body.label = label; }
-      try { await KEV.passkeys.manage(body); location.reload(); }
-      catch (error) { $('home-passkeys-status').textContent = KEV.passkeys.message(error); }
+      try { await RM.passkeys.manage(body); location.reload(); }
+      catch (error) { $('home-passkeys-status').textContent = RM.passkeys.message(error); }
     };
 
     const SSO_RESULTS = {linked: 'Linked. You can now sign in with it.', taken: 'That account is already linked to someone else at this event.',
       expired: 'Linking took too long or was finished in another session. Try again.', cancelled: 'Linking was cancelled.',
       failed: 'Linking with that provider did not work. Try again.'};
     async function renderSso(me) {
-      if (KEV.profile.token || me.account_id === 'owner-recovery' || me.role === 'guest' || ['participant_qr', 'setup'].includes(me.assurance)) return;
+      if (RM.profile.token || me.account_id === 'owner-recovery' || me.role === 'guest' || ['participant_qr', 'setup'].includes(me.assurance)) return;
       let data;
-      try { data = await KEV.api('/api/access/oidc'); } catch (error) { return; }
+      try { data = await RM.api('/api/access/oidc'); } catch (error) { return; }
       data = {providers: Array.isArray(data?.providers) ? data.providers : [], linked: Array.isArray(data?.linked) ? data.linked : [], may_link: !!data?.may_link};
       if (!data.providers.length && !data.linked.length) return;
       const status = $('home-sso-status');
@@ -166,7 +166,7 @@
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn ghost sm'; remove.textContent = 'Unlink';
         remove.onclick = async () => {
           if (!confirm('Unlink ' + item.provider_label + '? You can link it again later.')) return;
-          try { await KEV.api('/api/access/oidc/unlink', {body: {id: item.id}}); location.reload(); }
+          try { await RM.api('/api/access/oidc/unlink', {body: {id: item.id}}); location.reload(); }
           catch (error) { status.textContent = error.message || 'Could not unlink.'; }
         };
         li.append(name, detail, ' ', remove);
@@ -177,7 +177,7 @@
         const button = document.createElement('button'); button.type = 'button'; button.className = 'btn'; button.textContent = 'Link ' + provider.label;
         button.onclick = async () => {
           button.disabled = true; status.textContent = '';
-          try { const reply = await KEV.api('/api/access/oidc/link', {body: {provider: provider.id}}); location.assign(reply.url); }
+          try { const reply = await RM.api('/api/access/oidc/link', {body: {provider: provider.id}}); location.assign(reply.url); }
           catch (error) { status.textContent = error.message || 'Could not start linking.'; button.disabled = false; }
         };
         return button;
@@ -188,7 +188,7 @@
 
     const STAFF = ['admin', 'organizer', 'scoring', 'registration', 'judge'];
     function renderPassword(me) {
-      if (KEV.profile.token || me.account_id === 'owner-recovery' || ['participant_qr', 'setup'].includes(me.assurance)) return;
+      if (RM.profile.token || me.account_id === 'owner-recovery' || ['participant_qr', 'setup'].includes(me.assurance)) return;
       if (!me.passkey_required && !(me.dashboards || []).some(d => STAFF.includes(d.role))) return;
       const needsCurrent = me.assurance === 'password';
       $('home-password-current').hidden = $('home-password-current-label').hidden = !needsCurrent;
@@ -200,7 +200,7 @@
         if (password !== $('home-password-confirm').value) { status.textContent = 'The two new passwords do not match.'; return; }
         $('home-password-save').disabled = true; status.textContent = '';
         try {
-          await KEV.api('/api/access/password', {body: {password, ...(needsCurrent ? {current: $('home-password-current').value} : {})}});
+          await RM.api('/api/access/password', {body: {password, ...(needsCurrent ? {current: $('home-password-current').value} : {})}});
           event.target.reset();
           status.textContent = 'Password saved. Your other devices were signed out.';
         } catch (error) {
@@ -211,15 +211,15 @@
     }
 
     async function start() {
-      if (!KEV.profile.hosted) { location.replace('/'); return; }
-      const me = await KEV.profile.mount({onEnd: clearHome});
-      if (!me) { clearHome(KEV.profile.lockMessage || 'Could not check your access. Refresh this page to try again.'); return; }
+      if (!RM.profile.hosted) { location.replace('/'); return; }
+      const me = await RM.profile.mount({onEnd: clearHome});
+      if (!me) { clearHome(RM.profile.lockMessage || 'Could not check your access. Refresh this page to try again.'); return; }
       if (!me.authenticated) { location.replace('/'); return; }
-      const dashboards = KEV.nav.dashboards(me);
-      if (KEV.profile.token) {
+      const dashboards = RM.nav.dashboards(me);
+      if (RM.profile.token) {
         $('home-title').textContent = 'Viewing as ' + me.label;
         $('home-status').textContent = 'Use the person menu to return to Admin.';
-        const destination = KEV.nav.dashboards({dashboards:[{role:me.dashboard || me.role, label:KEV.profile.label(me.dashboard || me.role), url:me.next}]});
+        const destination = RM.nav.dashboards({dashboards:[{role:me.dashboard || me.role, label:RM.profile.label(me.dashboard || me.role), url:me.next}]});
         if (destination.length) renderDashboards(me, destination);
         return;
       }
@@ -235,7 +235,7 @@
       $('home-status').textContent = '';
       renderDashboards(me, dashboards);
       await refreshEvent();
-      setInterval(()=>{if(!document.hidden && KEV.profile.active) refreshEvent();},15000);
+      setInterval(()=>{if(!document.hidden && RM.profile.active) refreshEvent();},15000);
     }
     start();
   </script>

@@ -18,13 +18,13 @@ function page(kind, api) {
   const w=dom.window, timers=[];
   w.setInterval=(fn,ms)=>{timers.push({fn,ms});return timers.length;};
   w.clearInterval=()=>{};
-  const KEV={esc:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), api,
+  const RM={esc:value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), api,
     context:'rehearsal-context',workspaceChanging:false,staff:{hosted:true},nav:{render(){}},profile:{revision:1,mount(hooks){this.hooks=hooks;},signOut(){}},
     closeHelp(){},bindHelp(){},finalStatus:f=>f?.status||'',finalLabel:()=> 'Final',mmss:s=>String(s),getResource(){}};
-  w.KEV=KEV;
+  w.RM=RM;
   const source=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n');
   w.eval(source);
-  return {dom,w,KEV,timers,$:id=>w.document.getElementById(id),close:()=>w.close(),async settle(){await tick();await tick();},async run(name){await w.eval(name+'()');await tick();}};
+  return {dom,w,RM,timers,$:id=>w.document.getElementById(id),close:()=>w.close(),async settle(){await tick();await tick();},async run(name){await w.eval(name+'()');await tick();}};
 }
 
 test('Guest full schedule follows timing-only polls and preserves open sections', async () => {
@@ -49,7 +49,7 @@ test('Guest late programme response cannot restore content after profile ends', 
   const p=page('guest',async url=>url==='/api/event'?{role:'guest',guide:guide(),now:{program:{index:0,items:agenda()}}}: (polling=true,gate.promise));
   try {
     await p.settle();const pending=p.w.eval('refreshProgramme()');await tick();assert(polling);
-    p.KEV.profile.hooks.onEnd('Profile ended');
+    p.RM.profile.hooks.onEnd('Profile ended');
     gate.resolve({program:{index:0,items:[{time:'14:15',title:'Private old response',line:'Old data',min:20}]}});
     await pending;
     assert(p.$('overview').hidden);assert.equal(p.$('agenda').textContent,'');
@@ -101,7 +101,7 @@ test('Participant late guide response cannot restore private DOM after profile e
   try {
     await p.settle();version=2;hold=true;
     const pending=p.w.eval('refresh()');await tick();await tick();assert(waiting);
-    p.KEV.profile.hooks.onEnd('Profile ended');
+    p.RM.profile.hooks.onEnd('Profile ended');
     gate.resolve({role:'participant',participant:clone(person),guide:guide(2,'10:40'),resources:[]});await pending;
     assert(p.$('guide').hidden);assert.equal(p.$('agenda').textContent,'');
     assert.doesNotMatch(p.dom.window.document.body.textContent,/Synthetic Participant/);
@@ -114,7 +114,7 @@ test('Participant ignores a guide from the old workspace context', async () => {
   try {
     await p.settle();version=2;hold=true;
     const pending=p.w.eval('refresh()');await tick();await tick();
-    p.KEV.context='changed-workspace-context';p.KEV.workspaceChanging=true;
+    p.RM.context='changed-workspace-context';p.RM.workspaceChanging=true;
     gate.resolve({role:'participant',participant:clone(person),guide:guide(2,'10:40'),resources:[]});await pending;
     assert.doesNotMatch(p.$('agenda').textContent,/10:40/);
   } finally {p.close();}

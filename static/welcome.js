@@ -13,9 +13,9 @@
   };
   const signedIn = () => {
     try {
-      sessionStorage.removeItem('kevenos:profile-token');
-      sessionStorage.removeItem('kevenos:profile-context');
-      localStorage.setItem('kevenos:access-event', Date.now() + ':' + Math.random());
+      sessionStorage.removeItem('roommarshal:profile-token');
+      sessionStorage.removeItem('roommarshal:profile-context');
+      localStorage.setItem('roommarshal:access-event', Date.now() + ':' + Math.random());
     } catch (error) {}
     location.replace('/home#passkeys');
   };

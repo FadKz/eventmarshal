@@ -125,8 +125,8 @@
   [data-workspace="organizer"] { display: grid; grid-template-columns: 14rem minmax(0, 1fr); align-items: start; }
   [data-workspace="organizer"] .desk-top {
     position: sticky;
-    top: var(--kevenos-nav-height, 0px);
-    min-height: calc(100dvh - var(--kevenos-nav-height, 0px));
+    top: var(--roommarshal-nav-height, 0px);
+    min-height: calc(100dvh - var(--roommarshal-nav-height, 0px));
     border-right: 1px solid var(--line);
   }
   [data-workspace="organizer"] .desk-top-inner, [data-workspace="organizer"] #nav {
@@ -263,7 +263,7 @@
 }
 
 [data-workspace="organizer"] .workspace-page { margin-block: 0; }
-[data-workspace="organizer"] #heading { scroll-margin-top: calc(var(--kevenos-nav-height,0px) + 1.2rem); }
+[data-workspace="organizer"] #heading { scroll-margin-top: calc(var(--roommarshal-nav-height,0px) + 1.2rem); }
 [data-workspace="organizer"] .ops-overview-current .btn.ghost { color: var(--ink); background: transparent; }
 [data-workspace="organizer"] .ops-compose-grid .room-announcement + .room-announcement {
   padding-top: clamp(1rem,3vw,1.5rem);

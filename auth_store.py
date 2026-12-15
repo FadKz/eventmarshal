@@ -48,7 +48,7 @@ def migrate(db):
 
 
 def _digest(s, kind, value):
-    return hmac.new(s.CFG['secret'].encode(), ('kevenos-auth:' + kind + ':' + value).encode(), hashlib.sha256).hexdigest()
+    return hmac.new(s.CFG['secret'].encode(), ('roommarshal-auth:' + kind + ':' + value).encode(), hashlib.sha256).hexdigest()
 
 
 def normalize_email(value):
@@ -223,13 +223,13 @@ def remove_identities(db, account_id):
 def admin_passkey_required():
     """The Admin dashboard needs a passkey session.
 
-    KEVENOS_ADMIN_PASSKEY_REQUIRED=1 or 0 decides. Unset, it is on for installs that
-    name their first Admin with KEVENOS_ADMIN_EMAIL, and off for older installs.
+    ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1 or 0 decides. Unset, it is on for installs that
+    name their first Admin with ROOMMARSHAL_ADMIN_EMAIL, and off for older installs.
     """
-    value = os.environ.get('KEVENOS_ADMIN_PASSKEY_REQUIRED', '')
+    value = os.environ.get('ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED', '')
     if value in ('0', '1'):
         return value == '1'
-    return bool(os.environ.get('KEVENOS_ADMIN_EMAIL', '').strip())
+    return bool(os.environ.get('ROOMMARSHAL_ADMIN_EMAIL', '').strip())
 
 
 # Requests that establish an identity. They skip the workspace-context and

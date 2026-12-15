@@ -9,9 +9,7 @@ interaction, results, announcements and room displays.
 [Website](https://roommarshal.hostme.fyi) · [Disposable demo](https://kevenos-demo.vercel.app) · [Brand assets](brand/README.md) ·
 [Agent API and MCP guide](docs/AGENT-GUIDE.md) · [Security](SECURITY.md)
 
-RoomMarshal was previously named KevenOS. Its settings keep the `KEVENOS_`
-prefix and Docker volumes keep the `kevenos_data` name, so existing installs
-upgrade without changes.
+RoomMarshal was previously named KevenOS.
 
 ## Roles
 
@@ -26,34 +24,34 @@ python3 server.py --host 127.0.0.1
 ```
 
 Local startup creates synthetic credentials in `config.json`. For hosted use,
-set `KEVENOS_HOSTED=1`, project credentials from read-only secret files and configure
-`KEVENOS_PUBLIC_URL`. Never commit the generated configuration or `data/` directory.
+set `ROOMMARSHAL_HOSTED=1`, project credentials from read-only secret files and configure
+`ROOMMARSHAL_PUBLIC_URL`. Never commit the generated configuration or `data/` directory.
 
-Other devices must use HTTPS. `KEVENOS_PUBLIC_URL` must be an `https://` address
+Other devices must use HTTPS. `ROOMMARSHAL_PUBLIC_URL` must be an `https://` address
 (plain `http://` only for `localhost`); without one, a local kit answers only on the
 computer it runs on. Venue options are in [`docs/HTTPS.md`](docs/HTTPS.md).
 
-Hosted events support passkey sign-in, and `KEVENOS_ADMIN_PASSKEY_REQUIRED=1` limits
+Hosted events support passkey sign-in, and `ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1` limits
 Admin to passkey sessions. See [`docs/PASSKEYS.md`](docs/PASSKEYS.md).
 Staff and judges can be invited with one-time links, and anyone with an email address
 on their account can sign in with an email code when mail is configured. See
-[`docs/INVITES.md`](docs/INVITES.md). Name the first Admin with `KEVENOS_ADMIN_EMAIL`; recovery
-and the retirement of the `KEVENOS_PASSWORD` sign-in are in
+[`docs/INVITES.md`](docs/INVITES.md). Name the first Admin with `ROOMMARSHAL_ADMIN_EMAIL`; recovery
+and the retirement of the `ROOMMARSHAL_PASSWORD` sign-in are in
 [`docs/ADMIN-SETUP.md`](docs/ADMIN-SETUP.md). Single sign-on with Google, Microsoft Entra ID
 or Authentik is optional; see [`docs/SSO.md`](docs/SSO.md).
 
 ## Optional integrations
 
 - Mail: any SMTP provider on port 587, 2525 or 465 with verified TLS
-  (`KEVENOS_SMTP_TRANSPORT=smtp`, `KEVENOS_SMTP_HOST`, `KEVENOS_SMTP_PORT`,
-  `KEVENOS_SMTP_USERNAME`), or the Unix-socket relay; plus `KEVENOS_MAIL_SENDER`
+  (`ROOMMARSHAL_SMTP_TRANSPORT=smtp`, `ROOMMARSHAL_SMTP_HOST`, `ROOMMARSHAL_SMTP_PORT`,
+  `ROOMMARSHAL_SMTP_USERNAME`), or the Unix-socket relay; plus `ROOMMARSHAL_MAIL_SENDER`
   and the SMTP password secret. See [`docs/MAIL.md`](docs/MAIL.md). Emailing
-  sign-in details also needs `KEVENOS_PUBLIC_URL`.
-- Push: `KEVENOS_VAPID_SUBJECT` and a VAPID private key.
-- AI: an HTTPS OpenAI-compatible `KEVENOS_AI_BASE_URL`, `KEVENOS_AI_API_KEY` and an
-  optional restricted relay socket in `KEVENOS_AI_SOCKET`.
+  sign-in details also needs `ROOMMARSHAL_PUBLIC_URL`.
+- Push: `ROOMMARSHAL_VAPID_SUBJECT` and a VAPID private key.
+- AI: an HTTPS OpenAI-compatible `ROOMMARSHAL_AI_BASE_URL`, `ROOMMARSHAL_AI_API_KEY` and an
+  optional restricted relay socket in `ROOMMARSHAL_AI_SOCKET`.
 - Agent API/MCP: a digest-only principals file plus deployment-specific
-  `KEVENOS_AGENT_REALM`, `KEVENOS_AGENT_PERSONA` and `KEVENOS_AGENT_AUDIENCE` values.
+  `ROOMMARSHAL_AGENT_REALM`, `ROOMMARSHAL_AGENT_PERSONA` and `ROOMMARSHAL_AGENT_AUDIENCE` values.
 
 The app works without optional integrations and uses deterministic templates
 when AI is unavailable.
@@ -62,11 +60,11 @@ when AI is unavailable.
 
 ```bash
 docker build -t roommarshal:1.2.0 .
-docker run --rm -p 8080:8080 -v kevenos_data:/data roommarshal:1.2.0
+docker run --rm -p 8080:8080 -v roommarshal_data:/data roommarshal:1.2.0
 ```
 
 Open `http://localhost:8080` on the same computer. Other devices need a reverse
-proxy with HTTPS and `KEVENOS_PUBLIC_URL`; see [`docs/HTTPS.md`](docs/HTTPS.md). The separate public landing page builds from `Dockerfile.website`.
+proxy with HTTPS and `ROOMMARSHAL_PUBLIC_URL`; see [`docs/HTTPS.md`](docs/HTTPS.md). The separate public landing page builds from `Dockerfile.website`.
 
 For a small hosted event, [`compose.event.yaml`](compose.event.yaml) provides
 one app, PostgreSQL and a Caddy HTTPS proxy. See

@@ -90,7 +90,7 @@ test('Question editor is easy to reach and can find a question while quiz is off
 
 test('Organizer Results renders the scoped payload and only offers the question CSV', async t => {
   const f = fixture(t), downloads = [];
-  f.w.KEV = {download:async path => downloads.push(path)};
+  f.w.RM = {download:async path => downloads.push(path)};
   f.w.EventQuiz.desk(f.root,async () => deskState,async () => assert.fail('Unexpected write'));
   await f.click('Results');
   await f.until(() => [...f.root.querySelectorAll('h2')].some(h=>h.textContent==='Quiz results'),'Results');
@@ -301,7 +301,7 @@ test('a cancelled question sends the reviewed run ID and removes it from scoring
 test('a confirmed catch-up can appear over a paused preliminary screen but never an active pitch', async t => {
   const f = fixture(t);
   let latest = {enabled:true,joined:true,now:100,busy:true,questions:[],history:[],score:{earned:0,available:0,pending:0}};
-  f.w.KEV = {api:async () => latest};
+  f.w.RM = {api:async () => latest};
   const view = code => f.w.EventQuiz.participant({workspace:{},action:{code}});
   view('paused');
   await new Promise(resolve=>setTimeout(resolve,30));

@@ -23,11 +23,11 @@ docker stop "$container_name" >/dev/null 2>&1 || true
 docker rm "$container_name" >/dev/null 2>&1 || true
 docker build -t "$image_name" .
 env_flags=()
-for key in KEVENOS_PASSWORD KEVENOS_VIEW_KEY KEVENOS_DESK_PIN; do
+for key in ROOMMARSHAL_PASSWORD ROOMMARSHAL_VIEW_KEY ROOMMARSHAL_DESK_PIN; do
   if [ -n "${!key:-}" ]; then env_flags+=(-e "$key"); fi
 done
 docker run -d --name "$container_name" --restart unless-stopped \
-  -p "$port:8080" -v kevenos_data:/data "${env_flags[@]}" "$image_name" "$@"
+  -p "$port:8080" -v roommarshal_data:/data "${env_flags[@]}" "$image_name" "$@"
 sleep 2
 docker logs "$container_name"
 echo "Admin: http://localhost:$port/admin"

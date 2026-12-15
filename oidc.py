@@ -2,17 +2,17 @@
 
 Each provider is optional and offered only when fully configured (hosted mode only):
 
-- Google: KEVENOS_OIDC_GOOGLE_CLIENT_ID and the secret file KEVENOS_OIDC_GOOGLE_CLIENT_SECRET.
-  KEVENOS_OIDC_GOOGLE_DOMAINS (comma list) limits sign-in to those Workspace domains (`hd`).
-- Entra: KEVENOS_OIDC_ENTRA_TENANT (the directory ID), KEVENOS_OIDC_ENTRA_CLIENT_ID and the
-  secret file KEVENOS_OIDC_ENTRA_CLIENT_SECRET. Only that tenant is accepted. Entra's email
-  claim is not verified, so it links by email only for KEVENOS_OIDC_ENTRA_DOMAINS.
-- Authentik: KEVENOS_OIDC_AUTHENTIK_ISSUER (the application's https issuer URL),
-  KEVENOS_OIDC_AUTHENTIK_CLIENT_ID and the secret file KEVENOS_OIDC_AUTHENTIK_CLIENT_SECRET.
-  It links by email only with KEVENOS_OIDC_AUTHENTIK_TRUST_EMAIL=1 and a verified email.
-  KEVENOS_OIDC_AUTHENTIK_LABEL names the button.
+- Google: ROOMMARSHAL_OIDC_GOOGLE_CLIENT_ID and the secret file ROOMMARSHAL_OIDC_GOOGLE_CLIENT_SECRET.
+  ROOMMARSHAL_OIDC_GOOGLE_DOMAINS (comma list) limits sign-in to those Workspace domains (`hd`).
+- Entra: ROOMMARSHAL_OIDC_ENTRA_TENANT (the directory ID), ROOMMARSHAL_OIDC_ENTRA_CLIENT_ID and the
+  secret file ROOMMARSHAL_OIDC_ENTRA_CLIENT_SECRET. Only that tenant is accepted. Entra's email
+  claim is not verified, so it links by email only for ROOMMARSHAL_OIDC_ENTRA_DOMAINS.
+- Authentik: ROOMMARSHAL_OIDC_AUTHENTIK_ISSUER (the application's https issuer URL),
+  ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_ID and the secret file ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_SECRET.
+  It links by email only with ROOMMARSHAL_OIDC_AUTHENTIK_TRUST_EMAIL=1 and a verified email.
+  ROOMMARSHAL_OIDC_AUTHENTIK_LABEL names the button.
 
-Secret files are read from KEVENOS_SECRETS_DIR (default /run/secrets).
+Secret files are read from ROOMMARSHAL_SECRETS_DIR (default /run/secrets).
 
 The flow is the authorization code flow with PKCE, state and nonce. State, nonce and the
 PKCE verifier live in auth_challenges (any instance can finish the sign-in) and the state is
@@ -91,7 +91,7 @@ def _domains(name):
 
 
 def _secret(name):
-    path = Path(os.environ.get('KEVENOS_SECRETS_DIR', '/run/secrets')) / name
+    path = Path(os.environ.get('ROOMMARSHAL_SECRETS_DIR', '/run/secrets')) / name
     try:
         value = path.read_text(encoding='utf-8').strip()
     except OSError:
@@ -102,21 +102,21 @@ def _secret(name):
 def providers():
     """The configured providers, by id. Incomplete configuration means the provider is off."""
     found = {}
-    google = _env('KEVENOS_OIDC_GOOGLE_CLIENT_ID')
-    if google and _secret('KEVENOS_OIDC_GOOGLE_CLIENT_SECRET'):
+    google = _env('ROOMMARSHAL_OIDC_GOOGLE_CLIENT_ID')
+    if google and _secret('ROOMMARSHAL_OIDC_GOOGLE_CLIENT_SECRET'):
         found['google'] = {'id': 'google', 'label': 'Google', 'issuer': 'https://accounts.google.com',
-                           'client_id': google, 'secret': 'KEVENOS_OIDC_GOOGLE_CLIENT_SECRET',
-                           'domains': _domains('KEVENOS_OIDC_GOOGLE_DOMAINS')}
-    tenant, entra = _env('KEVENOS_OIDC_ENTRA_TENANT').lower(), _env('KEVENOS_OIDC_ENTRA_CLIENT_ID')
-    if tenant and entra and _secret('KEVENOS_OIDC_ENTRA_CLIENT_SECRET') and _tenant_id(tenant):
+                           'client_id': google, 'secret': 'ROOMMARSHAL_OIDC_GOOGLE_CLIENT_SECRET',
+                           'domains': _domains('ROOMMARSHAL_OIDC_GOOGLE_DOMAINS')}
+    tenant, entra = _env('ROOMMARSHAL_OIDC_ENTRA_TENANT').lower(), _env('ROOMMARSHAL_OIDC_ENTRA_CLIENT_ID')
+    if tenant and entra and _secret('ROOMMARSHAL_OIDC_ENTRA_CLIENT_SECRET') and _tenant_id(tenant):
         found['entra'] = {'id': 'entra', 'label': 'Microsoft', 'issuer': 'https://login.microsoftonline.com/' + tenant + '/v2.0',
-                          'client_id': entra, 'secret': 'KEVENOS_OIDC_ENTRA_CLIENT_SECRET', 'tenant': tenant,
-                          'domains': _domains('KEVENOS_OIDC_ENTRA_DOMAINS')}
-    issuer, authentik = _env('KEVENOS_OIDC_AUTHENTIK_ISSUER'), _env('KEVENOS_OIDC_AUTHENTIK_CLIENT_ID')
-    if issuer.startswith('https://') and authentik and _secret('KEVENOS_OIDC_AUTHENTIK_CLIENT_SECRET'):
-        found['authentik'] = {'id': 'authentik', 'label': _env('KEVENOS_OIDC_AUTHENTIK_LABEL')[:40] or 'Authentik',
-                              'issuer': issuer, 'client_id': authentik, 'secret': 'KEVENOS_OIDC_AUTHENTIK_CLIENT_SECRET',
-                              'trust_email': _env('KEVENOS_OIDC_AUTHENTIK_TRUST_EMAIL') == '1'}
+                          'client_id': entra, 'secret': 'ROOMMARSHAL_OIDC_ENTRA_CLIENT_SECRET', 'tenant': tenant,
+                          'domains': _domains('ROOMMARSHAL_OIDC_ENTRA_DOMAINS')}
+    issuer, authentik = _env('ROOMMARSHAL_OIDC_AUTHENTIK_ISSUER'), _env('ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_ID')
+    if issuer.startswith('https://') and authentik and _secret('ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_SECRET'):
+        found['authentik'] = {'id': 'authentik', 'label': _env('ROOMMARSHAL_OIDC_AUTHENTIK_LABEL')[:40] or 'Authentik',
+                              'issuer': issuer, 'client_id': authentik, 'secret': 'ROOMMARSHAL_OIDC_AUTHENTIK_CLIENT_SECRET',
+                              'trust_email': _env('ROOMMARSHAL_OIDC_AUTHENTIK_TRUST_EMAIL') == '1'}
     return found
 
 
@@ -132,9 +132,9 @@ def offered():
 
 
 def sso_required():
-    """KEVENOS_SSO_REQUIRED=1 turns off password and email-code sign-in for staff. It only
+    """ROOMMARSHAL_SSO_REQUIRED=1 turns off password and email-code sign-in for staff. It only
     applies while at least one provider is configured, so it cannot lock everyone out."""
-    return _env('KEVENOS_SSO_REQUIRED') == '1' and bool(providers())
+    return _env('ROOMMARSHAL_SSO_REQUIRED') == '1' and bool(providers())
 
 
 def staff_blocked(s, credential):
@@ -329,7 +329,7 @@ def handle_post(s, h, path, body):
     if not isinstance(body, dict):
         h.send(400, {'error': 'Use JSON for this request.'}); return True
     if not public_origin.configured():
-        h.send(503, {'error': 'Set the event address (KEVENOS_PUBLIC_URL) first.'}); return True
+        h.send(503, {'error': 'Set the event address (ROOMMARSHAL_PUBLIC_URL) first.'}); return True
     try:
         if path == UNLINK:
             unlink(s, h, body)

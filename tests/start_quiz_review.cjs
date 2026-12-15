@@ -4,19 +4,19 @@ const {mkdtempSync,mkdirSync,writeFileSync,rmSync} = require('node:fs');
 const {spawn} = require('node:child_process');
 const {tmpdir} = require('node:os');
 const path = require('node:path');
-const port = Number(process.env.KEVENOS_QUIZ_REVIEW_PORT || 8768);
+const port = Number(process.env.ROOMMARSHAL_QUIZ_REVIEW_PORT || 8768);
 const origin = 'http://localhost:'+port;
 const data = mkdtempSync(path.join(tmpdir(),'pitch-quiz-preview-'));
 const secrets = path.join(data,'secrets');
 mkdirSync(secrets,{mode:0o700});
 const admin='Review-Quiz-Admin9!';
-for (const [key,value] of Object.entries({KEVENOS_PASSWORD:admin,KEVENOS_GUEST_PASSWORD:'Review-Quiz-Guest9!',
-  KEVENOS_DESK_PIN:'861903',KEVENOS_SESSION_SECRET:'review-quiz-disposable-localhost',KEVENOS_VIEW_KEY:'review-quiz-local-screen'})) {
+for (const [key,value] of Object.entries({ROOMMARSHAL_PASSWORD:admin,ROOMMARSHAL_GUEST_PASSWORD:'Review-Quiz-Guest9!',
+  ROOMMARSHAL_DESK_PIN:'861903',ROOMMARSHAL_SESSION_SECRET:'review-quiz-disposable-localhost',ROOMMARSHAL_VIEW_KEY:'review-quiz-local-screen'})) {
   writeFileSync(path.join(secrets,key),value,{mode:0o600});
 }
-const app=spawn(process.env.KEVENOS_TEST_PYTHON || 'python3',['server.py','--host','127.0.0.1','--port',String(port),'--mode','self'],
-  {cwd:path.resolve(__dirname,'..'),env:{...process.env,KEVENOS_DATA:data,KEVENOS_SECRETS_DIR:secrets,KEVENOS_HOSTED:'1',
-    KEVENOS_GATEWAY_ENABLED:'0',KEVENOS_SMTP_ENABLED:'0',KEVENOS_ASSISTANT_ENABLED:'0',TZ:'UTC'},stdio:['ignore','ignore','inherit']});
+const app=spawn(process.env.ROOMMARSHAL_TEST_PYTHON || 'python3',['server.py','--host','127.0.0.1','--port',String(port),'--mode','self'],
+  {cwd:path.resolve(__dirname,'..'),env:{...process.env,ROOMMARSHAL_DATA:data,ROOMMARSHAL_SECRETS_DIR:secrets,ROOMMARSHAL_HOSTED:'1',
+    ROOMMARSHAL_GATEWAY_ENABLED:'0',ROOMMARSHAL_SMTP_ENABLED:'0',ROOMMARSHAL_ASSISTANT_ENABLED:'0',TZ:'UTC'},stdio:['ignore','ignore','inherit']});
 app.once('exit',()=>rmSync(data,{recursive:true,force:true}));
 process.on('SIGINT',()=>app.kill());
 process.on('SIGTERM',()=>app.kill());

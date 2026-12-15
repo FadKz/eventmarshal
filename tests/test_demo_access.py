@@ -18,10 +18,10 @@ class DisposableDemoAccessTests(unittest.TestCase):
         self.previous = {name: getattr(S, name, None) for name in ('DB', 'AUTH_DB', 'DATA', 'CFG', 'CONTENT', 'WORKSPACE')}
         self.addCleanup(self.restore)
         self.environment = patch.dict(os.environ, {
-            'KEVENOS_HOSTED': '1',
-            'KEVENOS_GATEWAY_ENABLED': '0',
-            'KEVENOS_DEMO_ROLE_PASSWORDS': '1',
-            'KEVENOS_STABLE_DEMO_CONTEXT': '1',
+            'ROOMMARSHAL_HOSTED': '1',
+            'ROOMMARSHAL_GATEWAY_ENABLED': '0',
+            'ROOMMARSHAL_DEMO_ROLE_PASSWORDS': '1',
+            'ROOMMARSHAL_STABLE_DEMO_CONTEXT': '1',
         })
         self.environment.start()
         self.addCleanup(self.environment.stop)
@@ -114,7 +114,7 @@ class DisposableDemoAccessTests(unittest.TestCase):
     def test_demo_logins_stop_working_once_demo_passwords_are_off(self):
         status, body, cookies = request('POST', '/api/access/login', {'password': 'organizer'})
         self.assertEqual(status, 200, body)
-        with patch.dict(os.environ, {'KEVENOS_DEMO_ROLE_PASSWORDS': ''}):
+        with patch.dict(os.environ, {'ROOMMARSHAL_DEMO_ROLE_PASSWORDS': ''}):
             S.event_access.seed_demo_roles(S)
             status, body, _ = request('POST', '/api/access/login', {'password': 'organizer'})
             self.assertNotEqual(status, 200, body)

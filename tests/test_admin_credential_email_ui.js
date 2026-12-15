@@ -23,7 +23,7 @@ function create({mode='live',availability={enabled:true},send}={}) {
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   Object.defineProperty(w.crypto,'randomUUID',{value:()=> '00000000-0000-4000-8000-'+String(++uuids).padStart(12,'0')});
-  w.KEV={workspaceMode:mode,esc:value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),copyInput:()=>{},saveFile:()=>{}};
+  w.RM={workspaceMode:mode,esc:value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])),copyInput:()=>{},saveFile:()=>{}};
   w.get=async url=>{gets.push(url);return await availability;};
   w.post=async(url,payload)=>{calls.push({url,payload:clone(payload)});return send?await send(calls.length,payload):{message:{status:'sent',recipient:payload.recipient}};};
   w.eval('const $=id=>document.getElementById(id);\n'+source);

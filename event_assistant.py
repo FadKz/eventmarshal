@@ -68,7 +68,7 @@ def migrate(conn):
 
 
 def enabled():
-    return os.environ.get('KEVENOS_ASSISTANT_ENABLED') == '1'
+    return os.environ.get('ROOMMARSHAL_ASSISTANT_ENABLED') == '1'
 
 
 def identity(s, h):
@@ -97,7 +97,7 @@ def principal(role, bound):
     for entry in commands(role).values():
         scopes.update(agent_api._scopes(entry))
     return {'id': 'web-' + bound[:32], 'label': 'Web assistant / ' + role,
-            'realm': 'event', 'persona': 'operator', 'audience': 'kevenos',
+            'realm': 'event', 'persona': 'operator', 'audience': 'roommarshal',
             'scopes': sorted(scopes), 'workspaces': ['live', 'rehearsal'], 'expires_at': time.time() + 60}
 
 
@@ -159,11 +159,11 @@ class SocketConnection(http.client.HTTPConnection):
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(self.timeout)
-        self.sock.connect(os.environ.get('KEVENOS_ASSISTANT_SOCKET', SOCKET))
+        self.sock.connect(os.environ.get('ROOMMARSHAL_ASSISTANT_SOCKET', SOCKET))
 
 
 def provider(method, path, body=None):
-    key = Path(os.environ.get('KEVENOS_SECRETS_DIR', '/run/secrets'), 'KEVENOS_ASSISTANT_CALLER_TOKEN').read_text().strip()
+    key = Path(os.environ.get('ROOMMARSHAL_SECRETS_DIR', '/run/secrets'), 'ROOMMARSHAL_ASSISTANT_CALLER_TOKEN').read_text().strip()
     if not key: raise ValueError('assistant credential unavailable')
     connection = SocketConnection('localhost', timeout=8)
     try:
@@ -396,7 +396,7 @@ def submit(s, ident, body):
     for old in conn.execute("SELECT prompt,answer FROM assistant_jobs WHERE thread_id=? AND status='completed' ORDER BY created",(t['id'],)):
         history.extend([{'role':'user','content':old['prompt']},{'role':'assistant','content':old['answer']}])
     meta = agent_api.metadata(s)
-    provider_operation = str(uuid.uuid5(uuid.NAMESPACE_URL, 'kevenos-web:'+t['binding']+':'+operation))
+    provider_operation = str(uuid.uuid5(uuid.NAMESPACE_URL, 'roommarshal-web:'+t['binding']+':'+operation))
     payload = {'operation_id':provider_operation,'task':'web-chat','prompt':prompt,'context':context(s,ident['role'],history,prompt),'deadline':int(now)+115}
     if len(json.dumps(payload,ensure_ascii=True,sort_keys=True,separators=(',',':')).encode()) > 49152:
         raise agent_api.APIError('assistant_context_limit','This event is too large for chat context. Use the relevant event editor.',413)

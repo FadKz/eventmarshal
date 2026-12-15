@@ -47,13 +47,13 @@ jobs:
         run: PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_*.py'
       - name: Qualify shared PostgreSQL backend
         env:
-          KEVENOS_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
-          KEVENOS_TEST_SCHEMA_PREFIX: kevenos_ci
+          ROOMMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          ROOMMARSHAL_TEST_SCHEMA_PREFIX: roommarshal_ci
         run: python tools/qualify_postgres.py
       - name: Qualify sign-in across two instances
         env:
-          KEVENOS_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
-          KEVENOS_TEST_SCHEMA_PREFIX: kevenos_ci
+          ROOMMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          ROOMMARSHAL_TEST_SCHEMA_PREFIX: roommarshal_ci
         run: python tools/qualify_auth.py
       - name: Install Node dependencies
         run: npm ci

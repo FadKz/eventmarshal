@@ -21,7 +21,7 @@ class Assistant(unittest.TestCase):
     switch=W.WorkspaceRoutes.switch
 
     def start(self,cookie=None,message='What should I do next?',operation=None):
-        with patch.dict('os.environ',{'KEVENOS_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
+        with patch.dict('os.environ',{'ROOMMARSHAL_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
             value,_=self.post('/api/assistant/message',{'message':message,'operation_id':operation or str(uuid.uuid4())},cookie=cookie or self.admin)
         return value['thread']['messages'][-1]['job_id']
 
@@ -102,7 +102,7 @@ class Assistant(unittest.TestCase):
     def test_stale_revision_and_changed_payload_refused(self):
         op=str(uuid.uuid4());jid=self.start(operation=op)
         self.assertEqual(self.start(operation=op),jid)
-        with patch.dict('os.environ',{'KEVENOS_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
+        with patch.dict('os.environ',{'ROOMMARSHAL_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
             self.post('/api/assistant/message',{'message':'Different','operation_id':op},cookie=self.admin,status=409)
         self.finish(jid,{'command':'program.announce','arguments':{'text':'Old'}})
         prop=self.proposal(jid)
@@ -113,7 +113,7 @@ class Assistant(unittest.TestCase):
     def test_preview_can_chat_but_never_confirm(self):
         _,profile,_=self.request('POST','/api/access/impersonate',{'role':'desk','mode':'preview'},cookie=self.admin)
         headers={'X-Profile-Token':profile['profile_token']}
-        with patch.dict('os.environ',{'KEVENOS_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
+        with patch.dict('os.environ',{'ROOMMARSHAL_ASSISTANT_ENABLED':'1'}),patch.object(A,'spawn'):
             value,_=self.post('/api/assistant/message',{'message':'Explain Desk','operation_id':str(uuid.uuid4())},cookie=self.admin,headers=headers)
         self.assertTrue(value['preview'])
         jid=value['thread']['messages'][-1]['job_id']
@@ -170,7 +170,7 @@ class Assistant(unittest.TestCase):
         self.finish(jid,{'command':'program.announce','arguments':{'text':'Hello','role':'admin'}})
         value,_=self.get('/api/assistant',cookie=self.admin)
         self.assertNotIn('proposal',value['thread']['messages'][-1])
-        with patch.dict('os.environ',{'KEVENOS_ASSISTANT_ENABLED':'1'}):
+        with patch.dict('os.environ',{'ROOMMARSHAL_ASSISTANT_ENABLED':'1'}):
             self.post('/api/assistant/message',{'message':'My key '+S.CFG['password'],'operation_id':str(uuid.uuid4())},cookie=self.admin,status=400)
 
     def test_support_action_preserves_human_and_profile_audit_identity(self):
@@ -178,7 +178,7 @@ class Assistant(unittest.TestCase):
             {'role': 'desk', 'mode': 'support'}, cookie=self.admin)
         headers = {'X-Profile-Token': profile['profile_token']}
         identity = S.event_access.session(S, {'Cookie': self.admin, **headers})
-        with patch.dict('os.environ', {'KEVENOS_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn'):
+        with patch.dict('os.environ', {'ROOMMARSHAL_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn'):
             value, _ = self.post('/api/assistant/message',
                 {'message': 'Announce the synthetic audit check', 'operation_id': str(uuid.uuid4())},
                 cookie=self.admin, headers=headers)
@@ -200,7 +200,7 @@ class Assistant(unittest.TestCase):
                 self.assertEqual(row['impersonation_mode'], 'support')
 
     def direct(self, message, cookie=None, operation=None):
-        with patch.dict('os.environ', {'KEVENOS_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn') as worker, patch.object(A, 'provider') as provider:
+        with patch.dict('os.environ', {'ROOMMARSHAL_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn') as worker, patch.object(A, 'provider') as provider:
             value, _ = self.post('/api/assistant/message', {'message': message, 'operation_id': operation or str(uuid.uuid4())}, cookie=cookie or self.admin)
         worker.assert_not_called()
         provider.assert_not_called()
@@ -267,13 +267,13 @@ class Assistant(unittest.TestCase):
         self.start(message='Explain the judging rules')
         answer = self.direct('Please tell me who are the judges?')
         self.assertIn('Station 8: Unassigned', answer['text'])
-        with patch.dict('os.environ', {'KEVENOS_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn'):
+        with patch.dict('os.environ', {'ROOMMARSHAL_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn'):
             self.post('/api/assistant/message', {'message': 'Explain the participant instructions', 'operation_id': str(uuid.uuid4())}, cookie=self.admin, status=429)
 
     def test_facts_keep_conversation_rate_limit_and_cannot_execute_compound_request(self):
         for message in ('How many teams?', 'How many participants?', 'Who are our judges?', 'How many judges?'):
             self.direct(message)
-        with patch.dict('os.environ', {'KEVENOS_ASSISTANT_ENABLED': '1'}):
+        with patch.dict('os.environ', {'ROOMMARSHAL_ASSISTANT_ENABLED': '1'}):
             self.post('/api/assistant/message', {'message': 'How many rounds?', 'operation_id': str(uuid.uuid4())}, cookie=self.admin, status=429)
         self.assertIsNone(A.factual_answer(S, 'admin', 'How many participants? Then set it to 30.'))
         self.assertIsNone(A.factual_answer(S, 'admin', 'Who are the judges and send their passwords?'))
@@ -287,7 +287,7 @@ class Assistant(unittest.TestCase):
         self.assertTrue(action['commands'])
         self.assertLess(len(A.encoded(question)), len(A.encoded(action)) * .65)
         self.assertTrue(A.context(S, 'admin', [], 'Explain the Final and then start it')['commands'])
-        with patch.dict('os.environ', {'KEVENOS_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn') as worker:
+        with patch.dict('os.environ', {'ROOMMARSHAL_ASSISTANT_ENABLED': '1'}), patch.object(A, 'spawn') as worker:
             self.post('/api/assistant/message', {'message': 'Who are the judges and change them?', 'operation_id': str(uuid.uuid4())}, cookie=self.admin)
         worker.assert_called_once()
 
