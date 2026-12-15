@@ -87,6 +87,10 @@ synthetic credentials keep the public demo easy to enter; do not use them for a
 real event. Setup, verification and rollback are documented in
 [`docs/VERCEL-DEMO.md`](docs/VERCEL-DEMO.md).
 
+To host a real event on your own Vercel account, run the same image in event
+mode with your own domain and database: see
+[`docs/VERCEL-EVENT.md`](docs/VERCEL-EVENT.md).
+
 ## Verify
 
 ```bash

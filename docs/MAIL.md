@@ -49,4 +49,6 @@ network access.
 ## Vercel
 
 Vercel blocks outbound port 25 only, so 587, 2525 and 465 work from a Vercel
-container. The public demo (`tools/vercel_entrypoint.py`) always keeps mail off.
+container, with `KEVENOS_SMTP_TRANSPORT=smtp` (the relay sidecar is not
+available there). The public demo always keeps mail off; a real event in
+[Vercel event mode](VERCEL-EVENT.md) can turn it on.

@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import stat
 import tempfile
 import unittest
@@ -83,6 +84,92 @@ class VercelEntrypointTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "KEVENOS_SESSION_SECRET"):
                 entrypoint.prepare(environment, Path(folder))
             self.assertFalse((Path(folder) / "secrets").exists())
+
+    def test_demo_production_prefers_stable_domain_over_deployment_url(self):
+        entrypoint = load_entrypoint()
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment.update(VERCEL_ENV='production', VERCEL_URL='kevenos-abc123.vercel.app',
+                           VERCEL_PROJECT_PRODUCTION_URL='demo.example.org')
+        with tempfile.TemporaryDirectory() as folder:
+            entrypoint.prepare(environment, Path(folder))
+        self.assertEqual(environment['KEVENOS_PUBLIC_URL'], 'https://demo.example.org')
+
+    def test_demo_production_uses_explicit_public_url(self):
+        entrypoint = load_entrypoint()
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment.update(VERCEL_ENV='production', VERCEL_URL='kevenos-abc123.vercel.app',
+                           VERCEL_PROJECT_PRODUCTION_URL='kevenos-demo.vercel.app',
+                           KEVENOS_PUBLIC_URL='https://demo.example.org/')
+        with tempfile.TemporaryDirectory() as folder:
+            entrypoint.prepare(environment, Path(folder))
+        self.assertEqual(environment['KEVENOS_PUBLIC_URL'], 'https://demo.example.org')
+
+    def test_demo_preview_keeps_its_own_address(self):
+        entrypoint = load_entrypoint()
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment.update(VERCEL_ENV='preview', VERCEL_GIT_COMMIT_SHA='b' * 40,
+                           VERCEL_URL='kevenos-preview.vercel.app',
+                           KEVENOS_PUBLIC_URL='https://demo.example.org')
+        with tempfile.TemporaryDirectory() as folder:
+            entrypoint.prepare(environment, Path(folder))
+        self.assertEqual(environment['KEVENOS_PUBLIC_URL'], 'https://kevenos-preview.vercel.app')
+
+    def event_environment(self, entrypoint, **extra):
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment.update(KEVENOS_VERCEL_MODE='event', VERCEL_ENV='production', PORT='4321',
+                           VERCEL_URL='kevenos-abc123.vercel.app',
+                           KEVENOS_PUBLIC_URL='https://event.example.org',
+                           KEVENOS_DB_BACKEND='supabase',
+                           KEVENOS_DEMO_ROLE_PASSWORDS='1', KEVENOS_STABLE_DEMO_CONTEXT='1')
+        environment.update(extra)
+        return environment
+
+    def test_event_mode_runs_live_capable_without_demo_switches(self):
+        entrypoint = load_entrypoint()
+        environment = self.event_environment(
+            entrypoint, KEVENOS_SMTP_ENABLED='1', KEVENOS_SMTP_TRANSPORT='smtp',
+            KEVENOS_SMTP_PASSWORD='mail-secret', KEVENOS_OIDC_GOOGLE_CLIENT_SECRET='google-secret',
+            KEVENOS_ADMIN_EMAIL='owner@example.org')
+        with tempfile.TemporaryDirectory() as folder:
+            command = entrypoint.prepare(environment, Path(folder))
+            secret_dir = Path(environment['KEVENOS_SECRETS_DIR'])
+            self.assertNotIn('--rehearsal', command)
+            self.assertTrue(command[-1].endswith('database_guard.py'))
+            self.assertEqual(environment['KEVENOS_PUBLIC_URL'], 'https://event.example.org')
+            self.assertEqual(environment['KEVENOS_SMTP_ENABLED'], '1')
+            self.assertEqual(environment['KEVENOS_ADMIN_EMAIL'], 'owner@example.org')
+            self.assertNotIn('KEVENOS_DEMO_ROLE_PASSWORDS', environment)
+            self.assertNotIn('KEVENOS_STABLE_DEMO_CONTEXT', environment)
+            self.assertNotIn('KEVENOS_VERCEL_MODE', environment)
+            for name, value in (('KEVENOS_SMTP_PASSWORD', 'mail-secret'),
+                                ('KEVENOS_OIDC_GOOGLE_CLIENT_SECRET', 'google-secret')):
+                self.assertNotIn(name, environment)
+                self.assertEqual((secret_dir / name).read_text(encoding='utf-8'), value)
+                self.assertEqual(stat.S_IMODE((secret_dir / name).stat().st_mode), 0o600)
+            self.assertFalse((secret_dir / 'KEVENOS_OIDC_ENTRA_CLIENT_SECRET').exists())
+
+    def test_event_mode_refusals_happen_before_secret_files(self):
+        entrypoint = load_entrypoint()
+        cases = {
+            'KEVENOS_PUBLIC_URL': {'KEVENOS_PUBLIC_URL': ''},
+            'https://': {'KEVENOS_PUBLIC_URL': 'http://event.example.org'},
+            'Production only': {'VERCEL_ENV': 'preview', 'VERCEL_GIT_COMMIT_SHA': 'c' * 40},
+            'KEVENOS_DB_BACKEND': {'KEVENOS_DB_BACKEND': 'sqlite'},
+            'KEVENOS_SMTP_TRANSPORT=smtp': {'KEVENOS_SMTP_ENABLED': '1'},
+        }
+        for message, change in cases.items():
+            with self.subTest(message), tempfile.TemporaryDirectory() as folder:
+                environment = self.event_environment(entrypoint, **change)
+                with self.assertRaisesRegex(RuntimeError, re.escape(message)):
+                    entrypoint.prepare(environment, Path(folder))
+                self.assertFalse((Path(folder) / 'secrets').exists())
+
+    def test_unknown_mode_is_refused(self):
+        entrypoint = load_entrypoint()
+        environment = dict.fromkeys(entrypoint.SECRET_NAMES, 'synthetic-value')
+        environment['KEVENOS_VERCEL_MODE'] = 'live'
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(RuntimeError, 'demo or event'):
+            entrypoint.prepare(environment, Path(folder))
 
 
 if __name__ == "__main__":

@@ -135,6 +135,69 @@ def legacy_probe(database_url: str, schema: str, create: bool) -> None:
             raw.execute('DROP TABLE IF EXISTS "%s".qualification_legacy_probe' % schema)
 
 
+def stop(processes) -> None:
+    for process in processes:
+        with contextlib.suppress(ProcessLookupError):
+            process.terminate()
+    for process in processes:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=5)
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+        output = process.stdout.read() if process.stdout else ""
+        if process.returncode and output:
+            print(output, file=sys.stderr)
+
+
+def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
+    """A real event on Vercel stays Live across a cold start and has no demo passwords."""
+    def start(name: str, port: int):
+        environment = os.environ.copy()
+        environment.update({
+            "KEVENOS_VERCEL_MODE": "event",
+            "VERCEL_ENV": "production",
+            "KEVENOS_DB_BACKEND": os.environ.get("KEVENOS_TEST_DB_BACKEND", "postgres"),
+            "KEVENOS_DATABASE_URL": database_url,
+            "KEVENOS_DB_SCHEMA_PREFIX": prefix + "_event",
+            "KEVENOS_PASSWORD": "synthetic-owner-password",
+            "KEVENOS_GUEST_PASSWORD": "synthetic-guest-password",
+            "KEVENOS_VIEW_KEY": "qualification",
+            "KEVENOS_SESSION_SECRET": "synthetic-qualification-session-secret",
+            "KEVENOS_DEMO_SCRATCH": str(Path(folder) / name),
+            "KEVENOS_PUBLIC_URL": f"https://127.0.0.1:{port}",
+            "PORT": str(port),
+        })
+        return subprocess.Popen([sys.executable, str(ROOT / "tools" / "vercel_entrypoint.py")], cwd=ROOT,
+                                env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    port = free_port()
+    first = [start("event-a", port)]
+    try:
+        wait_ready(port)
+        status, _, _, _ = request(port, "POST", "/api/access/login", {"password": "organizer"})
+        if status == 200:
+            raise RuntimeError("Event mode accepted a role-named demo password.")
+        status, admin, cookies, event_context = request(port, "POST", "/api/access/login",
+                                                        {"password": "synthetic-owner-password"})
+        if status != 200 or admin.get("role") != "admin":
+            raise RuntimeError(f"Event mode owner sign-in failed: HTTP {status} {admin!r}")
+        headers = {"X-Event-Context": event_context, "X-Access-Context": admin["context"]}
+        status, live, _, live_context = request(port, "POST", "/api/admin/workspace",
+                                                {"mode": "live", "confirm": "LIVE"}, "; ".join(cookies), headers)
+        if status != 200 or live.get("mode") != "live":
+            raise RuntimeError(f"Could not switch the event to Live: {live!r}")
+    finally:
+        stop(first)
+    port = free_port()
+    second = [start("event-b", port)]
+    try:
+        if wait_ready(port) != live_context:
+            raise RuntimeError("A cold start in event mode left Live; the event must stay Live.")
+    finally:
+        stop(second)
+
+
 def main() -> int:
     database_url = os.environ.get("KEVENOS_TEST_DATABASE_URL", "")
     if not database_url:
@@ -226,23 +289,13 @@ def main() -> int:
             status, _, _, observed_context = request(ports[1], "GET", "/api/access/me")
             if status != 200 or observed_context != reset_context:
                 raise RuntimeError("Process B did not adopt the reset Rehearsal context.")
+            qualify_event_mode(database_url, prefix, folder)
             print("PostgreSQL qualification passed: storage precision and locking, shared context, sessions, activity, "
-                  "content, workspace changes, reset and demo roles.")
+                  "content, workspace changes, reset, demo roles and Vercel event mode.")
             return 0
         finally:
             legacy_probe(database_url, prefix + "_live", create=False)
-            for process in processes:
-                with contextlib.suppress(ProcessLookupError):
-                    process.terminate()
-            for process in processes:
-                with contextlib.suppress(subprocess.TimeoutExpired):
-                    process.wait(timeout=5)
-                if process.poll() is None:
-                    process.kill()
-                    process.wait()
-                output = process.stdout.read() if process.stdout else ""
-                if process.returncode and output:
-                    print(output, file=sys.stderr)
+            stop(processes)
 
 
 if __name__ == "__main__":

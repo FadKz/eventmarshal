@@ -29,7 +29,7 @@ proxy (Caddy in [`compose.event.yaml`](../compose.event.yaml), or Vercel).
 
 | Setup | Needs internet at the venue | Certificate |
 | --- | --- | --- |
-| Hosted ([SELF-HOSTING.md](SELF-HOSTING.md) or [Vercel](VERCEL-DEMO.md)) | Yes | Automatic (Caddy or Vercel) |
+| Hosted ([SELF-HOSTING.md](SELF-HOSTING.md) or Vercel: [demo](VERCEL-DEMO.md), [event](VERCEL-EVENT.md)) | Yes | Automatic (Caddy or Vercel) |
 | Venue machine behind a tunnel | Yes | Automatic (tunnel provider) |
 | Venue machine with a DNS-validated certificate | Only to obtain or renew the certificate | Let's Encrypt via DNS-01 |
 
