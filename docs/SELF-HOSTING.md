@@ -1,7 +1,7 @@
 # Self-hosting a small event
 
 The event Compose file runs three containers: Caddy terminates HTTPS and proxies
-requests, KevenOS runs the application, and PostgreSQL holds the Live and
+requests, RoomMarshal runs the application, and PostgreSQL holds the Live and
 Rehearsal schemas. Only the proxy publishes ports. A starting VM size for 15
 active users is 2 vCPU, 4 GB RAM and 20 GB SSD. This is a planning estimate,
 not a measured capacity guarantee. The application and database share CPU;
@@ -10,7 +10,7 @@ leave headroom for the operating system and bursts.
 ## Configuration
 
 The Compose file sets `KEVENOS_PUBLIC_URL` to `https://` plus `KEVENOS_DOMAIN`.
-KevenOS refuses to start in hosted mode without an `https://` address; see
+RoomMarshal refuses to start in hosted mode without an `https://` address; see
 [HTTPS.md](HTTPS.md).
 
 Point public DNS at the host and allow TCP ports 80 and 443 for Caddy's
@@ -31,7 +31,7 @@ manager or environment, without committing them:
 - `KEVENOS_CLIENT_IP_HEADER`: the header your reverse proxy sets to the visitor's
   address, `X-Forwarded-For` or `X-Real-IP`. Sign-in limits (8 wrong tries a minute)
   count per address. Without this setting every visitor arrives from the proxy's address,
-  so one person's mistakes slow everyone down. KevenOS reads the header only from
+  so one person's mistakes slow everyone down. RoomMarshal reads the header only from
   private or loopback peers and uses its last entry, the one your proxy added. The
   event Compose file sets `X-Forwarded-For` for Caddy. Set it only when a proxy you
   control always sets that header. Behind Cloudflare, use `KEVENOS_TRUST_CF_HEADERS=1`
@@ -89,7 +89,7 @@ starting an older version. The rehearsal snapshot does not replace a backup.
 Before event use, test a representative 15-user workload including concurrent
 logins, score writes, quiz delivery and responses; inspect error rates, response
 times, memory and database connections. Exercise a restart and backup restore.
-If more than one KevenOS process shares the database, also run the two-process
+If more than one RoomMarshal process shares the database, also run the two-process
 sign-in qualification against a disposable database (see
 [DATABASES.md](DATABASES.md)).
 For a simple single-instance installation, the default Compose file uses SQLite

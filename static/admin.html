@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Event Admin | KevenOS</title>
+<title>Event Admin | RoomMarshal</title>
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/>
@@ -577,7 +577,7 @@ function showIssued(issued, title = 'New passwords') {
   out.querySelectorAll('[data-copy]').forEach(button => button.onclick = () => KEV.copyInput($('issue-' + button.dataset.copy), $('issue-status'), 'Password'));
   $('issue-download').onclick = () => {
     const rows = issued.map(({label, role, grants, pair, member, password}) => ({label, role, grants, pair, member, password}));
-    KEV.saveFile(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}), 'kevenos-issued-passwords.json');
+    KEV.saveFile(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}), 'roommarshal-issued-passwords.json');
     $('issue-status').textContent = 'Passwords downloaded.';
   };
   $('issue-dialog').showModal();
@@ -1015,7 +1015,7 @@ async function vRoster() {
   };
   $('rexp').onclick = () => {
     const rows = [csvHead, ...ROWS.map(r => [r.pair, r.partner, ...Array.from({length:size},(_,n)=>r.members[n]?.name || ''), ...Array.from({length:size},(_,n)=>r.members[n]?.coach || 0)])];
-    KEV.saveFile(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), 'kevenos-roster.csv');
+    KEV.saveFile(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), 'roommarshal-roster.csv');
   };
   if ($('rdemo')) $('rdemo').onclick = () => fill(ROWS.map((r, i) => ({pair:r.pair,partner:'Practice team ' + r.pair,members:r.members.map(m => ({id:m.id,name:'Practice person ' + (i * size + m.id),coach:0}))})));
   $('rclr').onclick = () => { if (confirm('Clear the names in this table? Changes apply only after Save teams. Existing credentials for changed people will stop working.')) fill(ROWS.map(r => ({pair:r.pair,partner:'',members:r.members.map(m=>({id:m.id,name:'',coach:0}))}))); };

@@ -1,4 +1,4 @@
-"""Read-only examples for a provisioned KevenOS agent credential."""
+"""Read-only examples for a provisioned RoomMarshal agent credential."""
 import argparse
 import asyncio
 import json

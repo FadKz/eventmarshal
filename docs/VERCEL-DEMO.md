@@ -1,6 +1,6 @@
 # Vercel demo deployment
 
-The Vercel project is a public demonstration of the sanitized KevenOS package.
+The Vercel project is a public demonstration of the sanitized RoomMarshal package.
 It runs the real application and branded UI from
 `Dockerfile.vercel`, always starts in Rehearsal, and contains only bundled
 synthetic content.
@@ -121,7 +121,7 @@ the failed Previews. Deleting an image makes that old Preview unavailable.
 
 1. Confirm the Vercel deployment was built from the expected `main` commit.
 2. Request `/healthz` and require HTTP 200 with `{"ok": true}`.
-3. Confirm the sign-in page carries KevenOS branding.
+3. Confirm the sign-in page carries RoomMarshal branding.
 4. Sign in as Guest and confirm the event overview uses synthetic content.
 5. Sign in as Admin, confirm the Rehearsal pill, and exercise profile switching.
 6. Confirm a new branch creates a Preview deployment through the GitHub

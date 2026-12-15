@@ -60,7 +60,7 @@ jobs:
         with:
           context: .
           push: false
-          tags: kevenos:${{ env.RELEASE_TAG }}
+          tags: roommarshal:${{ env.RELEASE_TAG }}
           cache-from: type=gha,scope=application
       - name: Build website image
         uses: docker/build-push-action@v7
@@ -68,21 +68,21 @@ jobs:
           context: .
           file: Dockerfile.website
           push: false
-          tags: kevenos-site:${{ env.RELEASE_TAG }}
+          tags: roommarshal-site:${{ env.RELEASE_TAG }}
           cache-from: type=gha,scope=website
       - name: Prepare deterministic release artifacts
         run: python tools/release.py build --tag "$RELEASE_TAG" --output dist
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: kevenos-${{ env.RELEASE_TAG }}
+          name: roommarshal-${{ env.RELEASE_TAG }}
           path: dist/
           if-no-files-found: error
           retention-days: 90
       - name: Summarize the qualified candidate
         run: |
           {
-            echo "### KevenOS ${RELEASE_TAG#v} qualified"
+            echo "### RoomMarshal ${RELEASE_TAG#v} qualified"
             echo
             echo "The complete release candidate is attached to this workflow run for 90 days."
             echo "After reviewing the checksums and notes, FadKZ can publish it from the GitHub Releases page."

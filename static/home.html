@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Home | KevenOS</title>
+  <title>Home | RoomMarshal</title>
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/role-home.css">
 </head>
 <body class="role-home-page">
   <main class="role-shell kevenos-home">
     <header class="role-heading">
-      <p id="home-event" class="role-kicker">KevenOS</p>
+      <p id="home-event" class="role-kicker">RoomMarshal</p>
       <h1 id="home-title">Home</h1>
       <p id="home-date"></p>
     </header>
@@ -97,7 +97,7 @@
       if (!KEV.profile.active || KEV.profile.revision !== revision) return;
       if (info.status === 'fulfilled') {
         const {event, date, venue, rehearsal, workspace} = info.value;
-        $('home-event').textContent = [event || 'KevenOS', (workspace?.mode === 'rehearsal' || rehearsal) ? 'Rehearsal' : 'Live'].join(' · ');
+        $('home-event').textContent = [event || 'RoomMarshal', (workspace?.mode === 'rehearsal' || rehearsal) ? 'Rehearsal' : 'Live'].join(' · ');
         $('home-date').textContent = [date, venue].filter(Boolean).join(' · ');
       }
       if (state.status !== 'fulfilled') return;

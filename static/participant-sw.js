@@ -3,7 +3,7 @@ const destinationFor = kind => kind === 'help' ? 'help-reply' : kind === 'agenda
 self.addEventListener('push', event => {
   let message = {};
   try { message = event.data ? event.data.json() : {}; } catch (_) {}
-  event.waitUntil(self.registration.showNotification(message.title || 'KevenOS', {
+  event.waitUntil(self.registration.showNotification(message.title || 'RoomMarshal', {
     body: message.body || 'The Event Desk has an update.',
     data: {destination: destinationFor(message.kind)},
     tag: 'kevenos-' + (['announcement','question','results','agenda','help','audience','test'].includes(message.kind) ? message.kind : 'announcement')

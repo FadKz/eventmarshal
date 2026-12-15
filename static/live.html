@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KevenOS | Live</title>
+<title>RoomMarshal | Live</title>
 <link rel="stylesheet" href="/static/app.css">
 <style>
 /* Live View follows the Scoring Desk. Options in the address:
@@ -267,7 +267,7 @@ body.programme-layout.has-standings #main {
 <div id="room-stage">
 <section id="left"></section>
 <section id="registration-film" class="card" aria-label="Registration welcome video" hidden>
-  <video id="registration-video" loop muted playsinline preload="none" aria-label="KevenOS registration introduction"></video>
+  <video id="registration-video" loop muted playsinline preload="none" aria-label="RoomMarshal registration introduction"></video>
   <button id="registration-audio" type="button" aria-pressed="false">Enable music</button>
 </section>
 <section id="room-question" class="card" hidden></section>
@@ -509,7 +509,7 @@ function renderRoomQuestion(target, question, audience) {
       return '<li' + (correct ? ' data-correct="true"' : '') + '><b>' + esc(option.key) + '</b><span>' + esc(option.text) +
         (correct ? ' <small>· Correct</small>' : '') + '</span>' + (count == null ? '' : '<strong>' + count + '</strong>') + '</li>';
     }).join('') + '</ol>' +
-    (open ? '<p>Answer on your phone in KevenOS.</p>' : '') +
+    (open ? '<p>Answer on your phone in RoomMarshal.</p>' : '') +
     (Number.isFinite(question.count) ? '<p>' + question.count + (question.count === 1 ? ' response' : ' responses') + '</p>' : '') +
     (question.explanation ? '<p>' + esc(question.explanation) + '</p>' : ''));
 }

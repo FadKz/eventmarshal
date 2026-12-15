@@ -74,7 +74,7 @@ class OidcError(Exception):
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Provider endpoints are used exactly as published: a redirect is an error, so a
-    response can never send KevenOS on to another (possibly internal or plain-http) address."""
+    response can never send RoomMarshal on to another (possibly internal or plain-http) address."""
     def redirect_request(self, *args, **kwargs):
         return None
 
@@ -152,7 +152,7 @@ def _fetch(url, data=None):
     if not isinstance(url, str) or not url.startswith('https://'):
         raise OidcError('Provider endpoints must use https.')
     body = urllib.parse.urlencode(data).encode() if data is not None else None
-    request = urllib.request.Request(url, data=body, headers={'Accept': 'application/json', 'User-Agent': 'KevenOS'})
+    request = urllib.request.Request(url, data=body, headers={'Accept': 'application/json', 'User-Agent': 'RoomMarshal'})
     if body is not None:
         request.add_header('Content-Type', 'application/x-www-form-urlencoded')
     try:
@@ -519,8 +519,8 @@ def notify_linked(s, account_id, label):
         row = db.execute('SELECT email FROM person_accounts WHERE id=? AND active=1', (account_id,)).fetchone()
     if not row or not row['email']:
         return
-    threading.Thread(target=event_mail.send_system, daemon=True, args=(s, row['email'], 'Single sign-on was linked to your KevenOS account', '\n'.join([
-        'KevenOS account notice', '', 'A ' + label + ' sign-in was linked to your account. You can now use it to sign in.', '',
+    threading.Thread(target=event_mail.send_system, daemon=True, args=(s, row['email'], 'Single sign-on was linked to your RoomMarshal account', '\n'.join([
+        'RoomMarshal account notice', '', 'A ' + label + ' sign-in was linked to your account. You can now use it to sign in.', '',
         'If this was not you, tell the event Admin now so they can remove it.']))).start()
 
 

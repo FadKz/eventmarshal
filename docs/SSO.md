@@ -3,7 +3,7 @@
 Hosted events (`KEVENOS_HOSTED=1`) with an `https://` `KEVENOS_PUBLIC_URL` can offer
 "Continue with Google", "Continue with Microsoft" and "Continue with Authentik" on the
 sign-in page. Each provider is optional and appears only when it is fully configured.
-Roles stay in KevenOS: single sign-on only proves who someone is.
+Roles stay in RoomMarshal: single sign-on only proves who someone is.
 
 ## Register the app with the provider
 
@@ -11,7 +11,7 @@ Use one redirect URI for every provider:
 
     https://<your event address>/api/access/oidc/callback
 
-Ask for the `openid email profile` scopes. KevenOS uses the authorization code flow with
+Ask for the `openid email profile` scopes. RoomMarshal uses the authorization code flow with
 PKCE and a client secret.
 
 ## Configure
@@ -36,7 +36,7 @@ password. They are never read from request data or plain environment values.
 ## Who can sign in
 
 There is no self-registration. A person signs in with single sign-on only when their
-provider account is linked to an existing KevenOS account, which happens in one of two ways:
+provider account is linked to an existing RoomMarshal account, which happens in one of two ways:
 
 1. **On Home.** A signed-in person presses **Link Google** (or another provider). Once an
    account has a passkey, linking needs a passkey sign-in (or, except for Admin accounts,

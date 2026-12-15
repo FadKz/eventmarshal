@@ -247,14 +247,14 @@ class AccountLinks(base.unittest.TestCase):
         self.add(email_session, pk.Authenticator(), label='New phone')
         self.assertEqual(len(self.sent), before + 1)
         to, subject, body = self.sent[-1]
-        self.assertEqual((to, subject), ('judge@example.com', 'A passkey was added to your KevenOS account'))
+        self.assertEqual((to, subject), ('judge@example.com', 'A passkey was added to your RoomMarshal account'))
         self.assertIn('New phone', body)
 
     def test_system_messages_use_the_shared_delivery_log_and_limits(self):
         mail = account_links.event_mail
         with patch.object(mail, 'smtp_password', lambda: 'synthetic'), \
                 patch.object(mail, 'deliver', lambda *args: ('sent', '')) as _:
-            self.assertEqual(SEND_SYSTEM(S, 'person@example.com', 'Your KevenOS sign-in code', 'code 123456'), 'sent')
+            self.assertEqual(SEND_SYSTEM(S, 'person@example.com', 'Your RoomMarshal sign-in code', 'code 123456'), 'sent')
             row = S.DB.execute("SELECT * FROM notifications WHERE actor_credential='system'").fetchone()
             self.assertEqual((row['recipient'], row['status']), ('person@example.com', 'sent'))
             self.assertNotIn('123456', ' '.join(str(v) for v in tuple(row)))

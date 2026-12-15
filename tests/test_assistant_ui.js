@@ -1,4 +1,4 @@
-// Run with the same jsdom dependency as the other KevenOS UI tests.
+// Run with the same jsdom dependency as the other RoomMarshal UI tests.
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const path = require('node:path');

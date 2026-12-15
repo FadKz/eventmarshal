@@ -57,7 +57,7 @@ async function withPage(url, identity, verify, {mode = 'rehearsal', child = fals
 
 (async () => {
   await withPage('/', {authenticated: false}, ({find, nav}) => {
-    assert.match(nav.textContent, /KevenOS.*Sign in/s);
+    assert.match(nav.textContent, /RoomMarshal.*Sign in/s);
     assert.equal(find('#kevenos-profile'), null);
     assert.equal(find('#workspace-badge').hidden, false);
   });

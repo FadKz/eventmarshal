@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Build and run the reusable KevenOS application in Docker.
+# Build and run the reusable RoomMarshal application in Docker.
 #   ./run.sh                 start it (real event)
 #   ./run.sh --rehearsal     practice run (REHEARSAL banner on every screen)
 #   ./run.sh --mode desk     one shared clock run by the desk instead of judge-paced
@@ -8,8 +8,8 @@ set -euo pipefail
 # Data and local credentials are kept in a Docker volume. Public deployments should
 # inject secrets through their managed runtime rather than this helper.
 cd "$(dirname "$0")"
-container_name=kevenos-app
-image_name="kevenos:$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' package.json 2>/dev/null | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | grep . || echo local)"
+container_name=roommarshal-app
+image_name="roommarshal:$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' package.json 2>/dev/null | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | grep . || echo local)"
 port=${PORT:-8080}
 if ! command -v docker >/dev/null; then
   echo "Install Docker before using this local helper." >&2

@@ -1,7 +1,7 @@
 # First Admin and Admin recovery
 
 Hosted mode (`KEVENOS_HOSTED=1`) with an `https://` `KEVENOS_PUBLIC_URL`. Nothing
-secret goes into environment variables for this; KevenOS creates the secrets itself.
+secret goes into environment variables for this; RoomMarshal creates the secrets itself.
 
 ## First Admin
 
@@ -10,7 +10,7 @@ secret goes into environment variables for this; KevenOS creates the secrets its
    prints a setup link to the server log. An existing account with that address that does
    not hold Admin is never promoted by this; the log says so.
    The log line looks like:
-   `KevenOS admin setup: first Admin setup for … Open within 30 minutes: https://…/welcome#setup=…`
+   `RoomMarshal admin setup: first Admin setup for … Open within 30 minutes: https://…/welcome#setup=…`
    With mail configured (`docs/MAIL.md`) the link is also emailed to that address with a
    6-digit code, and the page asks for the code, so a leaked log line alone is not enough.
    The code is never logged. If the email cannot be sent, the link is withdrawn and the
@@ -50,7 +50,7 @@ In order of preference:
    redeploy (Vercel) or restart (self-hosted).
 
 On start, when the recovery value differs from the last one used (kept only as a keyed
-digest in the database), KevenOS issues a fresh setup link for that address, delivered
+digest in the database), RoomMarshal issues a fresh setup link for that address, delivered
 like the first-Admin link. If the account was removed it is recreated, and if it lost the
 Admin role the role is restored. Other Admins with an email address are told.
 

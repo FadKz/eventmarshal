@@ -25,10 +25,10 @@ MESSAGES_KEY = 'participant_desk_messages_v1'
 TEST_KINDS = {'question', 'audience', 'announcement', 'agenda', 'help'}
 MESSAGES = {
     'announcement': 'The Event Desk has an update.',
-    'audience': 'A new Audience question is open in KevenOS.',
-    'test': 'Your KevenOS notification test worked.',
-    'question': 'A quiz question is open. Open KevenOS to answer.',
-    'results': 'Results are available in KevenOS.',
+    'audience': 'A new Audience question is open in RoomMarshal.',
+    'test': 'Your RoomMarshal notification test worked.',
+    'question': 'A quiz question is open. Open RoomMarshal to answer.',
+    'results': 'Results are available in RoomMarshal.',
     'agenda': 'The event agenda has changed.',
     'help': 'The Event Desk replied to your help request.',
 }
@@ -353,7 +353,7 @@ def send(subscription, kind, ttl):
         subscription = validate_subscription(subscription)
         secret = Path(os.environ.get('KEVENOS_SECRETS_DIR', '/run/secrets')) / 'KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY'
         with NoRedirects() as session:
-            result = webpush(subscription, data=json.dumps({'title': 'KevenOS', 'body': MESSAGES[kind],
+            result = webpush(subscription, data=json.dumps({'title': 'RoomMarshal', 'body': MESSAGES[kind],
                              'kind': kind}), vapid_private_key=secret.read_text(encoding='utf-8').strip(),
                              vapid_claims={'sub': os.environ.get('KEVENOS_VAPID_SUBJECT', 'mailto:noreply@example.com')}, ttl=ttl,
                              timeout=5, requests_session=session)

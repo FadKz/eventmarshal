@@ -70,7 +70,7 @@ def authorized(principal, entry):
 def authenticate(headers):
     values = headers.get_all('Authorization') if hasattr(headers, 'get_all') else [headers.get('Authorization', '')]
     if len(values or []) != 1 or not re.fullmatch(r'Bearer [A-Za-z0-9_-]{40,256}', values[0]):
-        raise APIError('unauthorized', 'Use a dedicated KevenOS agent bearer.', 401)
+        raise APIError('unauthorized', 'Use a dedicated RoomMarshal agent bearer.', 401)
     token_digest = hashlib.sha256(values[0][7:].encode()).hexdigest()
     filename = os.environ.get('KEVENOS_AGENT_PRINCIPALS_FILE', '')
     if not filename:
@@ -392,6 +392,6 @@ def openapi(principal):
             else: schema = _envelope_schema(action)
             operation['requestBody'] = {'required':True,'content':{'application/json':{'schema':schema}}}
         paths[PREFIX+action] = {method:operation}
-    return {'openapi':'3.1.0','info':{'title':'KevenOS agent API','version':'1.0.0'},
+    return {'openapi':'3.1.0','info':{'title':'RoomMarshal agent API','version':'1.0.0'},
         'servers':[{'url':os.environ.get('KEVENOS_PUBLIC_URL', 'https://event.example.com')}], 'paths':paths,
         'components':{'securitySchemes':{'AgentBearer':{'type':'http','scheme':'bearer','description':'Dedicated per-consumer vault bearer; browser credentials are refused.'}}}}

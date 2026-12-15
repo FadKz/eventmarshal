@@ -4,10 +4,10 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Your event companion | KevenOS</title>
+<title>Your event companion | RoomMarshal</title>
 <meta content="#112c4c" name="theme-color"/>
 <meta content="yes" name="apple-mobile-web-app-capable"/>
-<meta content="KevenOS" name="apple-mobile-web-app-title"/>
+<meta content="RoomMarshal" name="apple-mobile-web-app-title"/>
 <link href="/participant.webmanifest" rel="manifest"/>
 <link href="/static/participant-icon.png" rel="apple-touch-icon"/>
 <link href="/static/app.css" rel="stylesheet"/>
@@ -20,7 +20,7 @@
 <main class="event-shell event-main">
 <header class="event-heading">
 <h1 id="participant-page-title">Your day, at a glance</h1>
-<p id="event-meta">KevenOS Competition</p>
+<p id="event-meta">RoomMarshal Competition</p>
 </header>
 <section aria-labelledby="status-heading" class="card event-section event-status" id="status-box">
 <h2 id="status-heading">Loading your day</h2>
@@ -469,7 +469,7 @@
       participantState = guideState = liveState = guideVersion = null; assignmentKey = changeKey = ''; lastSuccess = lastReceived = 0;
       $('guide').hidden = $('participant-help').hidden = true; KEV.closeHelp(); KEV.nav.render();
       for (const id of ['name','assignment-heading','assignment-note','facts','scenario-title','scenario-summary','documents','participant-final','now-title','now-instruction','now-detail','now-clock','next-title','result-label','result-score','announcement-text','announcement-time','live-changes','steps','checklist','scoring','reading','agenda','last-updated']) setText(id,'');
-      setText('event-meta','KevenOS Competition');
+      setText('event-meta','RoomMarshal Competition');
     }
 
     function showAccess(status) {

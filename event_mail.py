@@ -250,7 +250,7 @@ def credential_message(s: Any, credential: dict, password: str) -> tuple[str, st
     roles=event_access.event_roles.grants(s,credential.get('account_id') or credential['id'])
     label = ' '.join(credential['label'].splitlines())
     names=[ROLE_LABELS[g['role']] for g in roles]
-    lines = ['KevenOS event access', '', 'For: ' + label, 'Role: ' + ', '.join(names)]
+    lines = ['RoomMarshal event access', '', 'For: ' + label, 'Role: ' + ', '.join(names)]
     judge=next((g for g in roles if g['role']=='judge'),None)
     person=next((g for g in roles if g['role']=='participant'),None)
     if judge:lines.append('Assigned station: ' + str(judge['station']))
@@ -262,7 +262,7 @@ def credential_message(s: Any, credential: dict, password: str) -> tuple[str, st
     sign_in = sign_in_url() + ('?access=registration' if credential['role'] == 'registration' else '')
     lines.extend(['', 'Sign in: ' + sign_in, 'Enter this password to open your assigned dashboards:',
                   password, '', 'Keep this password private. If access has been reset, ask the event Admin for a new password.'])
-    return 'Your KevenOS sign-in details', '\n'.join(lines)
+    return 'Your RoomMarshal sign-in details', '\n'.join(lines)
 
 
 def secret_path() -> Path:
@@ -381,7 +381,7 @@ def deliver(key: str, recipient: str, subject: str, message: str, password: str)
     sending = False
     try:
         mail = EmailMessage(policy=SMTP)
-        mail['From'] = 'KevenOS <' + SENDER + '>'
+        mail['From'] = 'RoomMarshal <' + SENDER + '>'
         mail['To'] = recipient
         mail['Subject'] = subject
         mail['Date'] = formatdate(localtime=False)
@@ -566,7 +566,7 @@ def submit_delivery(s: Any, ident: dict, key: str, recipient: str, subject: str,
 
 
 def send_system(s: Any, recipient: str, subject: str, message: str) -> str:
-    """Send a sign-in message (invite, sign-in code, notice) on behalf of KevenOS itself.
+    """Send a sign-in message (invite, sign-in code, notice) on behalf of RoomMarshal itself.
 
     These are part of signing in, so they are sent in Live and Rehearsal alike. They
     count towards the same daily and per-minute limits as Admin messages. Returns the

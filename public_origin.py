@@ -1,6 +1,6 @@
-"""The one public address KevenOS is reached at, and the HTTPS rule around it.
+"""The one public address RoomMarshal is reached at, and the HTTPS rule around it.
 
-Every device other than the computer running KevenOS must use HTTPS: passkeys
+Every device other than the computer running RoomMarshal must use HTTPS: passkeys
 only work in a secure context, and sign-in links and QR codes must never send
 people to a plain-HTTP address on a shared network. Plain HTTP stays available
 on the loopback interface for development and for the computer running a local
@@ -15,7 +15,7 @@ LOOPBACK_NAMES = frozenset({'localhost'})
 HTTPS_REQUIRED = ('KEVENOS_PUBLIC_URL must be a complete https:// address, such as https://event.example.com. '
                   'Plain http:// is only accepted for localhost.')
 HOSTED_NEEDS_ADDRESS = 'Hosted mode needs KEVENOS_PUBLIC_URL set to the https:// address people open.'
-INSECURE_MESSAGE = ('KevenOS needs HTTPS on other devices. Open it on this computer at http://localhost, '
+INSECURE_MESSAGE = ('RoomMarshal needs HTTPS on other devices. Open it on this computer at http://localhost, '
                     'or set KEVENOS_PUBLIC_URL to an https:// address served by a TLS proxy and use that address.')
 
 

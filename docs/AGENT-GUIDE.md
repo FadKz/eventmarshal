@@ -1,4 +1,4 @@
-# KevenOS agent operator guide
+# RoomMarshal agent operator guide
 
 This package exposes an optional MCP and HTTP API for an event operator's
 agent. It contains no production credentials, event records, attendee data, or

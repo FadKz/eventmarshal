@@ -302,7 +302,7 @@ def retire_demo_roles(s):
                 event_roles.revoke_sessions(db, row['account_id'])
             db.execute('UPDATE access_credentials SET active=0,revision=revision+1 WHERE id=?', (row['id'],))
     if rows and s.hosted():
-        print('KevenOS: turned off %d role-named demo login(s); demo passwords are off.' % len(rows), file=sys.stderr, flush=True)
+        print('RoomMarshal: turned off %d role-named demo login(s); demo passwords are off.' % len(rows), file=sys.stderr, flush=True)
 
 
 def seed_demo_roles(s):

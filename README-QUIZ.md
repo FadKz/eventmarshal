@@ -1,4 +1,4 @@
-# KevenOS event quiz
+# RoomMarshal event quiz
 
 ## Rehearsal
 
@@ -36,6 +36,6 @@ The browser rehearsal requires Playwright and Chrome. Use `PLAYWRIGHT_MODULE` fo
 
 ## Participant announcements on mobile device
 
-Participants can add KevenOS to their mobile device Home Screen from Safari's Share menu and open it from the Home Screen. In the participant page, choose **Enable notifications** and accept the device prompt. The Event Desk's announcement sends a generic alert to subscribed participant devices in the active workspace. Opening the alert returns to the participant page, where the current announcement appears. Use **Turn off notifications** on the same device to unsubscribe. mobile device web push requires iOS 16.4 or later.
+Participants can add RoomMarshal to their mobile device Home Screen from Safari's Share menu and open it from the Home Screen. In the participant page, choose **Enable notifications** and accept the device prompt. The Event Desk's announcement sends a generic alert to subscribed participant devices in the active workspace. Opening the alert returns to the participant page, where the current announcement appears. Use **Turn off notifications** on the same device to unsubscribe. mobile device web push requires iOS 16.4 or later.
 
 Notification subscriptions are scoped to the current Live or Rehearsal workspace. Existing accounts must enable notifications separately in each workspace. The server needs its dedicated `KEVENOS_WEB_PUSH_VAPID_PRIVATE_KEY` secret mount and access to product vendor's web push endpoints.

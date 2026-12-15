@@ -1,7 +1,7 @@
 # Running a real event on Vercel
 
 This guide is for anyone, person or AI agent, who wants to host their own
-KevenOS event on their own Vercel account. It uses the same container image as
+RoomMarshal event on their own Vercel account. It uses the same container image as
 the public demo (`Dockerfile.vercel`) in **event mode**. To run on your own
 server instead, follow [SELF-HOSTING.md](SELF-HOSTING.md).
 
@@ -59,7 +59,7 @@ because they need sidecars or long-running background work.
 6. **Deploy** from the production branch.
 7. **Create the first Admin.** Open `https://<your domain>/healthz` once so a
    container starts, then open the project's runtime logs in Vercel and find
-   the line starting with `KevenOS admin setup:`. With mail set up, the
+   the line starting with `RoomMarshal admin setup:`. With mail set up, the
    link is also emailed to `KEVENOS_ADMIN_EMAIL`. Open the link on your domain
    and save a passkey. From then on, `KEVENOS_PASSWORD` stops working and the
    Admin signs in with the passkey. Details are in [ADMIN-SETUP.md](ADMIN-SETUP.md).
@@ -101,7 +101,7 @@ sensitive variables. Register this redirect URI with the provider:
 
 The image writes each secret to a private file at start and removes it from
 the application's environment, as the demo does. It also removes keys that
-integrations inject but KevenOS never uses, such as the Supabase service-role
+integrations inject but RoomMarshal never uses, such as the Supabase service-role
 key. The database URL stays, because the application connects with it.
 
 ## Recovering Admin access
@@ -123,7 +123,7 @@ passkey. Admins recover through `KEVENOS_ADMIN_RECOVERY`.
 
 1. `https://<your domain>/healthz` returns HTTP 200 with `{"ok": true}`.
 2. The runtime log shows `Address   https://<your domain>` and no
-   `KevenOS cannot start` line.
+   `RoomMarshal cannot start` line.
 3. The role-named demo passwords (`admin`, `organizer`, …) are refused.
 4. After switching to Live, redeploying keeps the event in Live.
 

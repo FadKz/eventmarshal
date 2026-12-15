@@ -10,7 +10,7 @@ key. Passkeys work in hosted mode (`KEVENOS_HOSTED=1`) at the `https://` address
 - The relying party is the host name of `KEVENOS_PUBLIC_URL`. Passkeys created for
   one address do not work at another. After changing the public address, an Admin
   resets each person's passkeys (below) and people add them again.
-- Every passkey is discoverable and requires user verification. KevenOS keeps only
+- Every passkey is discoverable and requires user verification. RoomMarshal keeps only
   the public key, the signature counter, transports, the backup flag and the random
   user handle created with the passkey, which sign-in must return.
 - Ceremony challenges are single-use, last five minutes and are stored in the

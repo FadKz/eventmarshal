@@ -1,4 +1,4 @@
-"""Database selection and a small DB-API compatibility layer for KevenOS.
+"""Database selection and a small DB-API compatibility layer for RoomMarshal.
 
 SQLite remains the zero-configuration default. PostgreSQL and Supabase share
 the same PostgreSQL driver; Supabase is a deployment/provider choice rather
@@ -120,7 +120,7 @@ def postgres_sql(statement: str) -> str:
 
 
 class Row:
-    """Mapping/sequence row compatible with the sqlite3.Row uses in KevenOS."""
+    """Mapping/sequence row compatible with the sqlite3.Row uses in RoomMarshal."""
 
     def __init__(self, columns: Sequence[str], values: Sequence[object]):
         self._columns = tuple(columns)

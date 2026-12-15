@@ -1,4 +1,4 @@
-"""KevenOS MCP server for local stdio and hosted Streamable HTTP."""
+"""RoomMarshal MCP server for local stdio and hosted Streamable HTTP."""
 from __future__ import annotations
 
 import argparse
@@ -284,7 +284,7 @@ def build_server(api: AgentClient, local_token: str = "") -> Server:
         elif uri == SCHEMA_URI:
             media_type, value = "application/json", json.dumps(await catalog(), ensure_ascii=False)
         else:
-            raise ValueError("Unknown KevenOS resource.")
+            raise ValueError("Unknown RoomMarshal resource.")
         return types.ReadResourceResult(
             contents=[types.TextResourceContents(uri=uri, mime_type=media_type, text=value)],
         )
@@ -307,14 +307,14 @@ def build_server(api: AgentClient, local_token: str = "") -> Server:
     async def get_prompt(ctx, params):
         visible = await workflows()
         if params.name not in visible or params.arguments:
-            raise MCPError(types.INVALID_PARAMS, "Unknown KevenOS prompt or invalid arguments.")
+            raise MCPError(types.INVALID_PARAMS, "Unknown RoomMarshal prompt or invalid arguments.")
         description, message = visible[params.name]
         return types.GetPromptResult(description=description, messages=[
             types.PromptMessage(role="user", content=types.TextContent(type="text", text=message)),
         ])
 
     return Server(
-        "kevenos", title="KevenOS", version="5.7.1",
+        "kevenos", title="RoomMarshal", version="5.7.1",
         instructions="Read the agent guide and inspect status before acting. Use the current workspace "
                      "context and revision, and obtain explicit approval for consequential operations.",
         on_list_tools=list_tools, on_call_tool=call_tool,
@@ -384,7 +384,7 @@ def main() -> None:
     try:
         asyncio.run(run_stdio(args.api_url, token_from_env()))
     except (AgentError, ValueError) as error:
-        parser.exit(1, f"KevenOS MCP: {error}\n")
+        parser.exit(1, f"RoomMarshal MCP: {error}\n")
 
 
 if __name__ == "__main__":

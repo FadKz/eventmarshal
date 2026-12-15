@@ -1,12 +1,12 @@
-# KevenOS brand
+# RoomMarshal brand
 
-KevenOS is **the event-day operating system**. The identity should feel calm
+RoomMarshal is **the event-day operating system**. The identity should feel calm
 under pressure, precise enough for operators and welcoming enough for guests.
 
 ## Logo
 
-The K signal mark combines three ideas: a coordinated path, a live pulse and a
-forward cue. Use the horizontal lockup when space permits and the mark alone for
+The R signal mark combines two ideas: the R of RoomMarshal standing firm over
+the room, and a live pulse running beneath it. Use the horizontal lockup when space permits and the mark alone for
 icons. Keep clear space equal to one quarter of the mark width. Do not rotate,
 recolour individual paths, add shadows or place the mark on a busy image.
 
@@ -26,10 +26,10 @@ recolour individual paths, add shadows or place the mark on a busy image.
 
 Use Inter when available and the system sans-serif stack otherwise. Headlines
 are short and direct. Product copy favors verbs: prepare, run, respond, reveal.
-Avoid hype and ticketing language; KevenOS coordinates the live experience.
+Avoid hype and ticketing language; RoomMarshal coordinates the live experience.
 
 ## Naming
 
-Write **KevenOS**, preserving the capital K, O and S. Product areas may use
-descriptive suffixes: KevenOS Desk, KevenOS Live, KevenOS Participant and
-KevenOS Agent API.
+Write **RoomMarshal** as one word with a capital R and M. Product areas may use
+descriptive suffixes: RoomMarshal Desk, RoomMarshal Live, RoomMarshal Participant and
+RoomMarshal Agent API.

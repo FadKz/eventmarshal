@@ -12,7 +12,7 @@
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const installation = 'On an iPhone or iPad, use Share → Add to Home Screen, then open KevenOS from its icon.';
+  const installation = 'On an iPhone or iPad, use Share → Add to Home Screen, then open RoomMarshal from its icon.';
   const dismissal = 'kevenos-notification-invitation-dismissed-v1';
   let config;
   let busy = false;
@@ -69,7 +69,7 @@
       const value = await subscription();
       if (!value) throw new Error('Enable alerts on this device first.');
       const result = await update('test', value);
-      message('Close KevenOS or lock your phone now. The test sends in '+result.delay_seconds+' seconds.');
+      message('Close RoomMarshal or lock your phone now. The test sends in '+result.delay_seconds+' seconds.');
     } catch (error) {
       message(error.message || 'Could not schedule the test alert.');
     } finally {

@@ -1,13 +1,17 @@
-# KevenOS
+# RoomMarshal
 
-![KevenOS](brand/logo-horizontal-dark.svg)
+![RoomMarshal](brand/logo-horizontal-dark.svg)
 
-**The event-day operating system.** KevenOS is an open, self-hosted platform
+**The event-day operating system.** RoomMarshal is an open, self-hosted platform
 for registration, participant preparation, judged sessions, audience
 interaction, results, announcements and room displays.
 
-[Website](https://kevenos.hostme.fyi) · [Disposable demo](https://kevenos-demo.vercel.app) · [Brand assets](brand/README.md) ·
+[Website](https://roommarshal.hostme.fyi) · [Disposable demo](https://kevenos-demo.vercel.app) · [Brand assets](brand/README.md) ·
 [Agent API and MCP guide](docs/AGENT-GUIDE.md) · [Security](SECURITY.md)
+
+RoomMarshal was previously named KevenOS. Its settings keep the `KEVENOS_`
+prefix and Docker volumes keep the `kevenos_data` name, so existing installs
+upgrade without changes.
 
 ## Roles
 
@@ -57,8 +61,8 @@ when AI is unavailable.
 ## Container
 
 ```bash
-docker build -t kevenos:1.2.0 .
-docker run --rm -p 8080:8080 -v kevenos_data:/data kevenos:1.2.0
+docker build -t roommarshal:1.2.0 .
+docker run --rm -p 8080:8080 -v kevenos_data:/data roommarshal:1.2.0
 ```
 
 Open `http://localhost:8080` on the same computer. Other devices need a reverse
@@ -71,7 +75,7 @@ qualification. The minimal SQLite configuration remains available.
 
 ## Database choice
 
-KevenOS supports SQLite, PostgreSQL and Supabase. SQLite remains the default for
+RoomMarshal supports SQLite, PostgreSQL and Supabase. SQLite remains the default for
 a single container with a persistent volume. PostgreSQL and Supabase share the
 same PostgreSQL-compatible implementation and are the supported choice for
 multiple application instances or serverless/container scale-out. Live and
@@ -99,7 +103,7 @@ PYTHONPATH=.:tests python3 -m unittest discover -s tests -p 'test_*.py'
 npm ci
 npm run lint
 npm test
-docker build --platform linux/amd64 -t kevenos:1.2.0 .
+docker build --platform linux/amd64 -t roommarshal:1.2.0 .
 ```
 
 Bundled content and quiz files are synthetic examples. Replace them for each
@@ -138,9 +142,9 @@ sha256sum --check dist/SHA256SUMS
 
 ## License
 
-KevenOS is released under the [MIT License](LICENSE). The KevenOS name and
+RoomMarshal is released under the [MIT License](LICENSE). The RoomMarshal name and
 logo identify this project; forks should avoid implying endorsement.
 
-KevenOS has been developed with assistance from AI coding tools. Design,
+RoomMarshal has been developed with assistance from AI coding tools. Design,
 implementation, review and release decisions remain the responsibility of the
 project's human contributors.

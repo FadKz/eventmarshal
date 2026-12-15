@@ -33,12 +33,12 @@ class ReleaseToolTests(unittest.TestCase):
         (root / "Dockerfile.vercel").write_text(
             f'FROM scratch\nLABEL org.opencontainers.image.version="{package_version}"\n'
         )
-        (root / "compose.yaml").write_text(f"services:\n  app:\n    image: kevenos:{package_version}\n")
+        (root / "compose.yaml").write_text(f"services:\n  app:\n    image: roommarshal:{package_version}\n")
         (root / "CHANGELOG.md").write_text(
             f"# Changelog\n\n## {package_version} — 2026-11-18\n\n- Release notes.\n\n## 1.0.0 — 2026-01-01\n\n- Earlier.\n"
         )
-        (root / "README.md").write_text("KevenOS\n")
-        (root / "website" / "index.html").write_text("<title>KevenOS</title>\n")
+        (root / "README.md").write_text("RoomMarshal\n")
+        (root / "website" / "index.html").write_text("<title>RoomMarshal</title>\n")
         (root / "brand" / "BRAND.md").write_text("# Brand\n")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "config", "user.name", "Test"], cwd=root, check=True)
@@ -59,9 +59,9 @@ class ReleaseToolTests(unittest.TestCase):
             root = Path(tmp)
             self.make_repo(root)
             event = root / "compose.event.yaml"
-            event.write_text("services:\n  app:\n    image: kevenos:1.2.3\n  db:\n    image: postgres:17\n")
+            event.write_text("services:\n  app:\n    image: roommarshal:1.2.3\n  db:\n    image: postgres:17\n")
             self.assertEqual(release.validate_version(root, "v1.2.3"), "1.2.3")
-            event.write_text("services:\n  app:\n    image: kevenos:1.2.2\n")
+            event.write_text("services:\n  app:\n    image: roommarshal:1.2.2\n")
             with self.assertRaisesRegex(ValueError, r"compose\.event\.yaml=1\.2\.2"):
                 release.validate_version(root, "v1.2.3")
 
@@ -69,7 +69,7 @@ class ReleaseToolTests(unittest.TestCase):
         version = json.loads((ROOT / "package.json").read_text())["version"]
         result = subprocess.run(["bash", "-c", 'eval "$(grep -E "^image_name=" run.sh)"; printf %s "$image_name"'],
                                 cwd=ROOT, capture_output=True, text=True, check=True)
-        self.assertEqual(result.stdout, "kevenos:" + version)
+        self.assertEqual(result.stdout, "roommarshal:" + version)
 
     def test_the_run_script_reads_the_package_version_however_the_file_is_laid_out(self):
         line = next(line for line in (ROOT / "run.sh").read_text().splitlines() if line.startswith("image_name="))
@@ -81,7 +81,7 @@ class ReleaseToolTests(unittest.TestCase):
                 (Path(tmp) / "package.json").write_text(layout)
                 result = subprocess.run(["bash", "-c", 'set -euo pipefail; ' + line + '; printf %s "$image_name"'],
                                         cwd=tmp, capture_output=True, text=True, check=True)
-                self.assertEqual(result.stdout, "kevenos:3.4.5", layout)
+                self.assertEqual(result.stdout, "roommarshal:3.4.5", layout)
 
     def test_version_validation_rejects_mismatch(self):
         release = load_release_tool()
@@ -111,8 +111,8 @@ class ReleaseToolTests(unittest.TestCase):
             self.make_repo(root)
             release.build_release(root, output, "v1.2.3")
 
-            source = output / "kevenos-1.2.3-source.tar.gz"
-            website = output / "kevenos-1.2.3-website.tar.gz"
+            source = output / "roommarshal-1.2.3-source.tar.gz"
+            website = output / "roommarshal-1.2.3-website.tar.gz"
             self.assertTrue(source.is_file())
             self.assertTrue(website.is_file())
             self.assertIn("Release notes.", (output / "RELEASE_NOTES.md").read_text())
@@ -129,8 +129,8 @@ class ReleaseToolTests(unittest.TestCase):
             self.assertIn("release-manifest.json", checksums)
             with tarfile.open(website, "r:gz") as archive:
                 names = archive.getnames()
-            self.assertIn("kevenos-1.2.3/website/index.html", names)
-            self.assertIn("kevenos-1.2.3/brand/BRAND.md", names)
+            self.assertIn("roommarshal-1.2.3/website/index.html", names)
+            self.assertIn("roommarshal-1.2.3/brand/BRAND.md", names)
 
     def test_build_refuses_nonempty_output_directory(self):
         release = load_release_tool()

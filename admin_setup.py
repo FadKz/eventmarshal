@@ -145,7 +145,7 @@ def _ensure_admin(s, db, email, name, restore):
 
 
 def _log(message):
-    print('KevenOS admin setup: ' + message, file=sys.stderr, flush=True)
+    print('RoomMarshal admin setup: ' + message, file=sys.stderr, flush=True)
 
 
 def startup(s, environment=None):
@@ -209,9 +209,9 @@ def startup(s, environment=None):
     _log(('Admin recovery' if reason == 'recovery' else 'first Admin setup') + ' for ' + email +
          '. Open within 30 minutes: ' + url + (' (the email to that address has the code)' if code else ''))
     if code:
-        status = event_mail.send_system(s, email, 'Set up your KevenOS Admin passkey', '\n'.join([
-            'KevenOS Admin setup', '', 'Open this link within 30 minutes:', url, '', 'Then enter this code: ' + code, '',
-            'You will be asked to save a passkey. If you did not expect this, tell the people who run your KevenOS server.']))
+        status = event_mail.send_system(s, email, 'Set up your RoomMarshal Admin passkey', '\n'.join([
+            'RoomMarshal Admin setup', '', 'Open this link within 30 minutes:', url, '', 'Then enter this code: ' + code, '',
+            'You will be asked to save a passkey. If you did not expect this, tell the people who run your RoomMarshal server.']))
         if status != 'sent':
             # The code is never logged: the link and the code together would sit in one log.
             with s.LOCK, db:
@@ -220,8 +220,8 @@ def startup(s, environment=None):
                 status, 'set a new KEVENOS_ADMIN_RECOVERY value and restart' if reason == 'recovery' else 'restart for a new link'))
         if reason == 'recovery':
             for other in others:
-                event_mail.send_system(s, other, 'KevenOS Admin recovery was used', '\n'.join([
-                    'KevenOS account notice', '', 'Admin recovery was started for ' + label + ' through the server settings.',
+                event_mail.send_system(s, other, 'RoomMarshal Admin recovery was used', '\n'.join([
+                    'RoomMarshal account notice', '', 'Admin recovery was started for ' + label + ' through the server settings.',
                     'If this was not expected, check who can change your deployment.']))
     return issued
 

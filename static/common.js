@@ -1,4 +1,4 @@
-// Shared helpers for KevenOS.
+// Shared helpers for RoomMarshal.
 const KEV = {
   context: document.body.dataset.eventContext || '',
   workspaceMode: document.body.dataset.eventMode || '',
@@ -200,7 +200,7 @@ KEV.profile = {
     if(me.role!=='admin' || me.impersonation || me.actor)throw new Error('Return to your Admin profile to recover saved work.');
     const saved=Object.keys(localStorage).filter(key=>/^kevenos:(?:workspace-draft|workspace-outbox|draft|outbox):/.test(key)).flatMap(key=>{try{return [{key,data:JSON.parse(localStorage.getItem(key))}];}catch{return [];}});
     if(!saved.length)throw new Error('There is no saved judge work on this device.');
-    KEV.saveFile(new Blob([JSON.stringify({export_only:true,saved},null,2)],{type:'application/json'}),'kevenos-device-recovery.json');
+    KEV.saveFile(new Blob([JSON.stringify({export_only:true,saved},null,2)],{type:'application/json'}),'roommarshal-device-recovery.json');
     return saved.length;
   },
   async signOut({switching=false}={}) {
@@ -254,7 +254,7 @@ KEV.nav = {
     nav.dataset.display=this.compact?'compact':this.privateDisplay?'presenter':'site';
     if(['/live','/board'].includes(this.path))nav.dataset.screen=this.path.slice(1);
     nav.innerHTML='<div class="kevenos-nav-inner">'+
-      (this.compact?'':'<div class="kevenos-nav-brand"><span class="kevenos-nav-mark" aria-hidden="true">KEV</span><strong>KevenOS</strong></div>')+
+      (this.compact?'':'<div class="kevenos-nav-brand"><span class="kevenos-nav-mark" aria-hidden="true">RM</span><strong>RoomMarshal</strong></div>')+
       '<span id="workspace-badge" class="kevenos-nav-rehearsal" aria-label="Rehearsal — sample data" title="Rehearsal — sample data" hidden>Rehearsal</span>'+
       (this.compact?'':'<nav class="kevenos-nav-current" aria-label="Site navigation"></nav><div class="kevenos-nav-account"></div>')+
       '</div>';
@@ -434,7 +434,7 @@ KEV.nav = {
     const dashboards=child?[]:this.dashboards(me);
     const help=this.help(me);
     const entries=unified?dashboards.map(d=>this.link(d.url,d.label,d.role===me?.dashboard)).join(''):this.entries(me,locked);
-    const brand='<span class="kevenos-nav-mark" aria-hidden="true">KEV</span><strong>KevenOS</strong>';
+    const brand='<span class="kevenos-nav-mark" aria-hidden="true">RM</span><strong>RoomMarshal</strong>';
     const home=this.home(me);
     const homeUrl=profile.hosted?'/home':home?.[0] || '/';
     this.update(this.brand,this.privateDisplay || profile.transitioning ? brand :

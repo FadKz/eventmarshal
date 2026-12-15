@@ -153,7 +153,7 @@
         '</td><td><ul>'+members+'</ul></td><td>Station '+esc(team.station)+'<br>Round '+esc(team.round)+
         '</td><td dir="auto">'+esc(team.scenario || '—')+'</td></tr>';
     }).join('');
-    return '<h1 id="registration-report-title" tabindex="-1">KevenOS Registration</h1>' + meta +
+    return '<h1 id="registration-report-title" tabindex="-1">RoomMarshal Registration</h1>' + meta +
       '<p class="report-totals">'+present+' checked in · '+(roster.length-present)+' awaiting arrival · '+vacant+(vacant===1?' open slot':' open slots')+'</p>'+
       '<h2>Check-in list</h2><table aria-label="Alphabetical check-in list" class="report-check-in"><thead><tr>'+
       '<th scope="col">Participant</th><th scope="col">Company</th><th scope="col">Team</th><th scope="col">Arrival</th>'+
@@ -175,7 +175,7 @@
       $('registration-report-content').innerHTML = reportMarkup(snapshot);
       $('registration-report').hidden = false;
       document.body.classList.add('registration-report-active');
-      document.title = 'KevenOS Registration and Team Assignments' + (snapshot.rehearsal ? ' - Rehearsal' : '');
+      document.title = 'RoomMarshal Registration and Team Assignments' + (snapshot.rehearsal ? ' - Rehearsal' : '');
       window.scrollTo(0,0);
       $('registration-report-title').focus();
     } catch (error) {

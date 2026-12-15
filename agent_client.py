@@ -1,4 +1,4 @@
-"""Async client for the KevenOS agent API."""
+"""Async client for the RoomMarshal agent API."""
 from __future__ import annotations
 
 import json
@@ -51,13 +51,13 @@ def token_from_env() -> str:
     token = os.environ.get("KEVENOS_AGENT_TOKEN")
     token_file = os.environ.get("KEVENOS_AGENT_TOKEN_FILE")
     if token and token_file:
-        raise ValueError("Configure only one KevenOS agent credential source.")
+        raise ValueError("Configure only one RoomMarshal agent credential source.")
     if token_file:
         try:
             with Path(token_file).open("rb") as stream:
                 token = stream.read(MAX_TOKEN + 2).decode("ascii").strip()
         except (OSError, UnicodeError):
-            raise ValueError("The KevenOS agent credential file could not be read.") from None
+            raise ValueError("The RoomMarshal agent credential file could not be read.") from None
     if not token or not valid_token(token):
         raise ValueError("Set KEVENOS_AGENT_TOKEN or KEVENOS_AGENT_TOKEN_FILE to a valid agent credential.")
     return token

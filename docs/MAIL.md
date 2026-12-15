@@ -1,6 +1,6 @@
 # Email
 
-Email is optional. Without it, KevenOS works normally and Admins share access by
+Email is optional. Without it, RoomMarshal works normally and Admins share access by
 hand. With it, Admins can email sign-in details and messages from the
 Notifications page; later releases also use it for invites and sign-in links.
 
@@ -19,10 +19,10 @@ leaves mail off; nothing falls back to plain text.
 | `KEVENOS_SMTP_USERNAME` | The SMTP login. Defaults to the sender address. Some providers use a fixed name such as `apikey`. |
 | `KEVENOS_SMTP_PASSWORD` | A secret **file** in `KEVENOS_SECRETS_DIR` holding the SMTP password or API key. |
 | `KEVENOS_MAIL_SENDER` | The From address. The provider must allow it. |
-| `KEVENOS_MAIL_HELO` | The name KevenOS announces to the server, usually the event hostname. |
+| `KEVENOS_MAIL_HELO` | The name RoomMarshal announces to the server, usually the event hostname. |
 | `KEVENOS_MAIL_ID_DOMAIN` | The domain used in Message-ID headers, usually the sender's domain. |
 
-KevenOS always verifies the server certificate and hostname, always upgrades to
+RoomMarshal always verifies the server certificate and hostname, always upgrades to
 TLS before sending the password, and always logs in. A server that does not offer
 STARTTLS on 587 or 2525 is refused.
 
@@ -32,7 +32,7 @@ before relying on them, then send yourself a message from the same page.
 ## Relay transport
 
 `relay` keeps the original setup: a sidecar exposes `/run/notifications/smtp.sock`
-and KevenOS speaks SMTP with STARTTLS through it to the provider named in
+and RoomMarshal speaks SMTP with STARTTLS through it to the provider named in
 `KEVENOS_SMTP_HOST`, on port 587. Use it when the app container has no outbound
 network access.
 

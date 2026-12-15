@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KevenOS Admin: a small web service with an Admin Panel, a Judge Page and a Live View for the event.
+"""RoomMarshal Admin: a small web service with an Admin Panel, a Judge Page and a Live View for the event.
 
     python3 server.py                 # serve on the port in config.json (default 8080)
     python3 server.py --db rehearsal.db --port 8090
@@ -1672,7 +1672,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def version_string(self):
         # Name the product only: no release number to drift and no interpreter version to disclose.
-        return "KevenOS"
+        return "RoomMarshal"
 
     def log_message(self, fmt, *args):
         if "--verbose" in sys.argv:
@@ -2012,7 +2012,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "bundled": {k: x for k, x in bundled_content().items()}})
             if path == "/api/desk/content.json":
                 return self.send(200, json.dumps({k: x for k, x in CONTENT.items() if not k.startswith("_")}, ensure_ascii=False, indent=1), "application/json",
-                                 {"Content-Disposition": "attachment; filename=kevenos-content-v%s.json" % CONTENT.get("content_version", 1)})
+                                 {"Content-Disposition": "attachment; filename=roommarshal-content-v%s.json" % CONTENT.get("content_version", 1)})
             if path == "/api/desk/roster":
                 with LOCK:
                     rows = event_config.list_roster(sys.modules[__name__])
@@ -2037,11 +2037,11 @@ class Handler(BaseHTTPRequestHandler):
                     names={m["id"]:m["name"] for m in r["members"]}
                     row = [r["rank"], r["pair"], r["partner"], *[names.get(i,"") for i in range(1,size+1)], r["round"], r["station"], r["judge"], *r["groups"], r["ticks"], r.get("wrap_rating",0), r["ai"], r["badge"], r["total"], "yes" if r["tie"] else "", r.get("content_version", "")]
                     w.writerow(map(csv_cell, row))
-                return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": "attachment; filename=kevenos-scores.csv"})
+                return self.send(200, out.getvalue(), "text/csv", {"Content-Disposition": "attachment; filename=roommarshal-scores.csv"})
             if path == "/api/desk/backup.json":
                 with LOCK:
                     dump = {k: [dict(r) for r in DB.execute("SELECT * FROM " + k)] for k in ("sheets", "roster", "roster_members", "team_assignments", "audit", "kv")}
-                return self.send(200, dump, "application/json", {"Content-Disposition": "attachment; filename=kevenos-backup.json"})
+                return self.send(200, dump, "application/json", {"Content-Disposition": "attachment; filename=roommarshal-backup.json"})
             return self.send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
             log_request_failure(e)
@@ -2437,10 +2437,10 @@ def main():
     try:
         address = public_origin.startup_check(hosted())
     except RuntimeError as error:
-        print("KevenOS cannot start: %s" % error, file=sys.stderr, flush=True)
+        print("RoomMarshal cannot start: %s" % error, file=sys.stderr, flush=True)
         raise SystemExit(2) from None
     if hosted() and not event_access.client_ip_header() and os.environ.get("KEVENOS_TRUST_CF_HEADERS") != "1":
-        print("KevenOS: sign-in limits count the connecting address. Behind a reverse proxy, set "
+        print("RoomMarshal: sign-in limits count the connecting address. Behind a reverse proxy, set "
               "KEVENOS_CLIENT_IP_HEADER (see docs/SELF-HOSTING.md) so one visitor's mistakes do not slow everyone down.",
               file=sys.stderr, flush=True)
     startup_trace('configuration')
@@ -2462,7 +2462,7 @@ def main():
     try:
         admin_setup.startup(sys.modules[__name__])
     except Exception as error:  # Setup must never stop the event from starting.
-        print('KevenOS admin setup failed: %s: %s' % (type(error).__name__, error), file=sys.stderr, flush=True)
+        print('RoomMarshal admin setup failed: %s: %s' % (type(error).__name__, error), file=sys.stderr, flush=True)
     startup_trace('admin-setup')
     event_assistant.recover(sys.modules[__name__])
     event_push.start(sys.modules[__name__])
@@ -2472,7 +2472,7 @@ def main():
     if os.environ.get("KEVENOS_AGENT_PRINCIPALS_FILE"):
         import agent_mcp
         threading.Thread(target=agent_mcp.start_remote, kwargs={"api_base":"http://127.0.0.1:%d" % CFG["port"], "port":int(os.environ.get("KEVENOS_MCP_PORT", "8081"))}, daemon=True, name="kevenos-mcp").start()
-    print("KevenOS Admin v%s%s" % (APP_VERSION, " (REHEARSAL)" if CFG.get("rehearsal") else ""))
+    print("RoomMarshal Admin v%s%s" % (APP_VERSION, " (REHEARSAL)" if CFG.get("rehearsal") else ""))
     print("  Content   v%s (%s%s)" % (CONTENT.get("content_version", 1), CONTENT["_source"], ": " + content_path() if CONTENT["_source"] == "edited" else ""))
     if hosted():
         print("  Address   %s" % address)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify two KevenOS processes against one PostgreSQL/Supabase database."""
+"""Qualify two RoomMarshal processes against one PostgreSQL/Supabase database."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def wait_ready(port: int) -> str:
         except (ConnectionError, OSError, json.JSONDecodeError):
             pass
         time.sleep(0.2)
-    raise RuntimeError(f"KevenOS process on port {port} did not become healthy.")
+    raise RuntimeError(f"RoomMarshal process on port {port} did not become healthy.")
 
 
 def real_columns(database_url: str, schemas) -> list:

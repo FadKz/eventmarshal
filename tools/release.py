@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a KevenOS version and create deterministic release artifacts."""
+"""Validate a RoomMarshal version and create deterministic release artifacts."""
 
 from __future__ import annotations
 
@@ -46,11 +46,11 @@ def validate_version(root: Path, tag: str | None = None) -> str:
             r'org\.opencontainers\.image\.version="([^"]+)"',
             "Dockerfile.vercel",
         ),
-        "compose.yaml": match_version(root / "compose.yaml", r"image:\s*kevenos:([^\s]+)", "compose.yaml"),
+        "compose.yaml": match_version(root / "compose.yaml", r"image:\s*roommarshal:([^\s]+)", "compose.yaml"),
     }
     if (root / "compose.event.yaml").exists():
         sources["compose.event.yaml"] = match_version(
-            root / "compose.event.yaml", r"image:\s*kevenos:([^\s]+)", "compose.event.yaml"
+            root / "compose.event.yaml", r"image:\s*roommarshal:([^\s]+)", "compose.event.yaml"
         )
     mismatches = [f"{name}={value}" for name, value in sources.items() if value != version]
     if mismatches:
@@ -75,7 +75,7 @@ def changelog_notes(root: Path, version: str) -> str:
     )
     if not match:
         raise ValueError(f"CHANGELOG.md has no section for {version}")
-    return f"# KevenOS {version}\n\n{match.group('body').strip()}\n"
+    return f"# RoomMarshal {version}\n\n{match.group('body').strip()}\n"
 
 
 def sha256(path: Path) -> str:
@@ -108,7 +108,7 @@ def build_release(root: Path, output: Path, tag: str | None = None) -> Path:
         raise ValueError(f"release output directory is not empty: {output}")
     output.mkdir(parents=True, exist_ok=True)
 
-    prefix = f"kevenos-{version}"
+    prefix = f"roommarshal-{version}"
     source = output / f"{prefix}-source.tar.gz"
     website = output / f"{prefix}-website.tar.gz"
     notes = output / "RELEASE_NOTES.md"
@@ -121,7 +121,7 @@ def build_release(root: Path, output: Path, tag: str | None = None) -> Path:
         artifacts.append({"name": path.name, "bytes": path.stat().st_size, "sha256": sha256(path)})
     manifest = {
         "schema": 1,
-        "name": "KevenOS",
+        "name": "RoomMarshal",
         "version": version,
         "tag": f"v{version}",
         "commit": git(root, "rev-parse", "HEAD"),
@@ -147,9 +147,9 @@ def main() -> int:
         version = validate_version(args.root, args.tag)
         if args.command == "build":
             path = build_release(args.root, args.output, args.tag)
-            print(f"prepared KevenOS {version} in {path}")
+            print(f"prepared RoomMarshal {version} in {path}")
         else:
-            print(f"KevenOS {version} release metadata is consistent")
+            print(f"RoomMarshal {version} release metadata is consistent")
         return 0
     except (ValueError, OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         parser.exit(2, f"release error: {exc}\n")

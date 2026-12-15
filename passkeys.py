@@ -174,7 +174,7 @@ def register_options(s, h, body, rp):
             raise ValueError('Remove a passkey before adding another (up to %d).' % MAX_PER_ACCOUNT)
         handle = secrets.token_bytes(32)
         options = webauthn.generate_registration_options(
-            rp_id=rp_id, rp_name='KevenOS', user_id=handle,
+            rp_id=rp_id, rp_name='RoomMarshal', user_id=handle,
             user_name=parent.get('account_label') or parent['label'], timeout=TIMEOUT_MS,
             authenticator_selection=AuthenticatorSelectionCriteria(
                 resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED),

@@ -730,7 +730,7 @@ async function checkWorkspace(info) {
 
   // second judge: offline retry
   let submitResult = 'offline';
-  const d2 = await load('judge.html', '/judge/2', {'kevenos:token:judge:2': jt[2], 'kevenos:judgeName': 'Sami'}, null, (method, url) => {
+  const d2 = await load('judge.html', '/judge/2', {'kevenos:token:judge:2': jt[2], 'roommarshal:judgeName': 'Sami'}, null, (method, url) => {
     if (method !== 'POST' || url !== '/api/submit') return null;
     if (submitResult === 'offline') throw new Error('Synthetic network outage');
     return {code: 409, body: {error: 'The round moved on.'}};
@@ -802,10 +802,10 @@ async function checkWorkspace(info) {
   check('Admin has an Event content section', $(ce, '#nav [data-t="content"]').textContent === 'Event content');
   click(ce, '#nav [data-t="content"]');
   check('content form lists fields', await until(() => $$(ce, '#main details').length > 5 && $$(ce, '#main [data-p]').length > 50), $$(ce, '#main details').length);
-  const fld = $(ce, '#main [data-p=\'["event","name"]\']'); fld.value = 'KevenOS (edited)'; fld.dispatchEvent(new ce.window.Event('input', {bubbles: true}));
+  const fld = $(ce, '#main [data-p=\'["event","name"]\']'); fld.value = 'RoomMarshal (edited)'; fld.dispatchEvent(new ce.window.Event('input', {bubbles: true}));
   $(ce, '#ctnote').value = 'ui test'; check('save enabled after an edit', !$(ce, '#ctsave').disabled);
   click(ce, '#ctsave');
-  check('content saved from the form', await until(async () => (await R('GET', '/api/info')).body.version.content >= 2 && (await R('GET', '/api/desk/content', null, desk)).body.content.event.name === 'KevenOS (edited)', 5000));
+  check('content saved from the form', await until(async () => (await R('GET', '/api/info')).body.version.content >= 2 && (await R('GET', '/api/desk/content', null, desk)).body.content.event.name === 'RoomMarshal (edited)', 5000));
   await ce.window.close();
   const jc = await load('judge.html', '/judge/2', {'kevenos:token:judge:2': jt[2]});
   check('judge page shows the version stamp', await until(() => /content v\d/.test(($(jc, '#ppver') || {}).textContent || ''), 5000), ($(jc, '#ppver') || {}).textContent);

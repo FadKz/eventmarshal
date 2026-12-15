@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify sign-in across two KevenOS processes that share one PostgreSQL database.
+"""Qualify sign-in across two RoomMarshal processes that share one PostgreSQL database.
 
 A hosted deployment can answer each request from a different instance, so every
 step below starts on one process and finishes on the other:
@@ -250,7 +250,7 @@ def setup_session(a, b, token, code, ip):
 
 
 def setup_lines(instances, kind):
-    return [line for i in instances for line in i.log().splitlines() if "KevenOS admin setup: " + kind in line]
+    return [line for i in instances for line in i.log().splitlines() if "RoomMarshal admin setup: " + kind in line]
 
 
 def run(a, b, outbox, extra_start):
@@ -269,7 +269,7 @@ def run(a, b, outbox, extra_start):
     issued = setup_lines(both, "first Admin setup")
     check(len(issued) == 1, "two starts must issue exactly one setup link", issued)
     check(len(setup_lines(both, "a setup link for")) == 1, "the other start must reuse the valid link")
-    mail = outbox.wait_for(1, OWNER, "Set up your KevenOS Admin passkey")
+    mail = outbox.wait_for(1, OWNER, "Set up your RoomMarshal Admin passkey")
     check(len(mail) == 1, "exactly one setup email", mail)
     token, code = secret_from(mail[0]["body"], "setup"), code_from(mail[0]["body"])
     check(code not in issued[0], "the setup code must not be in the server log")
@@ -343,7 +343,7 @@ def run(a, b, outbox, extra_start):
     restart({"KEVENOS_ADMIN_RECOVERY": recovery})
     issued = setup_lines(both, "Admin recovery")
     check(len(issued) == 1, "a new recovery value must issue exactly one link", issued)
-    mail = outbox.wait_for(2, OWNER, "Set up your KevenOS Admin passkey")
+    mail = outbox.wait_for(2, OWNER, "Set up your RoomMarshal Admin passkey")
     check(len(mail) == 2, "exactly one recovery email", mail)
     cookie = setup_session(b, a, secret_from(mail[-1]["body"], "setup"), code_from(mail[-1]["body"]), "198.51.100.40")
     add_passkey(b, a, cookie, Authenticator(), "198.51.100.40")

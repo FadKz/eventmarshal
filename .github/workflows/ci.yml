@@ -90,7 +90,7 @@ jobs:
         with:
           context: .
           push: false
-          tags: kevenos:${{ github.sha }}
+          tags: roommarshal:${{ github.sha }}
           cache-from: type=gha,scope=application
           cache-to: type=gha,mode=max,scope=application
       - name: Build disposable Vercel demo image
@@ -100,18 +100,18 @@ jobs:
           file: Dockerfile.vercel
           push: false
           load: true
-          tags: kevenos-demo:${{ github.sha }}
+          tags: roommarshal-demo:${{ github.sha }}
           cache-from: type=gha,scope=vercel-demo
           cache-to: type=gha,mode=max,scope=vercel-demo
       - name: Smoke disposable Vercel demo image
-        run: ./tools/smoke-vercel-container.sh kevenos-demo:${{ github.sha }}
+        run: ./tools/smoke-vercel-container.sh roommarshal-demo:${{ github.sha }}
       - name: Build website image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile.website
           push: false
-          tags: kevenos-site:${{ github.sha }}
+          tags: roommarshal-site:${{ github.sha }}
           cache-from: type=gha,scope=website
           cache-to: type=gha,mode=max,scope=website
 
@@ -130,7 +130,7 @@ jobs:
       - name: Upload qualified release candidate
         uses: actions/upload-artifact@v7
         with:
-          name: kevenos-release-${{ github.sha }}
+          name: roommarshal-release-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 14

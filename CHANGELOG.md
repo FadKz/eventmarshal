@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- KevenOS is now RoomMarshal. Every page, email, notification, API title, document,
+  logo and the website use the new name, with a new R signal mark and regenerated
+  PNG exports and app icon. The website moves to `roommarshal.hostme.fyi`. Local
+  image tags, release archives and exported file names use `roommarshal`.
+  Unchanged on purpose, so existing installs keep working: `KEVENOS_*` settings,
+  the `kevenos_data` volume, database and schema names, the agent audience and MCP
+  server name, browser storage keys, and the demo at `demo-kevenos.hostme.fyi`.
 - Vercel event mode: `KEVENOS_VERCEL_MODE=event` runs a real event from the same
   Vercel image. It requires its own `https://` domain in `KEVENOS_PUBLIC_URL` and a
   PostgreSQL or Supabase database, keeps Live across cold starts, has no role-named

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start KevenOS in a Vercel container without persisting secrets.
+"""Start RoomMarshal in a Vercel container without persisting secrets.
 
 KEVENOS_VERCEL_MODE selects what the container runs:
 

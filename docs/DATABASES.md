@@ -1,6 +1,6 @@
 # Database backends
 
-KevenOS lets the deployer choose storage without changing application code.
+RoomMarshal lets the deployer choose storage without changing application code.
 SQLite is the local/single-instance default. PostgreSQL and Supabase use the
 same PostgreSQL protocol and are suitable for multiple application processes,
 containers or serverless scale-out.
@@ -14,12 +14,12 @@ containers or serverless scale-out.
 | Supabase | `KEVENOS_DB_BACKEND=supabase` plus a database URL | Supabase-managed PostgreSQL, including Vercel deployments |
 
 `KEVENOS_DB_SCHEMA_PREFIX` defaults to `kevenos` and must be a lowercase SQL
-identifier. KevenOS creates `<prefix>_live` and `<prefix>_rehearsal` schemas so
+identifier. RoomMarshal creates `<prefix>_live` and `<prefix>_rehearsal` schemas so
 both workspaces remain isolated while sharing one server database.
 
 The URL is resolved in this order: `KEVENOS_DATABASE_URL`, `POSTGRES_URL`, then
 `DATABASE_URL`. The Vercel Supabase Marketplace integration supplies
-`POSTGRES_URL`, so only the backend and schema prefix need KevenOS-specific
+`POSTGRES_URL`, so only the backend and schema prefix need RoomMarshal-specific
 configuration there.
 
 Example (values belong in a deployment secret manager):
@@ -31,7 +31,7 @@ KEVENOS_DB_SCHEMA_PREFIX=kevenos_demo
 ```
 
 For Supabase serverless deployments, use the provider's PostgreSQL connection
-string appropriate for long-lived application containers. KevenOS disables
+string appropriate for long-lived application containers. RoomMarshal disables
 server-side prepared statements so transaction-pooler URLs remain compatible.
 TLS and certificate requirements are controlled by the connection string.
 
@@ -43,7 +43,7 @@ workspace selection, content publication and synthetic demo-account seeding.
 Editable content and its version history live in the selected server database,
 so every process observes the same agenda and event text.
 
-On managed container platforms, KevenOS opens a guarded listener before the
+On managed container platforms, RoomMarshal opens a guarded listener before the
 one-time migration. All normal routes remain unavailable until Live,
 Rehearsal and demo access are ready; health checks wait for readiness and can
 return `503` with `Retry-After` during a long first bootstrap. Once the schema

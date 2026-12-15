@@ -204,7 +204,7 @@ class PushRoutes(unittest.TestCase):
         self.assertEqual(socket_path, '/run/push/relay.sock')
         self.assertEqual(endpoint, self.subscription['endpoint'])
         self.assertEqual(headers['content-encoding'], 'aes128gcm')
-        self.assertNotIn(b'KevenOS', payload)
+        self.assertNotIn(b'RoomMarshal', payload)
 
     def test_armed_rehearsal_quiz_uses_normal_delivery_once_for_selected_device(self):
         import event_quiz

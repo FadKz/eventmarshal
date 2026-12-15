@@ -104,7 +104,7 @@ class Notifications(unittest.TestCase):
         sender, recipients, raw = self.smtp.return_value.sendmail.call_args.args
         self.assertEqual((sender, recipients), (M.SENDER, [payload['recipient']]))
         parsed = BytesParser(policy=policy.default).parsebytes(raw)
-        self.assertEqual(str(parsed['From']), 'KevenOS <' + M.SENDER + '>')
+        self.assertEqual(str(parsed['From']), 'RoomMarshal <' + M.SENDER + '>')
         self.assertEqual(str(parsed['Subject']), payload['subject'])
         self.assertIsNone(parsed['Bcc'])
         self.assertIsNone(parsed['Cc'])

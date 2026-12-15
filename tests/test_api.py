@@ -371,7 +371,7 @@ def main():
     call("POST", "/api/desk/reveal", {"mode": "top3"}, desk); check("podium after the admin reveals it", len(pub().get("podium", [])) == 3)
     call("POST", "/api/desk/reveal", {"mode": "hidden"}, desk)
     call("POST", "/api/desk/program", {"action": "set", "index": 0}, desk)
-    c, pg = call("GET", "/live"); check("live page is served", c == 200 and "KevenOS" in pg)
+    c, pg = call("GET", "/live"); check("live page is served", c == 200 and "RoomMarshal" in pg)
 
     call("POST", "/api/desk/final", {"action": "set", "pairs": [1, 2, 3]}, desk)
     check("staged finalists stay private", pub()["final"]["pairs"] == [])

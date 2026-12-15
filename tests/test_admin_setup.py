@@ -145,7 +145,7 @@ class AdminSetup(base.unittest.TestCase):
         S.AUTH_DB.execute("UPDATE person_accounts SET email='second@example.com' WHERE id=?", (other['credential']['id'],)); S.AUTH_DB.commit()
         self.mail = True
         self.start(KEVENOS_ADMIN_RECOVERY='synthetic-recovery-value-5')
-        self.assertIn(('second@example.com', 'KevenOS Admin recovery was used'), [(to, subject) for to, subject, _ in self.sent])
+        self.assertIn(('second@example.com', 'RoomMarshal Admin recovery was used'), [(to, subject) for to, subject, _ in self.sent])
 
     def test_one_link_cannot_leave_a_second_session_behind(self):
         issued, _ = self.start()
