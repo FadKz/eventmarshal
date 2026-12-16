@@ -47,6 +47,7 @@ async function poll() {
 function el() { return B.clock.elapsed + (B.clock.running && connected ? (Date.now() - recv) / 1000 : 0); }
 function draw() {
   if (!B || EM.workspaceChanging) return; const w = document.getElementById('wrap'), c = B.clock, e = el();
+  const T = {pitch_end: 600, feedback_end: 780, round: 900, ...B.timing};
   if (EM.finalStatus(B.final) === 'completed' && B.reveal === 'winners' && B.podium) {
     w.innerHTML = '<h1>Congratulations</h1><div class="pod">' + B.podium.map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + EM.esc(p.partner) + '</div><div class="m">' + EM.esc(EM.members(p)) + '</div></div>').join('') + '</div>';
     return;
@@ -68,20 +69,20 @@ function draw() {
   if (B.mode === 'self' && B.station_clocks) {
     w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><div class="rd">Pitches in progress</div><div class="grid8">' + B.station_clocks.map(r => {
       const c2 = r.clock, e2 = c2.elapsed + (c2.running && connected ? (Date.now() - recv) / 1000 : 0), idle2 = !c2.started_any && !c2.running;
-      const ph2 = e2 < 600 ? 'pitch' : e2 < 780 ? 'feedback' : e2 < 900 ? 'change' : 'over';
-      const left2 = ph2 === 'pitch' ? 600 - e2 : ph2 === 'feedback' ? 780 - e2 : ph2 === 'change' ? 900 - e2 : 0;
+      const ph2 = e2 < T.pitch_end ? 'pitch' : e2 < T.feedback_end ? 'feedback' : e2 < T.round ? 'change' : 'over';
+      const left2 = ph2 === 'pitch' ? T.pitch_end - e2 : ph2 === 'feedback' ? T.feedback_end - e2 : ph2 === 'change' ? T.round - e2 : 0;
       const nm = {pitch: 'Pitch', feedback: 'Feedback', change: 'Change over', over: 'Time is up'};
       return '<div class="cell"><div class="m">Station ' + r.station + '</div>' + (r.pair ? '<div class="t">' + (idle2 ? '--:--' : EM.mmss(left2)) + '</div><div class="phase s ' + ph2 + '">' + (idle2 ? 'Get ready' : c2.ended ? 'Finished' : c2.running ? nm[ph2] : 'Paused') + '</div><div class="m">Team ' + r.pair + '</div>' : '<div class="t">-</div><div class="m">Done</div>') + '</div>';
     }).join('') + '</div><div class="sub">Scores are kept private until the break</div>';
     return;
   }
   const idle = !c.started_any && !c.running;
-  const ph = e < 600 ? 'pitch' : e < 780 ? 'feedback' : e < 900 ? 'change' : 'over';
-  const left = ph === 'pitch' ? 600 - e : ph === 'feedback' ? 780 - e : ph === 'change' ? 900 - e : 0;
+  const ph = e < T.pitch_end ? 'pitch' : e < T.feedback_end ? 'feedback' : e < T.round ? 'change' : 'over';
+  const left = ph === 'pitch' ? T.pitch_end - e : ph === 'feedback' ? T.feedback_end - e : ph === 'change' ? T.round - e : 0;
   const names = {pitch: 'Pitch', feedback: 'Judge feedback', change: 'Change over', over: 'Time is up'};
   w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><div class="rd">Round ' + c.round + ' of ' + (B.config?.rounds || B.configuration?.rounds || B.rounds || 1) + '</div>' +
     '<div class="time">' + (idle ? '--:--' : EM.mmss(left)) + '</div><div class="phase ' + ph + '">' + (idle ? 'Get ready' : (c.running ? names[ph] : 'Paused')) + '</div>' +
-    '<div class="bar"><i style="width:' + (idle ? 0 : Math.min(100, e / 9)) + '%"></i></div>' +
+    '<div class="bar"><i style="width:' + (idle ? 0 : Math.min(100, e * 100 / T.round)) + '%"></i></div>' +
     '<div class="sub">' + (ph === 'change' && !idle ? 'Change over when the next team is called' : ph === 'feedback' ? 'Judges are giving feedback' : 'Scores are kept private until the break') + '</div>';
 }
 setInterval(poll, 1500); setInterval(draw, 250); poll().then(draw);

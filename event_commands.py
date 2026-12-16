@@ -834,7 +834,7 @@ def _program(s, args):
     value = s.program_now()
     items = _agenda_items(s.CONTENT)
     return {'mode': value['mode'], 'active_item_id': items[value['i']]['id'] if items else None,
-            'index': value['i'], 'scene': value.get('scene', 'auto'),
+            'index': value['i'], 'scene': value.get('scene', 'auto'), 'screen': value.get('screen', 'live'),
             'announcement': value.get('announce', ''),
             'announcement_updated_at': value.get('announce_updated_at'),
             'room_announcement': value.get('room_announce', value.get('announce', '')),
@@ -874,6 +874,14 @@ def _program_mode(s, args, actor, principal):
 def _program_scene(s, args, actor, principal):
     s.program_scene(args['scene'])
     s.audit(actor, 'program-scene', args['scene'])
+    return _program(s, {})
+
+
+@command('program.screen', 'Blank the room screen, show the holding screen, or resume it. Blank and holding sit above every scene, share and the Final until resumed.', 'event:write',
+         obj({'screen': choices('live', 'blank', 'holding')}, ('screen',)))
+def _program_screen(s, args, actor, principal):
+    s.program_screen(args['screen'])
+    s.audit(actor, 'program-screen', args['screen'])
     return _program(s, {})
 
 

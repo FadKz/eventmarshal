@@ -870,6 +870,7 @@ function vDisplay() {
       '<section class="card"><div class="row"><h2 class="grow">On screen now</h2><span class="pill ok" id="present-name-state"></span></div>' +
       '<p id="display-now" class="room-status"></p><p class="small mut" id="display-next"></p>' +
       '<div class="row section-tools"><button class="btn" id="dnext">Next cue →</button><button class="btn ghost" id="dreturn">Return to programme</button></div>' +
+      '<div class="row section-tools" role="group" aria-label="Room screen"><button class="btn ghost sm" data-screen="blank">Blank screen</button><button class="btn ghost sm" data-screen="holding">Holding screen</button><button class="btn ghost sm" data-screen="live">Resume screen</button></div>' +
       '<p><label class="chk"><input id="present-names" type="checkbox"' + (presenterNamed ? ' checked' : '') + '> Include participant and company names in this link</label></p>' +
       '<div class="row" id="present-actions"><button class="btn alt sm" id="present-toggle" aria-controls="present-frame"></button><a id="present-open" target="_blank" rel="noopener">Open presenter screen</a><a id="present-board" target="_blank" rel="noopener">Room board</a></div>' +
       '<iframe id="present-frame" title="Audience Live View preview" referrerpolicy="no-referrer" hidden></iframe>' +
@@ -905,6 +906,7 @@ function vDisplay() {
   document.querySelectorAll('[data-pub]').forEach(b => b.onclick = () => sendDisplay('public', {mode: b.dataset.pub}, b));
   document.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => b.dataset.rev === 'winners' ? select('final',true) : sendDisplay('reveal', {mode: b.dataset.rev}, b));
   document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => sendDisplay('program', {action: 'scene', scene: b.dataset.scene}, b));
+  document.querySelectorAll('[data-screen]').forEach(b => b.onclick = () => sendDisplay('program', {action: 'screen', screen: b.dataset.screen}, b));
   $('agenda-steps').onclick = e => {
     const button = e.target.closest('[data-set]');
     if (button) sendDisplay('program', {action: 'set', index: Number(button.dataset.set)}, button);
@@ -951,7 +953,9 @@ function updateDisplay() {
   const label = {quiz:'Quiz', audience:'Audience question', ...SCENES}[room.scene] || SCENES.info;
   const source = {quiz:'Shown from Quiz', audience:'Shown from Audience questions', manual:'Room override',
     final:'Controlled by Judging Operations', agenda:'Following programme'}[room.source];
-  $('display-now').textContent = [label, room.title, source, (program.room_announce ?? program.announce) && 'Room message active'].filter(Boolean).join(' · ');
+  const screen = ['blank', 'holding'].includes(program.screen) ? program.screen : 'live';
+  $('display-now').textContent = screen !== 'live' ? (screen === 'blank' ? 'Screen blanked' : 'Holding screen') + ' · Resume the screen to show ' + label :
+    [label, room.title, source, (program.room_announce ?? program.announce) && 'Room message active'].filter(Boolean).join(' · ');
   const next = agenda[program.i + 1];
   $('display-next').textContent = next ? 'Up next · ' + next.time + ' · ' + next.title : 'Last programme cue';
   if (dashboard === 'organizer') $('ops-cue-title').textContent = activeStep?.title || 'No cue selected';
@@ -967,7 +971,7 @@ function updateDisplay() {
       '"><time class="small">' + EM.esc(item.time || '') + '</time><b>' + EM.esc(item.title) +
       '</b>' + (dashboard === 'organizer' ? '<small data-cue-label></small>' : '') + '</button>').join('');
   }
-  for (const [key, value] of Object.entries({pub: DS.public, rev: DS.reveal, scene: override, set: String(program.i)})) {
+  for (const [key, value] of Object.entries({pub: DS.public, rev: DS.reveal, scene: override, screen, set: String(program.i)})) {
     document.querySelectorAll('[data-' + key + ']').forEach(button => {
       const pressed = button.dataset[key] === value;
       button.classList.toggle(key === 'set' ? 'on' : 'alt', pressed);
@@ -993,7 +997,7 @@ async function sendDisplay(path, body, button) {
   displaySaving = true;
   const origin = tab;
   const status = $('display-status');
-  const controls = document.querySelectorAll('[data-pub], [data-rev], [data-scene], [data-set], #dsend, #dclr, #droomshow, #droomclear, #dreturn, #dprev, #dnext, #dclock');
+  const controls = document.querySelectorAll('[data-pub], [data-rev], [data-scene], [data-screen], [data-set], #dsend, #dclr, #droomshow, #droomclear, #dreturn, #dprev, #dnext, #dclock');
   controls.forEach(control => control.disabled = true);
   status.textContent = 'Updating…';
   try {
