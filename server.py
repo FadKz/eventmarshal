@@ -44,7 +44,7 @@ SCHEMA_VERSION = 15          # bump when the database layout changes (open_db mi
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 PUBLIC_ASSETS = frozenset((
-    'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
+    'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',

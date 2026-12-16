@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The web app follows Apple's Human Interface Guidelines in its dark appearance: system
+  colors (black grouped background, #1c1c1e groups, one blue tint for everything you can
+  press, green, orange and red only for status), the system font with the HIG type ramp,
+  capsule filled buttons with tinted and gray secondary styles, borderless grouped cards,
+  a translucent navigation bar and participant tab bar, iOS-style segmented controls, and
+  sentence-case section labels instead of uppercase eyebrows. Gradient hero panels are
+  now plain groups. The Live hall display keeps its own stage styling.
+- Signed-in screens now share the landing page's product look through a new component
+  layer (`static/ui.css`): compact 15px staff type, sidebars with colored icon tiles,
+  grouped inset lists with chevrons, an "On air"-style current cue pill, readiness stat
+  tiles with progress bars, a single grouped tools list on Admin, Registration and Scoring,
+  and phone screens with megaphone desk notes and list-style checklists.
 - KevenOS is now EventMarshal (briefly RoomMarshal), everywhere. Every page, email, notification, API and MCP
   title, document, logo and the website use the new name, with a new E signal mark and
   regenerated PNG exports and app icon. The website moves to `eventmarshal.hostme.fyi`.
