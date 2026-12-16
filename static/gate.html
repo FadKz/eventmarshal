@@ -10,9 +10,8 @@
 <body data-nav-page="Access required">
   <main class="event-shell event-main event-login">
     <section class="event-hero" aria-labelledby="event-title">
-      <p class="event-kicker">product vendor and implementation partner</p>
-      <h1 id="event-title">EventMarshal Competition</h1>
-      <p class="event-meta"><time datetime="2000-01-01">Event date configured by organizer</time><span>Example Venue</span></p>
+      <p class="event-kicker">EventMarshal</p>
+      <h1 id="event-title">Welcome to the event</h1>
     </section>
     <section class="card" aria-labelledby="signin-title">
       <h2 id="signin-title">Sign in to continue</h2>
@@ -35,7 +34,7 @@
     if (EM.staff.hosted) {
       EM.profile.mount();
       const role=location.pathname.startsWith('/judge')?'judge':location.pathname.startsWith('/admin')?'admin':location.pathname.startsWith('/desk')?'desk':location.pathname.startsWith('/participant')?'participant':'guest';
-      help.textContent='Choose your role and enter its password. Staff use the password issued by Admin.';
+      help.textContent='Choose your role and sign in. Staff use their invite link, passkey or email code.';
       goHome.textContent='Go to sign-in';goHome.href='/?access='+role;
     } else {
       const form = document.getElementById('signin');
