@@ -6,7 +6,7 @@ Open **Home → Event Operations → Quiz**. Check the Rehearsal pill before pra
 
 Start in **Setup** and enable the quiz. Return to **Run quiz**, invite people to join, then open the practice warm-up when the room is ready. Follow the suggested next action as the programme progresses.
 
-**Send question** puts the question on eligible participants’ phones. While it is open, watch the response count and timer. **Add 15 seconds** gives more time. **Stop accepting answers** keeps submitted answers. **Cancel question** excludes that question and its points; confirm only when you mean to discard it. The hall keeps results hidden until the question’s scheduled end; participants can review a scored answer after it is stopped.
+**Send question** puts the question on eligible participants’ phones. It stays open for 60 seconds unless you choose another **Question timer** in the Quiz header, including **Until closed**. While it is open, watch the response count and timer. **Add 15 seconds** gives more time. **Stop accepting answers** keeps submitted answers. **Cancel question** excludes that question and its points; confirm only when you mean to discard it. The hall keeps results hidden until the question’s scheduled end; participants can review a scored answer after it is stopped.
 
 Warm-up carries no points. During the scoring break, the console offers the post-test and an optional catch-up after judging has finished. Confirm any missing-sheet exception only after checking with the Scoring Desk. Quiz invitations appear in the app; they are not email invitations.
 
@@ -61,4 +61,5 @@ show **Results pending**. Use the existing release controls for those answers.
 
 In the **Quiz** header, use **Show leaderboard for 15 seconds** to show the Top 10.
 Use **Return hall to programme** to end it early. The Quiz board uses released
-points. A presenter link without names shows team and player labels.
+points. Every presenter link, with or without names, shows quiz players as
+first name and last initial; other scenes on a link without names still hide names.
