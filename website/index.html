@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#07111f">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="description" content="EventMarshal is the open-source control room for in-person events. One cue moves the hall screen, every participant's phone and every staff station together.">
   <meta property="og:title" content="EventMarshal — Run the room, not the chaos">
   <meta property="og:description" content="The open-source control room for in-person events with a live audience.">
@@ -17,27 +19,29 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="nav wrap">
-    <a class="brand" href="#top" aria-label="EventMarshal home"><img src="/logo-mark.svg" alt="" width="36" height="36"><strong>EventMarshal</strong></a>
-    <nav aria-label="Primary">
-      <a href="#day">Event day</a>
-      <a href="#screens">In the room</a>
-      <a href="#calm">Under pressure</a>
-      <a href="#open">Open source</a>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="EventMarshal home"><img src="/logo-mark.svg" alt="" width="28" height="28"><span>EventMarshal</span></a>
+      <nav aria-label="Primary">
+        <a href="#day">Event day</a>
+        <a href="#screens">In the room</a>
+        <a href="#features">Features</a>
+        <a href="#open">Open source</a>
+      </nav>
       <a class="button small" href="https://demo-eventmarshal.hostme.fyi">Try the demo</a>
-    </nav>
+    </div>
   </header>
 
   <main id="main">
     <!-- Hero -->
-    <section class="hero wrap" id="top">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> For in-person events with a live audience</p>
-        <h1>Run the room,<br><span>not the chaos.</span></h1>
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap hero-copy">
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>For in-person events with a live audience</p>
+        <h1 id="hero-title">Run the room,<br><span class="brand-text">not the chaos.</span></h1>
         <p class="lede">EventMarshal is the open-source control room for event day. Press one cue and the hall screen, every participant's phone and every staff station move with you.</p>
-        <div class="actions">
+        <div class="actions center">
           <a class="button" href="https://demo-eventmarshal.hostme.fyi">Try the live demo</a>
-          <a class="button ghost" href="https://github.com/FadKz/eventmarshal">View on GitHub</a>
+          <a class="text-link" href="https://github.com/FadKz/eventmarshal">View on GitHub <span aria-hidden="true">›</span></a>
         </div>
         <ul class="facts" aria-label="At a glance">
           <li>Free and MIT licensed</li>
@@ -46,210 +50,270 @@
         </ul>
       </div>
 
-      <div class="console" role="img" aria-label="The EventMarshal run of show. The current cue, Audience quiz, is live on the hall screen, 214 phones and 6 staff stations.">
-        <div class="console-bar">
-          <span class="live-pill"><span class="live-dot"></span> LIVE</span>
-          <span>Run of show</span>
-          <b>14:32</b>
-        </div>
-        <ol class="cues">
-          <li class="done"><time>13:30</time><span>Keynote · Main hall</span></li>
-          <li class="done"><time>14:10</time><span>Panel: building in public</span></li>
-          <li class="now"><time>14:30</time><span>Audience quiz · Round 2</span><em>On air</em></li>
-          <li><time>14:45</time><span>Coffee break</span></li>
-          <li><time>15:05</time><span>Pitches · Track A</span></li>
-        </ol>
-        <div class="next-cue"><span>Next cue</span><strong>Coffee break</strong><kbd>Space</kbd></div>
-        <div class="outputs">
-          <div><i class="ok"></i><strong>Hall screen</strong><small>Quiz · question 3</small></div>
-          <div><i class="ok"></i><strong>214 phones</strong><small>Answering now</small></div>
-          <div><i class="ok"></i><strong>6 stations</strong><small>Ready</small></div>
+      <div class="wrap">
+        <div class="console reveal" role="img" aria-label="The EventMarshal run of show. The current cue, Audience quiz, is live on the hall screen, 214 phones and 6 staff stations.">
+          <div class="console-bar">
+            <div class="segmented" aria-hidden="true"><span class="on">Live</span><span>Rehearsal</span></div>
+            <strong>Run of show</strong>
+            <b class="clock-time">14:32</b>
+          </div>
+          <div class="console-body">
+            <ol class="cues">
+              <li class="done"><time>13:30</time><span>Keynote · Main hall</span><i class="check"></i></li>
+              <li class="done"><time>14:10</time><span>Panel: building in public</span><i class="check"></i></li>
+              <li class="now"><time>14:30</time><span>Audience quiz · Round 2</span><em><span class="live-dot"></span>On air</em></li>
+              <li><time>14:45</time><span>Coffee break</span></li>
+              <li><time>15:05</time><span>Pitches · Track A</span></li>
+            </ol>
+            <div class="console-side">
+              <p class="group-label">In sync</p>
+              <ul class="outputs">
+                <li><i class="ok"></i><strong>Hall screen</strong><small>Quiz · question 3</small></li>
+                <li><i class="ok"></i><strong>214 phones</strong><small>Answering now</small></li>
+                <li><i class="ok"></i><strong>6 stations</strong><small>Ready</small></li>
+              </ul>
+              <div class="next-cue"><span><small>Next cue</small><strong>Coffee break</strong></span><kbd>Space</kbd></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Problem -->
-    <section class="problem wrap" aria-labelledby="problem-title">
-      <h2 id="problem-title" class="problem-title">Most event days still run on a group chat, a spreadsheet and someone shouting the time.</h2>
-      <div class="pains">
-        <p><strong>The schedule moves.</strong> The slides, the signs and the people don't hear about it.</p>
-        <p><strong>The audience sits still.</strong> Questions and energy have nowhere to go.</p>
-        <p><strong>The desk is swamped.</strong> Every lost participant walks up to the same three staff.</p>
+    <section class="problem band" aria-labelledby="problem-title">
+      <div class="wrap">
+        <h2 id="problem-title" class="statement">Most event days still run on a group chat, a spreadsheet and someone shouting the time.</h2>
+        <div class="pains">
+          <p class="tile reveal"><strong>The schedule moves.</strong> The slides, the signs and the people don't hear about it.</p>
+          <p class="tile reveal"><strong>The audience sits still.</strong> Questions and energy have nowhere to go.</p>
+          <p class="tile reveal"><strong>The desk is swamped.</strong> Every lost participant walks up to the same three staff.</p>
+        </div>
+        <p class="pivot">EventMarshal gives the whole room <span class="brand-text">one source of truth</span>, and gives each person only the part they need.</p>
       </div>
-      <p class="pivot">EventMarshal gives the whole room one source of truth, and gives each person only the part they need.</p>
     </section>
 
     <!-- The day -->
-    <section id="day" class="section wrap" aria-labelledby="day-title">
-      <p class="eyebrow">A day with EventMarshal</p>
-      <h2 id="day-title">From the first arrival to the final reveal.</h2>
+    <section id="day" class="section" aria-labelledby="day-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">A day with EventMarshal</p>
+          <h2 id="day-title">From the first arrival to the final reveal.</h2>
+        </header>
 
-      <ol class="day">
-        <li>
-          <div class="step-copy">
-            <span class="time">08:30 · Doors open</span>
-            <h3>Arrivals without a queue.</h3>
-            <p>The Registration desk checks people in, hands out direct sign-in QR codes and builds teams on the spot. Passkeys, email codes and one-time invites keep sign-in simple for guests and secure for staff.</p>
-          </div>
-          <div class="vignette checkin" aria-hidden="true">
-            <div class="row head"><span>Arrivals</span><b>128 / 160</b></div>
-            <div class="bar"><i style="width:80%"></i></div>
-            <div class="row"><span class="avatar">AM</span><span>Amira M.</span><em class="tag ok">Checked in</em></div>
-            <div class="row"><span class="avatar">JL</span><span>Jonas L.</span><em class="tag ok">Checked in</em></div>
-            <div class="row"><span class="avatar">PR</span><span>Priya R.</span><em class="tag">Show QR</em></div>
-          </div>
-        </li>
+        <ol class="day">
+          <li>
+            <div class="step-copy">
+              <span class="time">08:30 · Doors open</span>
+              <h3>Arrivals without a queue.</h3>
+              <p>The Registration desk checks people in, hands out direct sign-in QR codes and builds teams on the spot. Passkeys, email codes and one-time invites keep sign-in simple for guests and secure for staff.</p>
+            </div>
+            <div class="vignette reveal" aria-hidden="true">
+              <div class="v-head"><span>Arrivals</span><b>128 of 160</b></div>
+              <div class="bar"><i style="width:80%"></i></div>
+              <ul class="list">
+                <li><span class="avatar a1">AM</span><span>Amira M.</span><em class="status ok">Checked in</em></li>
+                <li><span class="avatar a2">JL</span><span>Jonas L.</span><em class="status ok">Checked in</em></li>
+                <li><span class="avatar a3">PR</span><span>Priya R.</span><em class="status">Show QR</em></li>
+              </ul>
+            </div>
+          </li>
 
-        <li>
-          <div class="step-copy">
-            <span class="time">10:00 · The programme runs</span>
-            <h3>One cue moves the whole room.</h3>
-            <p>Advance the run of show and the hall display changes with you. Move a session in the agenda and every participant's phone shows the new time, with an alert if they turned them on.</p>
-          </div>
-          <div class="vignette agenda" aria-hidden="true">
-            <div class="row head"><span>Agenda change</span><em class="tag cyan">Sent</em></div>
-            <p class="change"><s>11:00</s> <b>11:20</b> Pitch prep moves to Room B</p>
-            <div class="notif"><img src="/logo-mark.svg" alt=""><div><strong>Schedule update</strong><span>Your next session has a new time.</span></div></div>
-          </div>
-        </li>
+          <li>
+            <div class="step-copy">
+              <span class="time">10:00 · The programme runs</span>
+              <h3>One cue moves the whole room.</h3>
+              <p>Advance the run of show and the hall display changes with you. Move a session in the agenda and every participant's phone shows the new time, with an alert if they turned them on.</p>
+            </div>
+            <div class="vignette wallpaper reveal" aria-hidden="true">
+              <div class="v-card">
+                <div class="v-head"><span>Agenda change</span><em class="status sent">Sent</em></div>
+                <p class="change"><s>11:00</s> <b>11:20</b> Pitch prep moves to Room B</p>
+              </div>
+              <div class="banner">
+                <img src="/logo-mark.svg" alt="">
+                <div><span class="banner-top"><strong>Schedule update</strong><small>now</small></span><span>Your next session has a new time.</span></div>
+              </div>
+            </div>
+          </li>
 
-        <li>
-          <div class="step-copy">
-            <span class="time">14:30 · The audience joins in</span>
-            <h3>Turn a seated audience into a live one.</h3>
-            <p>Open a timed quiz or take audience questions from any phone. Answers stay hidden until you reveal them on the big screen, so the moment lands when you choose.</p>
-          </div>
-          <div class="vignette quiz" aria-hidden="true">
-            <div class="row head"><span>Question 3 of 8</span><b class="timer">0:12</b></div>
-            <p class="q">Which city hosted the first edition of this event?</p>
-            <div class="opt"><span>Lisbon</span><i style="width:22%"></i></div>
-            <div class="opt win"><span>Rotterdam</span><i style="width:61%"></i></div>
-            <div class="opt"><span>Tallinn</span><i style="width:17%"></i></div>
-          </div>
-        </li>
+          <li>
+            <div class="step-copy">
+              <span class="time">14:30 · The audience joins in</span>
+              <h3>Turn a seated audience into a live one.</h3>
+              <p>Open a timed quiz or take audience questions from any phone. Answers stay hidden until you reveal them on the big screen, so the moment lands when you choose.</p>
+            </div>
+            <div class="vignette reveal" aria-hidden="true">
+              <div class="v-head"><span>Question 3 of 8</span><b class="timer">0:12</b></div>
+              <p class="q">Which city hosted the first edition of this event?</p>
+              <div class="opt"><span>Lisbon</span><b>22%</b><i style="width:22%"></i></div>
+              <div class="opt win"><span>Rotterdam</span><b>61%</b><i style="width:61%"></i></div>
+              <div class="opt"><span>Tallinn</span><b>17%</b><i style="width:17%"></i></div>
+            </div>
+          </li>
 
-        <li>
-          <div class="step-copy">
-            <span class="time">16:00 · Sessions and judging</span>
-            <h3>Clocks and scores, when you need them.</h3>
-            <p>Running a pitch competition or an awards round? Start session clocks, collect structured score sheets from judges and keep every decision on record. If you don't judge, it stays out of the way.</p>
-          </div>
-          <div class="vignette clock" aria-hidden="true">
-            <div class="row head"><span>Track A · Pitch 4</span><em class="tag">3 judges</em></div>
-            <div class="big-clock">04:51</div>
-            <div class="ring"><i></i></div>
-          </div>
-        </li>
+          <li>
+            <div class="step-copy">
+              <span class="time">16:00 · Sessions and judging</span>
+              <h3>Clocks and scores, when you need them.</h3>
+              <p>Running a pitch competition or an awards round? Start session clocks, collect structured score sheets from judges and keep every decision on record. If you don't judge, it stays out of the way.</p>
+            </div>
+            <div class="vignette clock reveal" aria-hidden="true">
+              <div class="v-head"><span>Track A · Pitch 4</span><em class="status">3 judges</em></div>
+              <div class="ring" style="--p:62%"><span>04:51</span><small>remaining</small></div>
+            </div>
+          </li>
 
-        <li>
-          <div class="step-copy">
-            <span class="time">17:30 · The finale</span>
-            <h3>Reveal the result, then keep the record.</h3>
-            <p>Publish winners to the hall screen and to phones at the same moment. Afterwards you still have arrivals, answers, feedback and results in one accountable event record.</p>
-          </div>
-          <div class="vignette finale" aria-hidden="true">
-            <span class="kicker">And the winner is</span>
-            <strong>Team Northwind</strong>
-            <span class="confetti"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          </div>
-        </li>
-      </ol>
+          <li>
+            <div class="step-copy">
+              <span class="time">17:30 · The finale</span>
+              <h3>Reveal the result, then keep the record.</h3>
+              <p>Publish winners to the hall screen and to phones at the same moment. Afterwards you still have arrivals, answers, feedback and results in one accountable event record.</p>
+            </div>
+            <div class="vignette finale reveal" aria-hidden="true">
+              <span class="kicker">And the winner is</span>
+              <strong>Team Northwind</strong>
+              <span class="confetti"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </div>
+          </li>
+        </ol>
+      </div>
     </section>
 
     <!-- Screens -->
-    <section id="screens" class="section wrap" aria-labelledby="screens-title">
-      <p class="eyebrow">Every screen in the room</p>
-      <h2 id="screens-title">The right view for every person.</h2>
-      <p class="lede compact">Guests see the moment. Participants see what to do next. Staff see their assignment. Organizers control the day. Access is enforced on the server, not just hidden in the interface.</p>
+    <section id="screens" class="section band" aria-labelledby="screens-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Every screen in the room</p>
+          <h2 id="screens-title">The right view for every person.</h2>
+          <p class="lede">Guests see the moment. Participants see what to do next. Staff see their assignment. Organizers control the day. Access is enforced on the server, not just hidden in the interface.</p>
+        </header>
 
-      <div class="devices">
-        <figure class="device hall">
-          <div class="screen">
-            <span class="kicker">Up next · Main hall</span>
-            <strong>Pitches · Track A</strong>
-            <span class="sub">Starts at 15:05 — grab a coffee, we'll call you back in.</span>
-            <div class="hall-foot"><img src="/logo-mark.svg" alt=""><span>Ask a question at eventmarshal.example/q</span></div>
-          </div>
-          <figcaption><strong>Hall display</strong> Driven by the run of show. Nobody touches the laptop on stage.</figcaption>
-        </figure>
+        <div class="devices">
+          <figure class="device hall reveal">
+            <div class="screen">
+              <span class="kicker">Up next · Main hall</span>
+              <strong>Pitches · Track A</strong>
+              <span class="sub">Starts at 15:05. Grab a coffee, we'll call you back in.</span>
+              <div class="hall-foot"><img src="/logo-mark.svg" alt=""><span>Ask a question at eventmarshal.example/q</span></div>
+            </div>
+            <figcaption><strong>Hall display</strong> Driven by the run of show. Nobody touches the laptop on stage.</figcaption>
+          </figure>
 
-        <figure class="device phone">
-          <div class="screen">
-            <span class="kicker">Today</span>
-            <div class="card accent"><small>Next for you</small><strong>Pitch at 15:20</strong><span>Room B · arrive 10 min early</span></div>
-            <div class="card"><small>Live now</small><strong>Audience quiz</strong><span>Tap to answer</span></div>
-            <div class="card ghosted"><small>Need help?</small><strong>Ask the desk</strong></div>
-          </div>
-          <figcaption><strong>Participant phone</strong> What to do next, where to be, and help one tap away.</figcaption>
-        </figure>
+          <figure class="device phone reveal">
+            <div class="screen">
+              <span class="large-title">Today</span>
+              <div class="card accent"><small>Next for you</small><strong>Pitch at 15:20</strong><span>Room B · arrive 10 min early</span></div>
+              <div class="card"><small>Live now</small><strong>Audience quiz</strong><span>Tap to answer</span></div>
+              <div class="card"><small>Need help?</small><strong>Ask the desk</strong></div>
+              <div class="tabbar"><i class="on"></i><i></i><i></i><i></i></div>
+            </div>
+            <figcaption><strong>Participant phone</strong> What to do next, where to be, and help one tap away.</figcaption>
+          </figure>
 
-        <figure class="device tablet">
-          <div class="screen">
-            <span class="kicker">Help requests</span>
-            <div class="ticket"><em class="tag cyan">Access</em><span>Can't sign in on my laptop</span><b>Claimed</b></div>
-            <div class="ticket"><em class="tag">Room</em><span>Where is Room B?</span><b>Reply</b></div>
-            <div class="ticket"><em class="tag ok">Judging</em><span>Score sheet submitted twice</span><b>Resolved</b></div>
-          </div>
-          <figcaption><strong>Staff station</strong> A shared queue for help, with handover notes between shifts.</figcaption>
-        </figure>
+          <figure class="device tablet reveal">
+            <div class="screen">
+              <span class="large-title">Help requests</span>
+              <ul class="list inset">
+                <li><em class="pill blue">Access</em><span>Can't sign in on my laptop</span><b>Claimed</b></li>
+                <li><em class="pill orange">Room</em><span>Where is Room B?</span><b>Reply</b></li>
+                <li><em class="pill green">Judging</em><span>Score sheet submitted twice</span><b class="done">Resolved</b></li>
+              </ul>
+            </div>
+            <figcaption><strong>Staff station</strong> A shared queue for help, with handover notes between shifts.</figcaption>
+          </figure>
+        </div>
+
+        <ul class="roles" aria-label="Roles">
+          <li>Guest</li><li>Participant</li><li>Registration</li><li>Event operations</li><li>Judge</li><li>Scoring desk</li><li>Organizer</li><li>Admin</li><li>Hall display</li>
+        </ul>
       </div>
-
-      <ul class="roles" aria-label="Roles">
-        <li>Guest</li><li>Participant</li><li>Registration</li><li>Event operations</li><li>Judge</li><li>Scoring desk</li><li>Organizer</li><li>Admin</li><li>Hall display</li>
-      </ul>
     </section>
 
-    <!-- Calm under pressure -->
-    <section id="calm" class="section wrap" aria-labelledby="calm-title">
-      <p class="eyebrow">Built for when things change</p>
-      <h2 id="calm-title">Calm under pressure.</h2>
-      <div class="grid">
-        <article><h3>Rehearse first</h3><p>A full Rehearsal workspace, kept separate from Live. Test the run of show, the quiz and real phone alerts, then start Live fresh.</p></article>
-        <article><h3>Works without extras</h3><p>No AI service, mail server or push provider is required. Each one is optional, and the day still runs if one is missing.</p></article>
-        <article><h3>Secure sign-in</h3><p>Passkeys, email codes, one-time staff invites and optional single sign-on with Google, Microsoft Entra ID or Authentik.</p></article>
-        <article><h3>Help that's tracked</h3><p>Participants ask for help from their phone. Staff claim it, reply and resolve it, so nothing is lost between shifts.</p></article>
-        <article><h3>Push when it matters</h3><p>Announcements, schedule changes, new quiz questions and results reach phones that opted in, with generic lock-screen text.</p></article>
-        <article><h3>An honest record</h3><p>Arrivals, answers, scores and results stay with the event. Admins can review sign-ins and site activity when something needs explaining.</p></article>
+    <!-- Features -->
+    <section id="features" class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Built for when things change</p>
+          <h2 id="features-title">Calm under pressure.</h2>
+        </header>
+        <div class="bento">
+          <article class="tile wide reveal">
+            <span class="icon blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/><path d="M12 8v4l3 2"/></svg></span>
+            <h3>Rehearse first</h3>
+            <p>A full Rehearsal workspace, kept separate from Live. Test the run of show, the quiz and real phone alerts, then start Live fresh.</p>
+          </article>
+          <article class="tile reveal">
+            <span class="icon green" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+            <h3>Works without extras</h3>
+            <p>No AI service, mail server or push provider is required. Each is optional, and the day still runs if one is missing.</p>
+          </article>
+          <article class="tile reveal">
+            <span class="icon indigo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/></svg></span>
+            <h3>Secure sign-in</h3>
+            <p>Passkeys, email codes, one-time staff invites and optional single sign-on with Google, Microsoft Entra ID or Authentik.</p>
+          </article>
+          <article class="tile reveal">
+            <span class="icon orange" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/><path d="M9 10h6"/></svg></span>
+            <h3>Help that's tracked</h3>
+            <p>Participants ask for help from their phone. Staff claim it, reply and resolve it, so nothing is lost between shifts.</p>
+          </article>
+          <article class="tile reveal">
+            <span class="icon red" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg></span>
+            <h3>Push when it matters</h3>
+            <p>Announcements, schedule changes, new quiz questions and results reach phones that opted in, with generic lock-screen text.</p>
+          </article>
+          <article class="tile wide reveal">
+            <span class="icon teal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></svg></span>
+            <h3>An honest record</h3>
+            <p>Arrivals, answers, scores and results stay with the event. Admins can review sign-ins and site activity when something needs explaining.</p>
+          </article>
+        </div>
       </div>
     </section>
 
     <!-- Open source -->
-    <section id="open" class="section wrap" aria-labelledby="open-title">
-      <div class="open">
-        <div>
-          <p class="eyebrow">Own your event</p>
-          <h2 id="open-title">Open source, self-hosted and agent-ready.</h2>
-          <p>Run EventMarshal on a laptop at the venue or on your own server. It stores data in SQLite, PostgreSQL or Supabase, and exposes an API and MCP server so authorized agents can help run the day.</p>
-          <div class="actions">
-            <a class="button" href="https://github.com/FadKz/eventmarshal">Get the source</a>
-            <a class="button ghost" href="https://github.com/FadKz/eventmarshal/blob/main/docs/SELF-HOSTING.md">Self-hosting guide</a>
+    <section id="open" class="section" aria-labelledby="open-title">
+      <div class="wrap">
+        <div class="open reveal">
+          <div>
+            <p class="eyebrow">Own your event</p>
+            <h2 id="open-title">Open source, self-hosted and agent-ready.</h2>
+            <p>Run EventMarshal on a laptop at the venue or on your own server. It stores data in SQLite, PostgreSQL or Supabase, and exposes an API and MCP server so authorized agents can help run the day.</p>
+            <div class="actions">
+              <a class="button" href="https://github.com/FadKz/eventmarshal">Get the source</a>
+              <a class="text-link" href="https://github.com/FadKz/eventmarshal/blob/main/docs/SELF-HOSTING.md">Self-hosting guide <span aria-hidden="true">›</span></a>
+            </div>
           </div>
-        </div>
-        <pre class="terminal" aria-label="Example: start EventMarshal with Docker"><code><span class="c"># one container, one volume</span>
+          <pre class="terminal" aria-label="Example: start EventMarshal with Docker"><code><span class="c"># one container, one volume</span>
 <span class="p">$</span> docker build -t eventmarshal .
 <span class="p">$</span> docker run -p 8080:8080 \
     -v eventmarshal_data:/data eventmarshal
 
 <span class="ok">✓</span> EventMarshal ready on :8080</code></pre>
+        </div>
       </div>
     </section>
 
     <!-- Closing -->
-    <section class="closing wrap" aria-labelledby="closing-title">
-      <img src="/logo-mark.svg" alt="" width="72" height="72">
-      <h2 id="closing-title">Rehearse your next event tonight.</h2>
-      <p class="lede compact">Open the disposable demo, press a few cues and watch the room follow.</p>
-      <div class="actions center">
-        <a class="button" href="https://demo-eventmarshal.hostme.fyi">Try the live demo</a>
-        <a class="button ghost" href="https://github.com/FadKz/eventmarshal">Star on GitHub</a>
+    <section class="closing" aria-labelledby="closing-title">
+      <div class="wrap">
+        <img src="/logo-mark.svg" alt="" width="88" height="88">
+        <h2 id="closing-title">Rehearse your next event tonight.</h2>
+        <p class="lede">Open the disposable demo, press a few cues and watch the room follow.</p>
+        <div class="actions center">
+          <a class="button" href="https://demo-eventmarshal.hostme.fyi">Try the live demo</a>
+          <a class="text-link" href="https://github.com/FadKz/eventmarshal">Star on GitHub <span aria-hidden="true">›</span></a>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="wrap">
-    <a class="brand" href="#top" aria-label="Back to top"><img src="/logo-mark.svg" alt="" width="32" height="32"><strong>EventMarshal</strong></a>
-    <p>The control room for in-person events.</p>
-    <span>© 2026 EventMarshal contributors · <a href="https://github.com/FadKz/eventmarshal/blob/main/LICENSE">MIT License</a> · Built with help from AI coding tools and reviewed by people.</span>
+  <footer>
+    <div class="wrap foot">
+      <a class="brand" href="#top" aria-label="Back to top"><img src="/logo-mark.svg" alt="" width="24" height="24"><span>EventMarshal</span></a>
+      <p>The control room for in-person events.</p>
+      <span>© 2026 EventMarshal contributors · <a href="https://github.com/FadKz/eventmarshal/blob/main/LICENSE">MIT License</a> · Built with help from AI coding tools and reviewed by people.</span>
+    </div>
   </footer>
 </body>
 </html>
