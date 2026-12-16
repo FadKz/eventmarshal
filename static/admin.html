@@ -8,7 +8,7 @@
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/>
-<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/></head>
+<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
 <body class="role-home-page">
 <main class="login" hidden="" id="login">
 <h1>Event Admin</h1>
@@ -280,7 +280,7 @@ async function vOverview() {
   const operationsHost=$('operations-home');
   $('main').innerHTML =
     '<section class="role-hero"><p class="role-kicker">Admin · Event readiness</p><h2>Set the team up for a great day</h2><p>Manage people, access, content and event settings.</p>' + (EM.staff.hosted ? '<button type="button" class="btn" data-jump="profiles">Preview a dashboard or help someone</button>' : '') + '</section>' +
-    '<section class="role-action-grid" aria-label="Admin actions">'+[[EM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords'],['agenda','Agenda','Edit the schedule and plan breaks'],['content','Event content','Keep judging materials and presentation content up to date'],['system','Event settings','Capacity, teams and rehearsal controls'],['reports','Reports & backup','Review results and save event records']].map(([key,title,detail])=>'<button type="button" data-jump="'+key+'"><strong>'+title+'</strong><span>'+detail+'</span></button>').join('')+'</section>' +
+    '<section class="role-action-grid" aria-label="Admin actions">'+[[EM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords','people'],['agenda','Agenda','Edit the schedule and plan breaks','agenda'],['content','Event content','Keep judging materials and presentation content up to date','content'],['system','Event settings','Capacity, teams and rehearsal controls','system'],['reports','Reports & backup','Review results and save event records','reports']].map(([key,title,detail,tile])=>'<button type="button" data-jump="'+key+'"><span class="nav-tile" aria-hidden="true" style="--tile:'+EM.navTiles[tile][1]+'">'+EM.iconSvg(EM.navTiles[tile][0],17)+'</span><span class="role-action-text"><strong>'+title+'</strong><span>'+detail+'</span></span></button>').join('')+'</section>' +
     readiness(workspace.summary) +
     metrics([['Round sheets', workspace.summary.round_sheets], ['Current assignments submitted', complete + ' / ' + DS.stations.filter(s => s.pair).length], ['Calibration sheets', DS.counts.calib]]);
   if(operationsHost)$('main').append(operationsHost);else $('main').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');
