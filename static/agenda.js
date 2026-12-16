@@ -1,6 +1,6 @@
 // The preview response binds the exact edit to a workspace and event revision.
-RM.agenda = (() => {
-  const esc = value => RM.esc(value);
+EM.agenda = (() => {
+  const esc = value => EM.esc(value);
   const scenes = {info: 'Information', prep: 'Preparation', pitch: 'Preliminary pitches', scores: 'Scores',
     final: 'Final', awards: 'Awards', message: 'Message'};
   const timing = value => value ? `${value.start}–${value.end} · ${value.duration_minutes} min` : '—';
@@ -19,10 +19,10 @@ RM.agenda = (() => {
 
   function mount(root, {request, mode, onError}) {
     unmount();
-    const controller = new AbortController(), profileRevision = RM.profile.revision;
+    const controller = new AbortController(), profileRevision = EM.profile.revision;
     const view = {root, controller, busy: false, draft: null, attempt: null};
     mounted = view;
-    const current = () => mounted === view && profileRevision === RM.profile.revision && RM.profile.active;
+    const current = () => mounted === view && profileRevision === EM.profile.revision && EM.profile.active;
     const send = body => request(body, controller.signal);
     let schedule, plan, retryAllowed = false;
 

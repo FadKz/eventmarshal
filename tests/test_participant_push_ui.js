@@ -24,7 +24,7 @@ test('participant sees an invitation and controls the browser permission prompt'
     register:async () => registration,
     ready:Promise.resolve(registration)
   }});
-  w.RM = {api:async (_, options) => {
+  w.EM = {api:async (_, options) => {
     calls.push(options?.body?.action || 'config');
     return {available:true, public_key:'AQ'};
   }};
@@ -54,7 +54,7 @@ test('agenda and help alerts open the relevant participant view on warm and cold
         registration:{showNotification:async (_, opts) => { notification=opts; }}
       };
       const active = { url:'https://example.test/participant',
-        postMessage:value => { posted=value.type === 'roommarshal:open-messages' ? 'messages' : value.destination; },
+        postMessage:value => { posted=value.type === 'eventmarshal:open-messages' ? 'messages' : value.destination; },
         focus:async () => {} };
       const clients = {
         matchAll:async () => warm ? [active] : [],
@@ -85,7 +85,7 @@ test('an unsupported browser gets install steps on iOS and a plain notice elsewh
     const w = dom.window;
     Object.defineProperty(w.navigator, 'userAgent', {value:userAgent});
     assert.equal(w.navigator.userAgent, userAgent);
-    w.RM = {api:async () => ({available:true, public_key:'AQ'})};
+    w.EM = {api:async () => ({available:true, public_key:'AQ'})};
     w.eval(readFileSync('static/participant-push.js','utf8'));
     await new Promise(resolve => setImmediate(resolve));
     outcome[device] = {

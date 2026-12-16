@@ -16,13 +16,13 @@ import event_config
 
 
 def initial_context(s):
-    configured = os.environ.get('ROOMMARSHAL_WORKSPACE_CONTEXT', '').strip()
+    configured = os.environ.get('EVENTMARSHAL_WORKSPACE_CONTEXT', '').strip()
     if configured:
         if not all(c in '0123456789abcdef' for c in configured.lower()) or len(configured) != 32:
-            raise RuntimeError('ROOMMARSHAL_WORKSPACE_CONTEXT must be 32 hexadecimal characters.')
+            raise RuntimeError('EVENTMARSHAL_WORKSPACE_CONTEXT must be 32 hexadecimal characters.')
         return configured.lower()
-    if os.environ.get('ROOMMARSHAL_STABLE_DEMO_CONTEXT') == '1':
-        return hashlib.sha256(('roommarshal-demo:'+s.CFG['secret']).encode()).hexdigest()[:32]
+    if os.environ.get('EVENTMARSHAL_STABLE_DEMO_CONTEXT') == '1':
+        return hashlib.sha256(('eventmarshal-demo:'+s.CFG['secret']).encode()).hexdigest()[:32]
     return uuid.uuid4().hex
 
 

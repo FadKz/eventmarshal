@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image="${1:-roommarshal-vercel-demo:smoke}"
-container="roommarshal-vercel-smoke-$$"
-port="${ROOMMARSHAL_SMOKE_PORT:-18085}"
+image="${1:-eventmarshal-vercel-demo:smoke}"
+container="eventmarshal-vercel-smoke-$$"
+port="${EVENTMARSHAL_SMOKE_PORT:-18085}"
 
 cleanup() {
   docker stop "$container" >/dev/null 2>&1 || true
@@ -12,20 +12,20 @@ trap cleanup EXIT
 
 docker run --rm --name "$container" -d -p "127.0.0.1:${port}:8080" \
   -e PORT=8080 \
-  -e VERCEL_URL=roommarshal-demo.local \
-  -e ROOMMARSHAL_PASSWORD=Demo-Owner-Password-2026 \
-  -e ROOMMARSHAL_GUEST_PASSWORD=Demo-Guest-Password-2026 \
-  -e ROOMMARSHAL_VIEW_KEY=demo-view-key-2026 \
-  -e ROOMMARSHAL_SESSION_SECRET=demo-session-secret-2026 \
+  -e VERCEL_URL=eventmarshal-demo.local \
+  -e EVENTMARSHAL_PASSWORD=Demo-Owner-Password-2026 \
+  -e EVENTMARSHAL_GUEST_PASSWORD=Demo-Guest-Password-2026 \
+  -e EVENTMARSHAL_VIEW_KEY=demo-view-key-2026 \
+  -e EVENTMARSHAL_SESSION_SECRET=demo-session-secret-2026 \
   "$image" >/dev/null
 
-ROOMMARSHAL_SMOKE_ORIGIN="http://127.0.0.1:${port}" python3 - <<'PY'
+EVENTMARSHAL_SMOKE_ORIGIN="http://127.0.0.1:${port}" python3 - <<'PY'
 import json
 import os
 import time
 import urllib.request
 
-base = os.environ["ROOMMARSHAL_SMOKE_ORIGIN"]
+base = os.environ["EVENTMARSHAL_SMOKE_ORIGIN"]
 for _ in range(80):
     try:
         with urllib.request.urlopen(base + "/healthz", timeout=1) as response:
@@ -37,8 +37,8 @@ else:
     raise SystemExit("container health check timed out")
 
 with urllib.request.urlopen(base + "/", timeout=2) as response:
-    if "RoomMarshal Competition" not in response.read().decode():
-        raise SystemExit("RoomMarshal branding is missing")
+    if "EventMarshal Competition" not in response.read().decode():
+        raise SystemExit("EventMarshal branding is missing")
 
 for password, expected_role in (
     ("Demo-Guest-Password-2026", "guest"),

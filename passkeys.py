@@ -1,13 +1,13 @@
 """Passkey (WebAuthn) registration, sign-in and management for hosted accounts.
 
-Passkeys are bound to the hostname in ROOMMARSHAL_PUBLIC_URL (the relying party).
+Passkeys are bound to the hostname in EVENTMARSHAL_PUBLIC_URL (the relying party).
 Ceremony challenges live in the shared auth database (auth_store), so the
 second step of a ceremony may reach another instance. Credentials are stored
 in account_identities with kind 'passkey', issuer = relying-party id and
 subject = credential id; only the public key and counters are kept.
 
 A session signed in with a passkey has assurance 'passkey'. When
-ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1, only such a session can open the Admin
+EVENTMARSHAL_ADMIN_PASSKEY_REQUIRED=1, only such a session can open the Admin
 dashboard (see event_roles.enrich).
 """
 import hmac
@@ -41,7 +41,7 @@ CEREMONY_TTL = 300
 TIMEOUT_MS = 120000
 OPTIONS_LIMIT, OPTIONS_WINDOW = 30, 60
 MAX_PER_ACCOUNT = 10
-UNAVAILABLE = 'Passkeys need the event to run at its https:// address (ROOMMARSHAL_PUBLIC_URL).'
+UNAVAILABLE = 'Passkeys need the event to run at its https:// address (EVENTMARSHAL_PUBLIC_URL).'
 NOT_RECOGNISED = 'That passkey was not recognised. Try again, or sign in with your password.'
 TRANSPORTS = {t.value for t in AuthenticatorTransport}
 
@@ -69,7 +69,7 @@ def _passkeys(s, account_id, rp_id):
 
 
 def _any_passkey(s, account_id):
-    """Passkeys for any address count: changing ROOMMARSHAL_PUBLIC_URL must not reopen enrolment."""
+    """Passkeys for any address count: changing EVENTMARSHAL_PUBLIC_URL must not reopen enrolment."""
     return _db(s).execute("SELECT 1 FROM account_identities WHERE account_id=? AND kind='passkey'", (account_id,)).fetchone() is not None
 
 
@@ -174,7 +174,7 @@ def register_options(s, h, body, rp):
             raise ValueError('Remove a passkey before adding another (up to %d).' % MAX_PER_ACCOUNT)
         handle = secrets.token_bytes(32)
         options = webauthn.generate_registration_options(
-            rp_id=rp_id, rp_name='RoomMarshal', user_id=handle,
+            rp_id=rp_id, rp_name='EventMarshal', user_id=handle,
             user_name=parent.get('account_label') or parent['label'], timeout=TIMEOUT_MS,
             authenticator_selection=AuthenticatorSelectionCriteria(
                 resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED),

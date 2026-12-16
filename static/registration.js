@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id);
-  const esc = RM.esc;
+  const esc = EM.esc;
   const api = '/api/registration';
   let state, editor, handoff, selected, receipt, busy = false, generation = 0, request = 0;
 
@@ -68,7 +68,7 @@
       (person.checked_in?'':control(team,person,'checkin','Check in','alt'))+control(team,person,'details','Details')+'</td></tr>').join('')+'</tbody></table>':'<div class="registration-empty"><h3>No participants found</h3><p>Try a name, company or team number, or clear the filters.</p></div>';
     $('registration-count').textContent=rows.length+' of '+named.length+' participants · '+present+' checked in · '+(named.length-present)+' awaiting arrival';
     $('registration-app').hidden=false;
-    RM.operations?.mount($('registration-operations'));
+    EM.operations?.mount($('registration-operations'));
     if(receipt && (!resolve(receipt.key)?.person.checked_in || resolve(receipt.key)?.person.name!==receipt.name)){receipt=null;$('registration-receipt').hidden=true;}
     if($('registration-detail').open)renderDetail();
     if(busy)working(true);
@@ -104,7 +104,7 @@
     if(busy && conflict !== true)return;
     const current = generation, serial=++request;
     try {
-      const value = await RM.api(api);
+      const value = await EM.api(api);
       if (generation !== current || serial!==request) return;
       state = value;
       $('registration-updated').textContent='Updated '+timeLabel(Date.now()/1000);
@@ -153,7 +153,7 @@
         '</td><td><ul>'+members+'</ul></td><td>Station '+esc(team.station)+'<br>Round '+esc(team.round)+
         '</td><td dir="auto">'+esc(team.scenario || '—')+'</td></tr>';
     }).join('');
-    return '<h1 id="registration-report-title" tabindex="-1">RoomMarshal Registration</h1>' + meta +
+    return '<h1 id="registration-report-title" tabindex="-1">EventMarshal Registration</h1>' + meta +
       '<p class="report-totals">'+present+' checked in · '+(roster.length-present)+' awaiting arrival · '+vacant+(vacant===1?' open slot':' open slots')+'</p>'+
       '<h2>Check-in list</h2><table aria-label="Alphabetical check-in list" class="report-check-in"><thead><tr>'+
       '<th scope="col">Participant</th><th scope="col">Company</th><th scope="col">Team</th><th scope="col">Arrival</th>'+
@@ -170,12 +170,12 @@
     const current = generation;
     $('open-registration-report').disabled = true;
     try {
-      const snapshot = await RM.api(api);
-      if (generation !== current || RM.workspaceChanging) return;
+      const snapshot = await EM.api(api);
+      if (generation !== current || EM.workspaceChanging) return;
       $('registration-report-content').innerHTML = reportMarkup(snapshot);
       $('registration-report').hidden = false;
       document.body.classList.add('registration-report-active');
-      document.title = 'RoomMarshal Registration and Team Assignments' + (snapshot.rehearsal ? ' - Rehearsal' : '');
+      document.title = 'EventMarshal Registration and Team Assignments' + (snapshot.rehearsal ? ' - Rehearsal' : '');
       window.scrollTo(0,0);
       $('registration-report-title').focus();
     } catch (error) {
@@ -193,7 +193,7 @@
     $('open-registration-report').focus();
   };
   $('print-registration-report').onclick = () => {
-    if (!$('registration-report').hidden && !RM.workspaceChanging) window.print();
+    if (!$('registration-report').hidden && !EM.workspaceChanging) window.print();
   };
 
   async function change(body, errorNode) {
@@ -203,7 +203,7 @@
     const current = generation;
     status('Saving…');
     try {
-      const result = await RM.api(api, {body: {revision: editor?.revision || state.revision, ...body}});
+      const result = await EM.api(api, {body: {revision: editor?.revision || state.revision, ...body}});
       if (generation !== current) return false;
       state = result.state;
       $('registration-updated').textContent='Updated '+timeLabel(Date.now()/1000);
@@ -331,7 +331,7 @@
   $('refresh-registration').onclick = refresh;
   $('registration-search').oninput = $('registration-filter').onchange = () => { if (state) render(); };
   setInterval(()=>{if(!document.hidden && state && !busy && $('registration-report').hidden && !document.querySelector('dialog[open]') && !$('registration-list').contains(document.activeElement))refresh();},30000);
-  RM.profile.mount({onEnd:clear});
+  EM.profile.mount({onEnd:clear});
   refresh();
   if(location.hash==='#participants')destination(true);
 })();

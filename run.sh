@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Build and run the reusable RoomMarshal application in Docker.
+# Build and run the reusable EventMarshal application in Docker.
 #   ./run.sh                 start it (real event)
 #   ./run.sh --rehearsal     practice run (REHEARSAL banner on every screen)
 #   ./run.sh --mode desk     one shared clock run by the desk instead of judge-paced
@@ -8,8 +8,8 @@ set -euo pipefail
 # Data and local credentials are kept in a Docker volume. Public deployments should
 # inject secrets through their managed runtime rather than this helper.
 cd "$(dirname "$0")"
-container_name=roommarshal-app
-image_name="roommarshal:$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' package.json 2>/dev/null | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | grep . || echo local)"
+container_name=eventmarshal-app
+image_name="eventmarshal:$(grep -o '"version"[[:space:]]*:[[:space:]]*"[^"]*"' package.json 2>/dev/null | head -n 1 | sed 's/.*"\([^"]*\)"$/\1/' | grep . || echo local)"
 port=${PORT:-8080}
 if ! command -v docker >/dev/null; then
   echo "Install Docker before using this local helper." >&2
@@ -23,11 +23,11 @@ docker stop "$container_name" >/dev/null 2>&1 || true
 docker rm "$container_name" >/dev/null 2>&1 || true
 docker build -t "$image_name" .
 env_flags=()
-for key in ROOMMARSHAL_PASSWORD ROOMMARSHAL_VIEW_KEY ROOMMARSHAL_DESK_PIN; do
+for key in EVENTMARSHAL_PASSWORD EVENTMARSHAL_VIEW_KEY EVENTMARSHAL_DESK_PIN; do
   if [ -n "${!key:-}" ]; then env_flags+=(-e "$key"); fi
 done
 docker run -d --name "$container_name" --restart unless-stopped \
-  -p "$port:8080" -v roommarshal_data:/data "${env_flags[@]}" "$image_name" "$@"
+  -p "$port:8080" -v eventmarshal_data:/data "${env_flags[@]}" "$image_name" "$@"
 sleep 2
 docker logs "$container_name"
 echo "Admin: http://localhost:$port/admin"

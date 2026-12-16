@@ -1,4 +1,4 @@
-"""RoomMarshal MCP server for local stdio and hosted Streamable HTTP."""
+"""EventMarshal MCP server for local stdio and hosted Streamable HTTP."""
 from __future__ import annotations
 
 import argparse
@@ -21,10 +21,10 @@ from starlette.responses import JSONResponse
 
 from agent_client import AgentClient, AgentError, DEFAULT_URL, failure, token_from_env, valid_token
 
-GUIDE_URI = "roommarshal://agent/guide"
-SCHEMA_URI = "roommarshal://agent/schema"
+GUIDE_URI = "eventmarshal://agent/guide"
+SCHEMA_URI = "eventmarshal://agent/schema"
 GUIDE_FILE = Path(__file__).resolve().parent / "docs" / "AGENT-GUIDE.md"
-REQUEST_TOKEN: ContextVar[str] = ContextVar("roommarshal_request_token", default="")
+REQUEST_TOKEN: ContextVar[str] = ContextVar("eventmarshal_request_token", default="")
 UUID = {"description": "Use the idempotency_key returned by agent_prepare for a prepared command. Otherwise generate a fresh UUID with 32 hexadecimal digits and hyphens in 8-4-4-4-12 form. Generate a new UUID for each write; never use a label such as poll-save-1 or a pack ID. Reuse only for an identical retry.", "type": "string", "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$"}
 CONTEXT_FIELDS = {
     "context": {"type": "string", "minLength": 1, "description": "Current event workspace context."},
@@ -284,7 +284,7 @@ def build_server(api: AgentClient, local_token: str = "") -> Server:
         elif uri == SCHEMA_URI:
             media_type, value = "application/json", json.dumps(await catalog(), ensure_ascii=False)
         else:
-            raise ValueError("Unknown RoomMarshal resource.")
+            raise ValueError("Unknown EventMarshal resource.")
         return types.ReadResourceResult(
             contents=[types.TextResourceContents(uri=uri, mime_type=media_type, text=value)],
         )
@@ -307,14 +307,14 @@ def build_server(api: AgentClient, local_token: str = "") -> Server:
     async def get_prompt(ctx, params):
         visible = await workflows()
         if params.name not in visible or params.arguments:
-            raise MCPError(types.INVALID_PARAMS, "Unknown RoomMarshal prompt or invalid arguments.")
+            raise MCPError(types.INVALID_PARAMS, "Unknown EventMarshal prompt or invalid arguments.")
         description, message = visible[params.name]
         return types.GetPromptResult(description=description, messages=[
             types.PromptMessage(role="user", content=types.TextContent(type="text", text=message)),
         ])
 
     return Server(
-        "roommarshal", title="RoomMarshal", version="5.7.1",
+        "eventmarshal", title="EventMarshal", version="5.7.1",
         instructions="Read the agent guide and inspect status before acting. Use the current workspace "
                      "context and revision, and obtain explicit approval for consequential operations.",
         on_list_tools=list_tools, on_call_tool=call_tool,
@@ -379,12 +379,12 @@ async def run_stdio(api_base: str, token: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api-url", default=os.environ.get("ROOMMARSHAL_AGENT_API_URL", DEFAULT_URL))
+    parser.add_argument("--api-url", default=os.environ.get("EVENTMARSHAL_AGENT_API_URL", DEFAULT_URL))
     args = parser.parse_args()
     try:
         asyncio.run(run_stdio(args.api_url, token_from_env()))
     except (AgentError, ValueError) as error:
-        parser.exit(1, f"RoomMarshal MCP: {error}\n")
+        parser.exit(1, f"EventMarshal MCP: {error}\n")
 
 
 if __name__ == "__main__":

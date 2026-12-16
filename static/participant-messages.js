@@ -35,7 +35,7 @@
 
   function remember(id) {
     read.add(id);
-    try { sessionStorage.setItem('roommarshal:messages:'+scope,JSON.stringify([...read].slice(-100))); } catch (_) {}
+    try { sessionStorage.setItem('eventmarshal:messages:'+scope,JSON.stringify([...read].slice(-100))); } catch (_) {}
   }
 
   function restoreRoot() {
@@ -204,11 +204,11 @@
   }
 
   function receive(state) {
-    const nextScope = [RM.context,state.message_scope || state.participant?.pair,state.message_scope ? '' : state.participant?.name].join(':');
+    const nextScope = [EM.context,state.message_scope || state.participant?.pair,state.message_scope ? '' : state.participant?.name].join(':');
     if (nextScope !== scope) {
       clear();
       scope = nextScope;
-      try { read = new Set(JSON.parse(sessionStorage.getItem('roommarshal:messages:'+scope) || '[]')); } catch (_) {}
+      try { read = new Set(JSON.parse(sessionStorage.getItem('eventmarshal:messages:'+scope) || '[]')); } catch (_) {}
     }
     currentAction=state.action?.code;
     const messages=state.messages || [];
@@ -239,16 +239,16 @@
     if (destination) { waitingForLink=destination; maybeOpen(); }
   });
   navigator.serviceWorker?.addEventListener('message',event=>{
-    if (event.data?.type==='roommarshal:open-messages') {
+    if (event.data?.type==='eventmarshal:open-messages') {
       if (sheet.open) showList();
       else { waitingForLink='messages'; maybeOpen(); }
     }
-    if (event.data?.type==='roommarshal:open-notification' && ['help-reply', 'event-agenda'].includes(event.data.destination)) {
+    if (event.data?.type==='eventmarshal:open-notification' && ['help-reply', 'event-agenda'].includes(event.data.destination)) {
       waitingForLink=event.data.destination;
       if (sheet.open) sheet.close();
       maybeOpen();
     }
   });
   setInterval(maybeOpen,1000);
-  RM.messages={receive,replace,clear};
+  EM.messages={receive,replace,clear};
 })();

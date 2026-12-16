@@ -15,8 +15,8 @@ SOURCES = '\n'.join(path.read_text(encoding='utf-8') for path in ROOT.glob('*.py
 
 class AgentGuide(unittest.TestCase):
     def test_every_setting_named_in_the_guide_is_read_by_the_code(self):
-        named = set(re.findall(r'ROOMMARSHAL_[A-Z_]+', GUIDE))
-        self.assertIn('ROOMMARSHAL_AGENT_PRINCIPALS_FILE', named)
+        named = set(re.findall(r'EVENTMARSHAL_[A-Z_]+', GUIDE))
+        self.assertIn('EVENTMARSHAL_AGENT_PRINCIPALS_FILE', named)
         unknown = sorted(name for name in named if name not in SOURCES)
         self.assertEqual(unknown, [])
 
@@ -28,7 +28,7 @@ class AgentGuide(unittest.TestCase):
 
     def test_the_remote_mcp_address_is_the_one_the_application_serves(self):
         self.assertTrue(callable(agent_api.proxy_mcp), 'the application forwards /mcp on its main port')
-        self.assertIn('${ROOMMARSHAL_PUBLIC_URL}/mcp', GUIDE)
+        self.assertIn('${EVENTMARSHAL_PUBLIC_URL}/mcp', GUIDE)
         self.assertNotIn('not part of the main application port', GUIDE)
 
     def test_every_command_line_option_shown_for_the_mcp_server_exists(self):

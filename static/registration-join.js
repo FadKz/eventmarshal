@@ -16,9 +16,9 @@
       return;
     }
     try {
-      sessionStorage.removeItem('roommarshal:profile-token');
-      sessionStorage.removeItem('roommarshal:profile-context');
-      if (result.session_changed) localStorage.setItem('roommarshal:access-event', Date.now() + ':' + Math.random());
+      sessionStorage.removeItem('eventmarshal:profile-token');
+      sessionStorage.removeItem('eventmarshal:profile-context');
+      if (result.session_changed) localStorage.setItem('eventmarshal:access-event', Date.now() + ':' + Math.random());
     } catch {}
     const session = await fetch('/api/access/me', {credentials: 'same-origin', cache: 'no-store'});
     if (!session.ok || (await session.json()).role !== 'participant') {

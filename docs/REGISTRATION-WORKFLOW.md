@@ -12,7 +12,7 @@ they need access; show it privately and ask them to open it on their phone.
 **Next arrival** clears the search and returns focus to it, retaining the selected
 filter. Checking in does not automatically create or reveal a password.
 
-The sign-in QR opens the `https://` address in `ROOMMARSHAL_PUBLIC_URL`. Without one,
+The sign-in QR opens the `https://` address in `EVENTMARSHAL_PUBLIC_URL`. Without one,
 the desk declines to create the code and asks for it, so a code never points at a
 placeholder, a plain-HTTP address or an address the operator did not choose. See
 [HTTPS.md](HTTPS.md) for venue setups.

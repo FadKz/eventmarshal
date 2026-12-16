@@ -1,5 +1,5 @@
 body.hall-enabled #display { align-items:center; justify-content:center; background:var(--bg1); }
-body.hall-kiosk #roommarshal-nav,body.hall-kiosk #ppver { display:none; }
+body.hall-kiosk #eventmarshal-nav,body.hall-kiosk #ppver { display:none; }
 body.hall-enabled #display > :not(#hall-display):not(#connection) { display:none; }
 #hall-display { width:min(100%, 177.777cqh); aspect-ratio:16/9; max-height:100%; }
 body.hall-enabled #connection { position:absolute; z-index:2; margin:0; }

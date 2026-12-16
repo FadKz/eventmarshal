@@ -51,8 +51,8 @@ class WorkspaceRoutes(unittest.TestCase):
         S.FAILS.clear()
         self.controller = event_workspace.initialize(S, str(db_path), S.DATA)
         self.addCleanup(restore)
-        env = patch.dict("os.environ", {"ROOMMARSHAL_HOSTED": "1", "ROOMMARSHAL_GATEWAY_ENABLED": "0", "ROOMMARSHAL_SMTP_ENABLED": "0",
-                                        "ROOMMARSHAL_PUBLIC_URL": "https://event.example.com"})
+        env = patch.dict("os.environ", {"EVENTMARSHAL_HOSTED": "1", "EVENTMARSHAL_GATEWAY_ENABLED": "0", "EVENTMARSHAL_SMTP_ENABLED": "0",
+                                        "EVENTMARSHAL_PUBLIC_URL": "https://event.example.com"})
         env.start()
         self.addCleanup(env.stop)
         self.admin = self.login(S.CFG["password"], S.CFG["desk_pin"])

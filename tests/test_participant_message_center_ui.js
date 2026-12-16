@@ -10,7 +10,7 @@ test('one sheet handles questions and important messages without interrupting no
   t.after(()=>w.close());
   const $=id=>w.document.getElementById(id);
   $('guide').hidden=false;
-  w.RM={};
+  w.EM={};
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.eval(readFileSync('static/participant-messages.js','utf8'));
@@ -20,9 +20,9 @@ test('one sheet handles questions and important messages without interrupting no
   const input=w.document.createElement('textarea');
   w.document.body.append(input);
   input.focus();
-  w.RM.messages.receive(base);
+  w.EM.messages.receive(base);
   const quiz={id:'quiz:1',title:'First question',label:'Quiz question',state:'open',auto:true,root:'event-quiz-player'};
-  w.RM.messages.replace('quiz',[quiz]);
+  w.EM.messages.replace('quiz',[quiz]);
   assert.equal(dialog.open,false);
   assert.equal(inbox.textContent,'Messages · 1');
   inbox.click();
@@ -30,13 +30,13 @@ test('one sheet handles questions and important messages without interrupting no
   assert.equal(dialog.querySelector('[data-message-detail]').firstElementChild.id,'event-quiz-player');
   dialog.close();
   input.blur();
-  w.RM.messages.replace('quiz',[quiz]);
+  w.EM.messages.replace('quiz',[quiz]);
   assert.equal(dialog.open,false);
-  w.RM.messages.receive({...base,announcement:{updated_at:4},messages:[{id:'a',text:'<b>Return to your seats</b>',important:true,updated_at:4}]});
+  w.EM.messages.receive({...base,announcement:{updated_at:4},messages:[{id:'a',text:'<b>Return to your seats</b>',important:true,updated_at:4}]});
   assert.equal(dialog.open,true);
   assert.match(dialog.querySelector('[data-message-detail]').textContent,/Return to your seats/);
   assert.equal(dialog.querySelector('[data-message-detail] b'),null);
   dialog.close();
-  w.RM.messages.clear();
+  w.EM.messages.clear();
   assert.equal(inbox.textContent,'Messages');
 });

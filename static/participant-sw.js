@@ -3,10 +3,10 @@ const destinationFor = kind => kind === 'help' ? 'help-reply' : kind === 'agenda
 self.addEventListener('push', event => {
   let message = {};
   try { message = event.data ? event.data.json() : {}; } catch (_) {}
-  event.waitUntil(self.registration.showNotification(message.title || 'RoomMarshal', {
+  event.waitUntil(self.registration.showNotification(message.title || 'EventMarshal', {
     body: message.body || 'The Event Desk has an update.',
     data: {destination: destinationFor(message.kind)},
-    tag: 'roommarshal-' + (['announcement','question','results','agenda','help','audience','test'].includes(message.kind) ? message.kind : 'announcement')
+    tag: 'eventmarshal-' + (['announcement','question','results','agenda','help','audience','test'].includes(message.kind) ? message.kind : 'announcement')
   }));
 });
 self.addEventListener('notificationclick', event => {
@@ -20,7 +20,7 @@ self.addEventListener('notificationclick', event => {
       return url.origin === self.location.origin && url.pathname === '/participant';
     });
     if (existing) {
-      existing.postMessage(target === 'messages' ? {type:'roommarshal:open-messages'} : {type:'roommarshal:open-notification', destination:target});
+      existing.postMessage(target === 'messages' ? {type:'eventmarshal:open-messages'} : {type:'eventmarshal:open-notification', destination:target});
       return existing.focus();
     }
     return clients.openWindow('/participant#' + target);

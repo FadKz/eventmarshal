@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Board | RoomMarshal</title><link rel="stylesheet" href="/static/app.css">
+<title>Board | EventMarshal</title><link rel="stylesheet" href="/static/app.css">
 <style>
 html,body{min-height:100%}body{background:radial-gradient(ellipse at 10% 0%,var(--navy),var(--bg) 70%);color:var(--ink);display:flex;flex-direction:column;min-height:100dvh}
 :root{--stage-muted:var(--mut);--stage-blue:var(--blue);--stage-surface:var(--blue2);--stage-line:var(--line)}
@@ -30,11 +30,11 @@ h1{font-size:6vw;margin:0 0 2vh}
 <script>
 let B = null, recv = 0, connected = false, profileStopped = false;
 const boardStatus = document.getElementById('board-status');
-if(RM.staff.hosted && RM.nav.trackProfile)RM.profile.mount({onEnd:message=>{profileStopped=true;B=null;connected=false;document.getElementById('wrap').replaceChildren();boardStatus.hidden=false;boardStatus.textContent=message;}});
+if(EM.staff.hosted && EM.nav.trackProfile)EM.profile.mount({onEnd:message=>{profileStopped=true;B=null;connected=false;document.getElementById('wrap').replaceChildren();boardStatus.hidden=false;boardStatus.textContent=message;}});
 async function poll() {
   if(profileStopped)return;
   try {
-    B = await RM.api('/api/board');
+    B = await EM.api('/api/board');
     recv = Date.now();
     connected = true;
     boardStatus.hidden = true;
@@ -46,32 +46,32 @@ async function poll() {
 }
 function el() { return B.clock.elapsed + (B.clock.running && connected ? (Date.now() - recv) / 1000 : 0); }
 function draw() {
-  if (!B || RM.workspaceChanging) return; const w = document.getElementById('wrap'), c = B.clock, e = el();
-  if (RM.finalStatus(B.final) === 'completed' && B.reveal === 'winners' && B.podium) {
-    w.innerHTML = '<h1>Congratulations</h1><div class="pod">' + B.podium.map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + RM.esc(p.partner) + '</div><div class="m">' + RM.esc(RM.members(p)) + '</div></div>').join('') + '</div>';
+  if (!B || EM.workspaceChanging) return; const w = document.getElementById('wrap'), c = B.clock, e = el();
+  if (EM.finalStatus(B.final) === 'completed' && B.reveal === 'winners' && B.podium) {
+    w.innerHTML = '<h1>Congratulations</h1><div class="pod">' + B.podium.map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + EM.esc(p.partner) + '</div><div class="m">' + EM.esc(EM.members(p)) + '</div></div>').join('') + '</div>';
     return;
   }
-  if (!['ready','pitch','collecting','review'].includes(RM.finalStatus(B.final)) && B.reveal === 'top3' && B.podium) {
-    w.innerHTML = '<div class="ev">Top three after the rounds</div><div class="pod">' + B.podium.map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + RM.esc(p.partner) + '</div><div class="m">Team ' + p.pair + (RM.members(p) ? ' · ' + RM.esc(RM.members(p)) : '') + '</div></div>').join('') + '</div><div class="sub">Heading to the final</div>';
+  if (!['ready','pitch','collecting','review'].includes(EM.finalStatus(B.final)) && B.reveal === 'top3' && B.podium) {
+    w.innerHTML = '<div class="ev">Top three after the rounds</div><div class="pod">' + B.podium.map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + EM.esc(p.partner) + '</div><div class="m">Team ' + p.pair + (EM.members(p) ? ' · ' + EM.esc(EM.members(p)) : '') + '</div></div>').join('') + '</div><div class="sub">Heading to the final</div>';
     return;
   }
-  if (['ready','pitch','collecting','review'].includes(RM.finalStatus(B.final))) {
-    const f = B.final, phase = RM.finalStatus(f), selected = f.pairs[f.current], p = typeof selected === 'object' ? selected?.pair : selected;
-    const final = RM.finalClock(c, connected ? (Date.now() - recv) / 1000 : 0);
-    w.innerHTML = '<div class="ev">' + RM.esc(B.event) + '</div><h1 style="margin-top:3vh">The Final</h1>' + (phase === 'review' ? '<div class="rd">Judges are confirming results</div><div class="sub">The winners will appear when results are published.</div>' : '<div class="rd">On stage: Team ' + RM.esc(p) + ' · finalist ' + (f.current + 1) + ' of ' + f.pairs.length + '</div>' + (phase === 'collecting' ? '' : '<div class="time">' + final.time + '</div>') + '<div class="phase ' + (final.ended ? 'over' : 'pitch') + '">' + RM.finalLabel(f) + '</div>' + (f.case_name ? '<div class="sub">Original scenario · ' + RM.esc(f.case_name) + '</div>' : ''));
+  if (['ready','pitch','collecting','review'].includes(EM.finalStatus(B.final))) {
+    const f = B.final, phase = EM.finalStatus(f), selected = f.pairs[f.current], p = typeof selected === 'object' ? selected?.pair : selected;
+    const final = EM.finalClock(c, connected ? (Date.now() - recv) / 1000 : 0);
+    w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><h1 style="margin-top:3vh">The Final</h1>' + (phase === 'review' ? '<div class="rd">Judges are confirming results</div><div class="sub">The winners will appear when results are published.</div>' : '<div class="rd">On stage: Team ' + EM.esc(p) + ' · finalist ' + (f.current + 1) + ' of ' + f.pairs.length + '</div>' + (phase === 'collecting' ? '' : '<div class="time">' + final.time + '</div>') + '<div class="phase ' + (final.ended ? 'over' : 'pitch') + '">' + EM.finalLabel(f) + '</div>' + (f.case_name ? '<div class="sub">Original scenario · ' + EM.esc(f.case_name) + '</div>' : ''));
     return;
   }
-  if (RM.finalStatus(B.final) === 'completed') {
-    w.innerHTML = '<div class="ev">' + RM.esc(B.event) + '</div><h1>Final complete</h1><div class="sub">Thank you to every team. The Desk controls when results appear here.</div>';
+  if (EM.finalStatus(B.final) === 'completed') {
+    w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><h1>Final complete</h1><div class="sub">Thank you to every team. The Desk controls when results appear here.</div>';
     return;
   }
   if (B.mode === 'self' && B.station_clocks) {
-    w.innerHTML = '<div class="ev">' + RM.esc(B.event) + '</div><div class="rd">Pitches in progress</div><div class="grid8">' + B.station_clocks.map(r => {
+    w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><div class="rd">Pitches in progress</div><div class="grid8">' + B.station_clocks.map(r => {
       const c2 = r.clock, e2 = c2.elapsed + (c2.running && connected ? (Date.now() - recv) / 1000 : 0), idle2 = !c2.started_any && !c2.running;
       const ph2 = e2 < 600 ? 'pitch' : e2 < 780 ? 'feedback' : e2 < 900 ? 'change' : 'over';
       const left2 = ph2 === 'pitch' ? 600 - e2 : ph2 === 'feedback' ? 780 - e2 : ph2 === 'change' ? 900 - e2 : 0;
       const nm = {pitch: 'Pitch', feedback: 'Feedback', change: 'Change over', over: 'Time is up'};
-      return '<div class="cell"><div class="m">Station ' + r.station + '</div>' + (r.pair ? '<div class="t">' + (idle2 ? '--:--' : RM.mmss(left2)) + '</div><div class="phase s ' + ph2 + '">' + (idle2 ? 'Get ready' : c2.ended ? 'Finished' : c2.running ? nm[ph2] : 'Paused') + '</div><div class="m">Team ' + r.pair + '</div>' : '<div class="t">-</div><div class="m">Done</div>') + '</div>';
+      return '<div class="cell"><div class="m">Station ' + r.station + '</div>' + (r.pair ? '<div class="t">' + (idle2 ? '--:--' : EM.mmss(left2)) + '</div><div class="phase s ' + ph2 + '">' + (idle2 ? 'Get ready' : c2.ended ? 'Finished' : c2.running ? nm[ph2] : 'Paused') + '</div><div class="m">Team ' + r.pair + '</div>' : '<div class="t">-</div><div class="m">Done</div>') + '</div>';
     }).join('') + '</div><div class="sub">Scores are kept private until the break</div>';
     return;
   }
@@ -79,8 +79,8 @@ function draw() {
   const ph = e < 600 ? 'pitch' : e < 780 ? 'feedback' : e < 900 ? 'change' : 'over';
   const left = ph === 'pitch' ? 600 - e : ph === 'feedback' ? 780 - e : ph === 'change' ? 900 - e : 0;
   const names = {pitch: 'Pitch', feedback: 'Judge feedback', change: 'Change over', over: 'Time is up'};
-  w.innerHTML = '<div class="ev">' + RM.esc(B.event) + '</div><div class="rd">Round ' + c.round + ' of ' + (B.config?.rounds || B.configuration?.rounds || B.rounds || 1) + '</div>' +
-    '<div class="time">' + (idle ? '--:--' : RM.mmss(left)) + '</div><div class="phase ' + ph + '">' + (idle ? 'Get ready' : (c.running ? names[ph] : 'Paused')) + '</div>' +
+  w.innerHTML = '<div class="ev">' + EM.esc(B.event) + '</div><div class="rd">Round ' + c.round + ' of ' + (B.config?.rounds || B.configuration?.rounds || B.rounds || 1) + '</div>' +
+    '<div class="time">' + (idle ? '--:--' : EM.mmss(left)) + '</div><div class="phase ' + ph + '">' + (idle ? 'Get ready' : (c.running ? names[ph] : 'Paused')) + '</div>' +
     '<div class="bar"><i style="width:' + (idle ? 0 : Math.min(100, e / 9)) + '%"></i></div>' +
     '<div class="sub">' + (ph === 'change' && !idle ? 'Change over when the next team is called' : ph === 'feedback' ? 'Judges are giving feedback' : 'Scores are kept private until the break') + '</div>';
 }

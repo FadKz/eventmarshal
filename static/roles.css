@@ -1,7 +1,7 @@
-.roommarshal-nav-current { display: flex; align-items: center; gap: 4px; }
-.roommarshal-nav-current > [data-roommarshal-help] { color: var(--nav-accent); }
-.roommarshal-nav-roles { margin: 4px 9px; color: var(--nav-muted); font-size: .9em; }
-.roommarshal-home-dashboards > a {
+.eventmarshal-nav-current { display: flex; align-items: center; gap: 4px; }
+.eventmarshal-nav-current > [data-eventmarshal-help] { color: var(--nav-accent); }
+.eventmarshal-nav-roles { margin: 4px 9px; color: var(--nav-muted); font-size: .9em; }
+.eventmarshal-home-dashboards > a {
   padding: 20px;
   border: 1px solid #37566e;
   border-radius: 18px;
@@ -9,25 +9,25 @@
   color: #edf6ff;
   text-decoration: none;
 }
-.roommarshal-home-dashboards > a:hover { border-color: #83cdbc; }
-.roommarshal-home-dashboards > a:focus-visible { outline: 3px solid #a4eaff; outline-offset: 2px; }
-.roommarshal-home-dashboards > a span { color: #b4cadd; }
+.eventmarshal-home-dashboards > a:hover { border-color: #83cdbc; }
+.eventmarshal-home-dashboards > a:focus-visible { outline: 3px solid #a4eaff; outline-offset: 2px; }
+.eventmarshal-home-dashboards > a span { color: #b4cadd; }
 #home-announcement { white-space: pre-wrap; overflow-wrap: anywhere; }
-.roommarshal-account-roles { display: grid; gap: 10px; margin: 0 0 16px; border: 0; padding: 0; }
-.roommarshal-account-roles legend { margin-bottom: 8px; font-weight: 700; }
-.roommarshal-account-role { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
-.roommarshal-account-role > label:first-child { display: flex; align-items: baseline; gap: 9px; }
-.roommarshal-account-role input[type="checkbox"] { flex: none; width: auto; }
-.roommarshal-account-role select, .roommarshal-account-link select { width: 100%; max-width: 460px; }
-.roommarshal-account-role .field, .roommarshal-account-link .field { margin: 0; }
-.roommarshal-account-link form { margin-top: 12px; }
-.roommarshal-account-editor > form { max-width: 640px; }
-.roommarshal-account-editor textarea { max-width: 100%; }
-.roommarshal-account-roles [hidden] { display: none !important; }
+.eventmarshal-account-roles { display: grid; gap: 10px; margin: 0 0 16px; border: 0; padding: 0; }
+.eventmarshal-account-roles legend { margin-bottom: 8px; font-weight: 700; }
+.eventmarshal-account-role { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.eventmarshal-account-role > label:first-child { display: flex; align-items: baseline; gap: 9px; }
+.eventmarshal-account-role input[type="checkbox"] { flex: none; width: auto; }
+.eventmarshal-account-role select, .eventmarshal-account-link select { width: 100%; max-width: 460px; }
+.eventmarshal-account-role .field, .eventmarshal-account-link .field { margin: 0; }
+.eventmarshal-account-link form { margin-top: 12px; }
+.eventmarshal-account-editor > form { max-width: 640px; }
+.eventmarshal-account-editor textarea { max-width: 100%; }
+.eventmarshal-account-roles [hidden] { display: none !important; }
 @media (max-width: 520px) {
-  .roommarshal-nav-current { flex-wrap: wrap; }
-  .roommarshal-nav-current > [data-roommarshal-help] { min-height: 38px; padding-inline: 4px; }
+  .eventmarshal-nav-current { flex-wrap: wrap; }
+  .eventmarshal-nav-current > [data-eventmarshal-help] { min-height: 38px; padding-inline: 4px; }
 }
-.roommarshal-account-signin { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line, #ddd); display: grid; gap: 10px; }
-.roommarshal-account-signin form { display: grid; gap: 8px; max-width: 520px; }
-.roommarshal-invite-url { width: 100%; font-family: monospace; }
+.eventmarshal-account-signin { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line, #ddd); display: grid; gap: 10px; }
+.eventmarshal-account-signin form { display: grid; gap: 8px; max-width: 520px; }
+.eventmarshal-invite-url { width: 100%; font-family: monospace; }

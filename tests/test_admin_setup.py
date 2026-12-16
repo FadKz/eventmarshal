@@ -13,7 +13,7 @@ import test_multi_role as multi
 import test_passkeys as pk
 
 S = access.S
-EMAIL = {'ROOMMARSHAL_ADMIN_EMAIL': 'Owner@Example.com', 'ROOMMARSHAL_ADMIN_NAME': 'Event Owner'}
+EMAIL = {'EVENTMARSHAL_ADMIN_EMAIL': 'Owner@Example.com', 'EVENTMARSHAL_ADMIN_NAME': 'Event Owner'}
 
 
 class AdminSetup(base.unittest.TestCase):
@@ -108,12 +108,12 @@ class AdminSetup(base.unittest.TestCase):
         old_device = self.complete_setup()
         aid = self.account()['id']
         self.assertIsNone(self.start()[0])
-        short, log = self.start(ROOMMARSHAL_ADMIN_RECOVERY='too-short')
+        short, log = self.start(EVENTMARSHAL_ADMIN_RECOVERY='too-short')
         self.assertIsNone(short)
         self.assertIn('16 characters', log)
-        issued, _ = self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-1')
+        issued, _ = self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-1')
         self.assertEqual((issued['reason'], issued['account_id']), ('recovery', aid))
-        self.assertIsNone(self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-1')[0], 'the same value never works twice')
+        self.assertIsNone(self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-1')[0], 'the same value never works twice')
         _, cookie = self.anonymous('/api/access/setup/start', {'token': issued['token']})
         self.add(cookie, pk.Authenticator(), label='Replacement')
         self.assertEqual(S.AUTH_DB.execute("SELECT count(*) FROM account_identities WHERE account_id=? AND kind='passkey'", (aid,)).fetchone()[0], 2)
@@ -126,26 +126,26 @@ class AdminSetup(base.unittest.TestCase):
         import auth_store
         with S.AUTH_DB:
             auth_store.issue_challenge(S, S.AUTH_DB, 'invite', {}, 3600, subject=aid)
-        issued, _ = self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-2')
+        issued, _ = self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-2')
         self.assertEqual((issued['account_id'], issued['changed']), (aid, 'admin-restored'))
         self.assertIsNone(auth_store.challenge_expiry(S.AUTH_DB, 'invite', aid), 'restoring Admin ends older invites')
         S.AUTH_DB.execute('UPDATE person_accounts SET active=0 WHERE id=?', (aid,)); S.AUTH_DB.commit()
-        issued, _ = self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-3')
+        issued, _ = self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-3')
         self.assertEqual(issued['changed'], 'created')
         self.assertNotEqual(issued['account_id'], aid)
         self.assertEqual(self.account()['id'], issued['account_id'])
 
     def test_recovery_needs_an_admin_email_and_other_admins_are_told(self):
-        result, log = self.start(ROOMMARSHAL_ADMIN_EMAIL='', ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-4')
+        result, log = self.start(EVENTMARSHAL_ADMIN_EMAIL='', EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-4')
         self.assertIsNone(result)
-        self.assertIn('ROOMMARSHAL_ADMIN_EMAIL', log)
+        self.assertIn('EVENTMARSHAL_ADMIN_EMAIL', log)
         other = self.issue('desk')
         self.grants(other['credential'], [{'role': 'admin'}])
         self.complete_setup()
         S.AUTH_DB.execute("UPDATE person_accounts SET email='second@example.com' WHERE id=?", (other['credential']['id'],)); S.AUTH_DB.commit()
         self.mail = True
-        self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-5')
-        self.assertIn(('second@example.com', 'RoomMarshal Admin recovery was used'), [(to, subject) for to, subject, _ in self.sent])
+        self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-5')
+        self.assertIn(('second@example.com', 'EventMarshal Admin recovery was used'), [(to, subject) for to, subject, _ in self.sent])
 
     def test_one_link_cannot_leave_a_second_session_behind(self):
         issued, _ = self.start()
@@ -164,7 +164,7 @@ class AdminSetup(base.unittest.TestCase):
         self.assertIsNone(S.AUTH_DB.execute("SELECT 1 FROM account_grants WHERE account_id=? AND role='admin'", (other['credential']['id'],)).fetchone())
 
     def test_a_short_recovery_value_does_not_block_first_setup(self):
-        result, log = self.start(ROOMMARSHAL_ADMIN_RECOVERY='short')
+        result, log = self.start(EVENTMARSHAL_ADMIN_RECOVERY='short')
         self.assertEqual(result['reason'], 'bootstrap')
         self.assertIn('16 characters', log)
 
@@ -172,7 +172,7 @@ class AdminSetup(base.unittest.TestCase):
         self.complete_setup()
         aid = self.account()['id']
         S.AUTH_DB.execute('DELETE FROM role_sessions'); S.AUTH_DB.execute('DELETE FROM access_credentials WHERE account_id=?', (aid,)); S.AUTH_DB.commit()
-        issued, _ = self.start(ROOMMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-6')
+        issued, _ = self.start(EVENTMARSHAL_ADMIN_RECOVERY='synthetic-recovery-value-6')
         self.assertEqual(issued['changed'], 'credential-restored')
         self.anonymous('/api/access/setup/start', {'token': issued['token']})
 
@@ -184,7 +184,7 @@ class AdminSetup(base.unittest.TestCase):
 
     def test_an_admin_passkey_on_an_unnamed_install_does_not_retire_the_owner_password(self):
         _, cookie = pk.Passkeys.person(self, [{'role': 'admin'}])
-        with patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_EMAIL': ''}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_ADMIN_EMAIL': ''}):
             self.add(cookie, pk.Authenticator())
         self.assertFalse(admin_setup.setup_complete(S))
 
@@ -203,24 +203,24 @@ class AdminSetup(base.unittest.TestCase):
 
     def test_demo_and_unnamed_installs_keep_the_owner_password(self):
         self.complete_setup()
-        with patch.dict(os.environ, {'ROOMMARSHAL_DEMO_ROLE_PASSWORDS': '1'}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_DEMO_ROLE_PASSWORDS': '1'}):
             self.assertFalse(admin_setup.owner_password_retired(S))
         self.assertTrue(admin_setup.owner_password_retired(S))
 
     def test_owner_password_keeps_working_until_an_admin_has_a_passkey(self):
         self.login('admin', S.CFG['password'])
         self.assertFalse(admin_setup.owner_password_retired(S))
-        with patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '0'}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '0'}):
             self.assertIsNone(admin_setup.startup(S, EMAIL))
 
     def test_the_requirement_defaults_on_when_the_first_admin_is_named(self):
         import auth_store
-        with patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_EMAIL': 'owner@example.com'}):
-            os.environ.pop('ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED', None)
+        with patch.dict(os.environ, {'EVENTMARSHAL_ADMIN_EMAIL': 'owner@example.com'}):
+            os.environ.pop('EVENTMARSHAL_ADMIN_PASSKEY_REQUIRED', None)
             self.assertTrue(auth_store.admin_passkey_required())
-            with patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED': '0'}):
+            with patch.dict(os.environ, {'EVENTMARSHAL_ADMIN_PASSKEY_REQUIRED': '0'}):
                 self.assertFalse(auth_store.admin_passkey_required())
-        with patch.dict(os.environ, {'ROOMMARSHAL_ADMIN_EMAIL': ''}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_ADMIN_EMAIL': ''}):
             self.assertFalse(auth_store.admin_passkey_required())
 
     def test_setup_state_survives_the_live_transition(self):

@@ -32,8 +32,8 @@ class AccessProfiles(unittest.TestCase):
             for key, value in previous.items():
                 setattr(S, key, value)
         self.addCleanup(restore)
-        env = patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '1', 'ROOMMARSHAL_GATEWAY_ENABLED': '0', 'ROOMMARSHAL_SMTP_ENABLED': '0',
-                                      'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com'})
+        env = patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1', 'EVENTMARSHAL_GATEWAY_ENABLED': '0', 'EVENTMARSHAL_SMTP_ENABLED': '0',
+                                      'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com'})
         env.start()
         self.addCleanup(env.stop)
         self.cookies = {}
@@ -78,7 +78,7 @@ class AccessProfiles(unittest.TestCase):
     def test_profile_stylesheet_is_served(self):
         status, body, headers = access.request('GET', '/static/profile.css', auto_context=False)
         self.assertEqual(status, 200)
-        self.assertIn(b'.roommarshal-profile', body)
+        self.assertIn(b'.eventmarshal-profile', body)
 
     def test_owner_uses_password_without_pin(self):
         cookie = self.login('admin', S.CFG['password'])
@@ -229,12 +229,12 @@ class AccessProfiles(unittest.TestCase):
         self.request('POST', '/api/access/impersonate', {'role':'admin'}, guest, status=403)
 
     def test_schema6_migrates_additively_without_issuing_passwords(self):
-        baseline = Path(os.environ.get('ROOMMARSHAL_TEST_SCHEMA6_BASE', Path(__file__).resolve().parents[2] / 'base'))
+        baseline = Path(os.environ.get('EVENTMARSHAL_TEST_SCHEMA6_BASE', Path(__file__).resolve().parents[2] / 'base'))
         if not (baseline / 'server.py').exists() or 'APP_VERSION = "4.4.0"' not in (baseline / 'server.py').read_text():
             self.skipTest('Frozen v4.4.0 baseline required for migration proof')
         path = Path(S.DATA) / 'migration.db'
         source = "import server; d=server.open_db(%r); d.execute(\"INSERT INTO roster(pair,partner,p1,p2) VALUES(1,'Old team','Retained person','')\"); d.commit(); d.close()" % str(path)
-        subprocess.run([sys.executable, '-c', source], cwd=baseline, check=True, env={**os.environ,'ROOMMARSHAL_HOSTED':'0'})
+        subprocess.run([sys.executable, '-c', source], cwd=baseline, check=True, env={**os.environ,'EVENTMARSHAL_HOSTED':'0'})
         old = sqlite3.connect(path)
         self.assertNotIn('station', [row[1] for row in old.execute('PRAGMA table_info(access_credentials)')])
         old.close()

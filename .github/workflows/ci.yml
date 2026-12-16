@@ -47,13 +47,13 @@ jobs:
         run: PYTHONPATH=.:tests python -m unittest discover -s tests -p 'test_*.py'
       - name: Qualify shared PostgreSQL backend
         env:
-          ROOMMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
-          ROOMMARSHAL_TEST_SCHEMA_PREFIX: roommarshal_ci
+          EVENTMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          EVENTMARSHAL_TEST_SCHEMA_PREFIX: eventmarshal_ci
         run: python tools/qualify_postgres.py
       - name: Qualify sign-in across two instances
         env:
-          ROOMMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
-          ROOMMARSHAL_TEST_SCHEMA_PREFIX: roommarshal_ci
+          EVENTMARSHAL_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/postgres
+          EVENTMARSHAL_TEST_SCHEMA_PREFIX: eventmarshal_ci
         run: python tools/qualify_auth.py
       - name: Install Node dependencies
         run: npm ci
@@ -90,7 +90,7 @@ jobs:
         with:
           context: .
           push: false
-          tags: roommarshal:${{ github.sha }}
+          tags: eventmarshal:${{ github.sha }}
           cache-from: type=gha,scope=application
           cache-to: type=gha,mode=max,scope=application
       - name: Build disposable Vercel demo image
@@ -100,18 +100,18 @@ jobs:
           file: Dockerfile.vercel
           push: false
           load: true
-          tags: roommarshal-demo:${{ github.sha }}
+          tags: eventmarshal-demo:${{ github.sha }}
           cache-from: type=gha,scope=vercel-demo
           cache-to: type=gha,mode=max,scope=vercel-demo
       - name: Smoke disposable Vercel demo image
-        run: ./tools/smoke-vercel-container.sh roommarshal-demo:${{ github.sha }}
+        run: ./tools/smoke-vercel-container.sh eventmarshal-demo:${{ github.sha }}
       - name: Build website image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile.website
           push: false
-          tags: roommarshal-site:${{ github.sha }}
+          tags: eventmarshal-site:${{ github.sha }}
           cache-from: type=gha,scope=website
           cache-to: type=gha,mode=max,scope=website
 
@@ -130,7 +130,7 @@ jobs:
       - name: Upload qualified release candidate
         uses: actions/upload-artifact@v7
         with:
-          name: roommarshal-release-${{ github.sha }}
+          name: eventmarshal-release-${{ github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 14

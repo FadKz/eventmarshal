@@ -1,5 +1,5 @@
 // Event Assistant for signed-in Admin and Organizer profiles.
-RM.assistant = (() => {
+EM.assistant = (() => {
   const API = '/api/assistant';
   const PENDING = new Set(['queued', 'submitting', 'running', 'cancel_requested']);
   const PROPOSED = new Set(['pending', 'ready', 'prepared', 'proposed']);
@@ -50,15 +50,15 @@ RM.assistant = (() => {
     const state = {
       data: null, uncertain: null, epoch: 0, error: '', reset: false, staleProposal: null,
       timer: 0, clockTimer: 0, reading: false, writing: false, digest: '',
-      token: RM.staff.token, revision: RM.profile.revision
+      token: EM.staff.token, revision: EM.profile.revision
     };
     const launcher = button('Assistant', 'btn ppa-launch', open);
     launcher.prepend(marker());
     launcher.hidden = true;
     launcher.setAttribute('aria-haspopup', 'dialog');
-    launcher.setAttribute('aria-controls', 'roommarshal-assistant');
+    launcher.setAttribute('aria-controls', 'eventmarshal-assistant');
     const dialog = element('dialog', 'ppa-dialog');
-    dialog.id = 'roommarshal-assistant';
+    dialog.id = 'eventmarshal-assistant';
     dialog.setAttribute('aria-labelledby', 'ppa-title');
     const panel = element('div', 'ppa-panel');
     const header = element('header', 'ppa-header');
@@ -135,7 +135,7 @@ RM.assistant = (() => {
     return instance;
 
     function live() {
-      return current === instance && RM.profile.revision === state.revision && !RM.workspaceChanging;
+      return current === instance && EM.profile.revision === state.revision && !EM.workspaceChanging;
     }
 
     function messages() {
@@ -178,7 +178,7 @@ RM.assistant = (() => {
         card.append(element('p', 'ppa-result', 'Action status: ' + label(status)));
         if (proposal.result?.message) card.append(element('p', 'ppa-result', proposal.result.message));
         if (status === 'stale') card.append(element('p', 'ppa-result', 'Check current event state and ask for a new proposal.'));
-      } else if (RM.profile.isPreview || state.data?.can_apply === false) {
+      } else if (EM.profile.isPreview || state.data?.can_apply === false) {
         card.append(element('p', 'ppa-result', 'Preview is read-only. Return to your own sign-in to apply changes.'));
       } else {
         const actions = element('div', 'ppa-actions');
@@ -198,11 +198,11 @@ RM.assistant = (() => {
       const active = job();
       const working = PENDING.has(active?.status);
       const enabled = data?.enabled === true;
-      const workspace = typeof data?.workspace === 'string' ? data.workspace : data?.workspace?.mode || RM.workspaceMode;
+      const workspace = typeof data?.workspace === 'string' ? data.workspace : data?.workspace?.mode || EM.workspaceMode;
       launcher.hidden = !enabled && !state.error;
-      scope.replaceChildren(element('span', 'pill', RM.profile.label(data?.role || role)));
+      scope.replaceChildren(element('span', 'pill', EM.profile.label(data?.role || role)));
       if (workspace) scope.append(element('span', 'pill ppa-workspace', label(workspace)));
-      if (RM.profile.isPreview) scope.append(element('span', 'pill', 'Preview'));
+      if (EM.profile.isPreview) scope.append(element('span', 'pill', 'Preview'));
       const started = active?.created_at;
       const seconds = working && typeof started === 'number' && Number.isFinite(started) && started > 0 ?
         Math.max(0, Math.floor(Date.now() / 1000 - started)) : null;
@@ -224,7 +224,7 @@ RM.assistant = (() => {
       stop.disabled = restart.disabled = resetButton.disabled = keep.disabled = state.writing;
       const rows = messages();
       const suggestions = data?.suggestions?.length ? data.suggestions : SUGGESTIONS;
-      const digest = JSON.stringify([rows, suggestions, enabled, RM.profile.isPreview, data?.can_apply, state.staleProposal]);
+      const digest = JSON.stringify([rows, suggestions, enabled, EM.profile.isPreview, data?.can_apply, state.staleProposal]);
       if (state.digest !== digest) {
         const previousFocus = document.activeElement?.dataset?.ppaAction;
         const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 36;
@@ -313,7 +313,7 @@ RM.assistant = (() => {
       state.reading = true;
       if (manual) render();
       try {
-        const response = await RM.api(API, null, state.token);
+        const response = await EM.api(API, null, state.token);
         if (!live() || epoch !== state.epoch) return;
         accept(response);
         state.error = '';
@@ -337,7 +337,7 @@ RM.assistant = (() => {
 
     async function change(path, body) {
       if (!live() || state.writing || (state.uncertain && path !== '/reset') ||
-          (path === '/confirm' && (RM.profile.isPreview || state.data?.can_apply === false))) return;
+          (path === '/confirm' && (EM.profile.isPreview || state.data?.can_apply === false))) return;
       state.epoch++;
       state.writing = true;
       state.error = '';
@@ -345,7 +345,7 @@ RM.assistant = (() => {
       render();
       let check = false;
       try {
-        const response = await RM.api(API + path, {body}, state.token);
+        const response = await EM.api(API + path, {body}, state.token);
         if (!live()) return;
         accept(response);
         state.uncertain = null;
@@ -394,5 +394,5 @@ RM.assistant = (() => {
     launcher.remove();
   }
 
-  return {mount, unmount, available: () => !!current?.state?.data?.enabled, openWithPrompt: text => { if (current && current.state.revision === RM.profile.revision && !RM.workspaceChanging) current.prefill(String(text).slice(0,2000)); }};
+  return {mount, unmount, available: () => !!current?.state?.data?.enabled, openWithPrompt: text => { if (current && current.state.revision === EM.profile.revision && !EM.workspaceChanging) current.prefill(String(text).slice(0,2000)); }};
 })();
