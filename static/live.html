@@ -257,7 +257,16 @@ body.programme-layout.has-standings #main {
   #room-question li { padding:.45rem .6rem }
   #main { grid-template-rows:auto }
 }
+#screen-hold { position:fixed; inset:0; z-index:50; display:grid; place-items:center; background:#000; color:#f5f5f7; text-align:center; padding:6vh 6vw }
+#screen-hold[hidden] { display:none }
+#screen-hold .hold-event { font-size:clamp(2rem,6vw,5.5rem); font-weight:700; margin:0 0 2vh }
+#screen-hold .hold-line { font-size:clamp(1.2rem,3vw,2.6rem); color:#a1a1a6; margin:0 }
+#fullscreen { position:fixed; right:1.5vw; bottom:1.5vh; z-index:60; opacity:0; transition:opacity .2s; font:inherit; font-size:.9rem; padding:.45rem .9rem; border-radius:999px; border:0; background:#2c2c2e; color:#f5f5f7; cursor:pointer }
+body.pointer-active #fullscreen { opacity:1 }
+#fullscreen[hidden] { display:none }
 </style><link rel="stylesheet" href="/static/live-hall.css"></head><body>
+<div id="screen-hold" hidden aria-live="polite"></div>
+<button id="fullscreen" type="button" hidden>Full screen</button>
 <main id="display">
 <div id="hall-display" hidden></div>
 <div id="top"><h1 id="ev">Live View</h1><span class="sub" id="sub"></span><span class="grow"></span><span id="eventmarshal-rehearsal" hidden>Rehearsal</span><span id="live">LIVE</span><span id="clock"></span></div>
@@ -311,6 +320,11 @@ async function poll() {
   pollInFlight = true;
   try {
     D = await EM.api(NAMES ? '/api/public?presenter=1' : '/api/public?presenter=1&names=0', {signal:AbortSignal.timeout(5000)});
+    // A new app version may change what the screen expects from the server,
+    // so an unattended room screen reloads itself rather than drifting.
+    const version = D.versions?.app;
+    if (appVersion && version && version !== appVersion) { location.reload(); return; }
+    appVersion ||= version;
     fetchedAt = Date.now();
     off = D.now * 1000 - fetchedAt;
     err = 0;
@@ -372,7 +386,7 @@ function sharedClock() {
   const idle = !c.started_any && !c.running;
   return '<div id="cd"><div class="k">Round ' + c.round + ' of ' + (D.config?.rounds || D.configuration?.rounds || D.rounds || 1) + ' · ' + (idle ? 'Get ready' : c.running ? ph : 'Paused') + '</div><div class="t">' + (idle ? '--:--' : mmss(left)) + '</div></div>';
 }
-let fetchedAt = Date.now();
+let fetchedAt = Date.now(), appVersion = null, held = '';
 
 // ── scores (persistent elements so rows can slide) ──
 function ensureScores(parent) {
@@ -530,6 +544,25 @@ function usePlainDisplay() {
   });
 }
 
+// Blank and Holding come from the operator's panic controls and sit above
+// every scene, share and the Final until the operator resumes the screen.
+function drawHold() {
+  const state = ['blank', 'holding'].includes(D?.screen) ? D.screen : '';
+  const hold = $('screen-hold');
+  if (state !== held) {
+    held = state;
+    hold.hidden = !state;
+    hold.className = state;
+    document.body.classList.toggle('screen-held', Boolean(state));
+    if (state) { hideRegistrationFilm(); hall?.clear(); delete $('connection').dataset.rendered; $('hall-display').hidden = true; }
+  }
+  if (state === 'holding') {
+    const line = D.program?.announce || 'We will be back shortly';
+    put(hold, '<div><p class="hold-event">' + esc(D.event) + '</p><p class="hold-line">' + esc(line) + '</p></div>');
+  } else if (state === 'blank') put(hold, '');
+  return Boolean(state);
+}
+
 function draw() {
   const questionBlock = $('room-question');
   if (!D || EM.workspaceChanging) {
@@ -538,6 +571,7 @@ function draw() {
     document.body.classList.remove('programme-layout', 'has-standings', 'with-media');
     return;
   }
+  if (drawHold()) return;
   const current = roomScene();
   const audience = current === 'audience';
   const question = audience ? D.audience : current === 'quiz' && D.quiz?.kind === 'question' ? D.quiz : null;
@@ -581,4 +615,28 @@ function draw() {
 setInterval(poll, 2000); poll(); setInterval(() => { try { D && draw(); } catch (e) { console.error('draw failed: ' + (e.stack || e)); } }, 1000);
 if (ROT > 0) setInterval(() => { if (!err) { page++; if (hall) draw(); else if (D && scene === 'scores') drawScores(); } }, Math.max(2, Math.min(3600, ROT)) * 1000);
 addEventListener('resize', () => D && draw());
+
+// Venue screens: keep the display awake and offer full screen without a menu.
+let wakeLock = null;
+async function keepAwake() {
+  if (wakeLock || document.visibilityState !== 'visible' || !navigator.wakeLock) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', keepAwake);
+addEventListener('pointerdown', keepAwake);
+keepAwake();
+const fullscreenButton = $('fullscreen');
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+}
+function syncFullscreen() { fullscreenButton.hidden = !document.fullscreenEnabled || Boolean(document.fullscreenElement) || Q.get('embed') === '1'; }
+fullscreenButton.onclick = toggleFullscreen;
+document.addEventListener('fullscreenchange', syncFullscreen);
+syncFullscreen();
+let pointerTimer = 0;
+addEventListener('pointermove', () => { document.body.classList.add('pointer-active'); clearTimeout(pointerTimer); pointerTimer = setTimeout(() => document.body.classList.remove('pointer-active'), 2500); });
+addEventListener('dblclick', toggleFullscreen);
+addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'F') && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) toggleFullscreen(); });
 </script></body></html>

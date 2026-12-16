@@ -11,7 +11,8 @@ const time = seconds => {
   const rounded = Math.max(0, Math.ceil(seconds));
   return Math.floor(rounded / 60) + ':' + String(rounded % 60).padStart(2, '0');
 };
-const eventTime = new Intl.DateTimeFormat('en-GB', {timeZone:'UTC', hour:'2-digit', minute:'2-digit'});
+// The room clock shows the venue's local time, as the plain renderer does.
+const eventTime = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit'});
 
 function Entrance({children, delay = 0, reduced}) {
   const frame = useCurrentFrame();
@@ -94,7 +95,7 @@ function Final({data, elapsed, names}) {
         <p>{status === 'review' ? 'Results will appear when the Desk publishes them.' : 'Each team returns to its original customer scenario.'}</p>}
       {active && (status === 'collecting' ? <p>Please stay on stage for feedback.</p> :
         <Clock label={clock.running ? 'Pitch time remaining' : clock.started_any ? 'Pitch paused' : 'Ready to pitch'}
-          value={time(left)} left={left} duration={480}/>)}
+          value={time(left)} left={left} duration={clock.duration || 480}/>)}
     </div>
     <div className="hall-card"><h3>Stage order</h3><ol className="hall-finalists">
       {teams.map((team,i) => <li key={team.pair} aria-current={active && i === final.current ? 'step' : undefined}>
