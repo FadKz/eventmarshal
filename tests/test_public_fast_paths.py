@@ -1,4 +1,6 @@
 """Public liveness must remain available without database work."""
+import os
+import re
 import unittest
 from unittest.mock import Mock, patch
 import test_event_access as access
@@ -63,6 +65,24 @@ class PublicFastPaths(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertTrue(body)
         ready.wait.assert_not_called()
+
+    def test_every_static_file_pages_load_is_served(self):
+        # A page that loads /static/x.js only works if x.js is in PUBLIC_ASSETS; a missing
+        # entry 404s silently (passkeys.js and welcome.js once broke sign-in this way).
+        static = access.S.STATIC
+        wanted = set()
+        for name in os.listdir(static):
+            if name.endswith(('.html', '.js', '.css')):
+                with open(os.path.join(static, name), encoding='utf-8') as source:
+                    wanted.update(re.findall(r'/static/([A-Za-z0-9._-]+)', source.read()))
+        self.assertIn('passkeys.js', wanted)
+        self.assertIn('welcome.js', wanted)
+        for name in sorted(wanted):
+            with self.subTest(asset=name):
+                self.assertIn(name, access.S.PUBLIC_ASSETS)
+                status, body, _ = access.request('GET', '/static/' + name, headers={'Host': 'localhost'})
+                self.assertEqual(status, 200)
+                self.assertTrue(body)
 
 
 if __name__ == '__main__':

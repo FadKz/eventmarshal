@@ -48,6 +48,7 @@ PUBLIC_ASSETS = frozenset((
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
+    'passkeys.js', 'welcome.js',
 ))
 DATA = os.environ.get("EVENTMARSHAL_DATA") or os.path.join(HERE, "data")    # EVENTMARSHAL_DATA: a mounted volume when run in a container
 ROUND_SECONDS = 900          # 10 pitch + 3 feedback + 2 change over
