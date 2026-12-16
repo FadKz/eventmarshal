@@ -1,11 +1,38 @@
 body { overflow-x: hidden; }
-.hero > * { min-width: 0; }
-.role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.role-grid article { min-width: 0; }
-.role-grid strong { overflow-wrap: anywhere; }
 
-@media (max-width: 800px) {
-  .hero h1 { font-size: 44px; }
-  .hero h1 span { display: block; }
-  .role-grid { grid-template-columns: 1fr; }
+@media (max-width: 1020px) {
+  .nav nav > a:not(.button) { display: none; }
+  .hero { grid-template-columns: 1fr; gap: 56px; padding-top: 48px; }
+  .day > li { grid-template-columns: 1fr; gap: 24px; }
+  .devices { grid-template-columns: 1fr 1fr; }
+  .devices .hall { grid-column: 1 / -1; }
+  .grid { grid-template-columns: 1fr 1fr; }
+  .open { grid-template-columns: 1fr; padding: 40px; }
+}
+
+@media (max-width: 680px) {
+  .wrap { width: min(100% - 32px, 1180px); }
+  .nav { height: 68px; }
+  h1 { font-size: 50px; }
+  .lede { font-size: 18px; }
+  .actions { flex-direction: column; align-items: stretch; }
+  .console { padding: 16px; border-radius: 22px; }
+  .outputs { gap: 6px; }
+  .outputs div { padding: 10px 8px 10px 24px; }
+  .outputs i { left: 10px; top: 16px; }
+  .outputs strong { font-size: 12px; }
+  .outputs small { display: none; }
+  .cues li { padding: 10px 10px; font-size: 14px; }
+  .problem { padding: 72px 0; }
+  .pains { grid-template-columns: 1fr; gap: 20px; }
+  .section { padding-top: 88px; }
+  .day > li { padding-left: 34px; }
+  .devices { grid-template-columns: 1fr; }
+  .devices .phone .screen { aspect-ratio: auto; max-width: 300px; padding-bottom: 22px; }
+  .hall .screen { aspect-ratio: auto; padding: 28px 24px 22px; }
+  .hall-foot { position: static; margin-top: 22px; }
+  .grid { grid-template-columns: 1fr; }
+  .open { padding: 28px; border-radius: 22px; }
+  .closing { padding: 96px 0 88px; }
+  footer span { margin-left: 0; }
 }
