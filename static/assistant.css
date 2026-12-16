@@ -9,9 +9,9 @@
   border-radius: 999px;
   background: var(--navy);
   color: var(--ink);
-  box-shadow: 0 4px 16px #112c4c33;
+  box-shadow: 0 4px 16px #00000033;
 }
-.ppa-launch:hover { background: var(--blue); color: var(--on-accent); }
+.ppa-launch:hover { background: var(--accent-fill); color: var(--on-accent); }
 .ppa-mark { font-size: 1.2rem; line-height: 1; }
 dialog.ppa-dialog {
   position: fixed;
@@ -27,9 +27,9 @@ dialog.ppa-dialog {
   overflow: hidden;
   background: var(--card);
   color: var(--ink);
-  box-shadow: 0 16px 48px #112c4c38;
+  box-shadow: 0 16px 48px #00000038;
 }
-.ppa-dialog::backdrop { background: #112c4c57; }
+.ppa-dialog::backdrop { background: #2c2c2e57; }
 .ppa-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; }
 .ppa-header {
   display: flex;
@@ -56,7 +56,7 @@ dialog.ppa-dialog {
 .ppa-message { max-width: 95%; }
 .ppa-message p, .ppa-proposal p, .ppa-effects { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .9rem; }
 .ppa-message.ppa-user { margin-left: auto; background: var(--blue2); border-color: transparent; }
-.ppa-proposal { border-color: #a8bfe2; }
+.ppa-proposal { border-color: #8e8e93; }
 .ppa-proposal h3 { color: var(--navy); font-size: 1rem; }
 .ppa-proposal .ppa-command { color: var(--mut); font-size: .8rem; }
 .ppa-arguments { display: grid; gap: .3rem; margin: .6rem 0; }
@@ -85,7 +85,7 @@ dialog.ppa-dialog {
 .rehearsal-plan ul { padding-left: 1.3rem; }
 .rehearsal-plan-counts { display: grid; gap: .25rem .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); font-size: .875rem; }
 .rehearsal-plan-counts div { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem .4rem; border-bottom: 1px solid var(--line); }
-.rehearsal-plan-counts dd { margin: 0; font-weight: 650; }
+.rehearsal-plan-counts dd { margin: 0; font-weight:600; }
 @media (max-width: 540px) {
   dialog.ppa-dialog { inset: auto 0 0; width: 100%; height: min(43rem, 92dvh); border-radius: 1rem 1rem 0 0; }
   .ppa-launch { right: max(.75rem, env(safe-area-inset-right)); bottom: max(.75rem, env(safe-area-inset-bottom)); }
