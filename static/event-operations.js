@@ -92,12 +92,20 @@ EM.operations = (() => {
         '<p class="small mut">These checks cover assignments, sign-ins and staff confirmations. Check the projector and devices in the room.</p></details>';
     }
 
+    const clockTime = at => new Date(at*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    function waited(request) {
+      const minutes = Math.max(0, Math.floor((Date.now()/1000 - request.created)/60));
+      return minutes < 1 ? 'Just now' : minutes < 60 ? 'Waiting '+minutes+' min' : 'Waiting '+Math.floor(minutes/60)+' h '+(minutes%60)+' min';
+    }
     function helpInbox(requests, expanded) {
-      const open = requests.filter(request=>['open','claimed'].includes(request.status));
+      // Oldest first, so the person who has waited longest is answered first.
+      const open = requests.filter(request=>['open','claimed'].includes(request.status)).sort((a,b)=>a.created-b.created);
       const closed = requests.filter(request=>!['open','claimed'].includes(request.status)).slice(-10).reverse();
       const cards = open.map(request=>'<article class="operations-request" data-request="'+esc(request.id)+
         '"><div class="row"><strong class="grow">'+esc(request.name)+' · Team '+request.team+'</strong><span class="pill '+
-        (request.status==='open'?'gray':'ok')+'">'+(request.status==='open'?'New':'Claimed')+'</span></div><p>'+
+        (request.status==='open'?'gray':'ok')+'">'+(request.status==='open'?'New':'Claimed')+'</span></div><p class="small mut">'+
+        esc(waited(request))+' · sent '+esc(clockTime(request.created))+(request.status==='claimed' && request.claimed_by?' · handled by '+esc(request.claimed_by):'')+
+        (request.roster_changed?' · Registration has since changed this team place':'')+'</p><p>'+
         esc(data.categories?.[request.category] || request.category)+'</p><p>'+esc(request.message)+'</p>'+
         '<label>Private reply<textarea rows="2" maxlength="500" data-reply>'+
         esc(replies.has(request.id)?replies.get(request.id):request.reply)+'</textarea></label><div class="row">'+
@@ -135,7 +143,7 @@ EM.operations = (() => {
             ('mail' in data ? '<p class="small mut">Email service status · '+esc(Object.entries(data.mail).map(([key,value])=>key+': '+value).join(' · ') || 'No email history')+'</p>' : '') : '') +
           '<details class="operations-guidance" data-handover'+(handoverOpen?' open':'')+'><summary>Recent staff handover notes</summary>'+
           (data.notes.length ? data.notes.slice(-5).reverse().map(note=>'<article class="operations-note"><p>'+esc(note.note)+
-            '</p><small>'+esc(note.author)+'</small></article>').join('') : '<p class="mut">No handover notes yet.</p>')+'</details>';
+            '</p><small>'+esc(note.author)+(note.created?' · '+esc(clockTime(note.created)):'')+'</small></article>').join('') : '<p class="mut">No handover notes yet.</p>')+'</details>';
         if(!q('[data-note-form]'))q('[data-compose]').innerHTML='<form data-note-form><label>Leave a useful note for the next staff member<textarea name="note" rows="2" maxlength="800" required placeholder="What is pending, who is handling it, and what should happen next?"></textarea></label><button type="submit" class="btn alt">Save handover note</button></form><details class="operations-guidance"><summary>When something goes wrong</summary><ul><li>Late arrival or missing teammate: Registration checks the roster before changing a team.</li><li>Missing judge or score sheet: Scoring Desk checks assignments and saved submissions before advancing.</li><li>Programme running late: Organizer previews an agenda change before updating the room.</li><li>Phone offline: keep the page open, reconnect and check the saved confirmation before retrying.</li></ul></details>'+(data.can_change_phase?'<form data-phase-form><h3>Move to another section</h3><label>Choose section<select name="index">'+data.agenda.map(a=>'<option value="'+a.index+'" '+(a.index===data.program.index?'selected':'')+'>'+esc((a.time || '')+' '+a.title)+'</option>').join('')+'</select></label><button class="btn alt" type="submit">Preview section change</button></form>':'')+(EM.assistant?.available?.() && !location.pathname.includes('registration')?'<div class="operations-ai"><h3>Ask the Assistant</h3>'+button('ai-readiness','Explain what needs attention')+button('ai-update','Draft a room update')+button('ai-handover','Draft a shift handover')+'<p class="small mut">Opens a prompt for review. Nothing is sent automatically.</p></div>':'');
       }
     }
@@ -174,7 +182,7 @@ EM.operations = (() => {
         const request = data.requests.find(item=>item.id===b.dataset.id);
         if (!request) return;
         const reply = a==='claim' ? request.reply : b.closest('[data-request]').querySelector('[data-reply]').value;
-        await send({action:'help_update',revision:data.revision,id:request.id,status:a==='claim'?'claimed':'resolved',reply});
+        await send({action:'help_update',version:request.version ?? 0,id:request.id,status:a==='claim'?'claimed':'resolved',reply});
       }
       const prompts={'ai-readiness':'What needs attention?','ai-update':'Draft a short room update based on the current programme and verified readiness. Do not send it.','ai-handover':'Draft a concise staff handover from the current operations facts. Highlight unknowns and what staff should check. Do not save or send it.'};
       if(prompts[a])EM.assistant.openWithPrompt(prompts[a]);

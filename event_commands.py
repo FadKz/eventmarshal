@@ -1434,11 +1434,11 @@ def _operations_desk(s,args):
     import event_operations
     return event_operations.snapshot(s,{'role':'organizer'})
 
-@command('operations.control', 'Claim or resolve help, save a handover or confirm a venue check. Read operations.desk for the exact current revision.', ['event:write','attendees:read'],
+@command('operations.control', 'Claim or resolve help, save a handover or confirm a venue check. For help_update, pass the request\'s version from operations.desk (or, for older callers, the desk revision); a stale version is rejected. Handover notes and venue checks need no revision.', ['event:write','attendees:read'],
     {'oneOf':[
-      obj({'action':{'const':'help_update'},'revision':{'type':'integer','minimum':0},'id':{'type':'string','minLength':1,'maxLength':64},'status':{'enum':['open','claimed','resolved']},'reply':{'type':'string','maxLength':500}},['action','revision','id','status']),
-      obj({'action':{'const':'handover'},'revision':{'type':'integer','minimum':0},'note':{'type':'string','minLength':1,'maxLength':800}},['action','revision','note']),
-      obj({'action':{'const':'check'},'revision':{'type':'integer','minimum':0},'key':{'enum':['screen','wifi','phone']},'done':{'type':'boolean'}},['action','revision','key','done'])]})
+      obj({'action':{'const':'help_update'},'version':{'type':'integer','minimum':0},'revision':{'type':'integer','minimum':0},'id':{'type':'string','minLength':1,'maxLength':64},'status':{'enum':['open','claimed','resolved']},'reply':{'type':'string','maxLength':500}},['action','id','status']),
+      obj({'action':{'const':'handover'},'revision':{'type':'integer','minimum':0},'note':{'type':'string','minLength':1,'maxLength':800}},['action','note']),
+      obj({'action':{'const':'check'},'revision':{'type':'integer','minimum':0},'key':{'enum':['screen','wifi','phone']},'done':{'type':'boolean'}},['action','key','done'])]})
 def _operations_control(s,args,actor,principal):
     import event_operations
     try:return event_operations.command(s,{'role':'organizer','label':principal.get('label',actor)},args)

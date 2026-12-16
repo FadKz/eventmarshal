@@ -19,6 +19,11 @@ Participants open Today → Need help? → Ask for help, choose a category and s
 short request. They see only their own requests and desk replies. Registration
 handles arrivals/access; Scoring handles judging; Event Operations/Admin can handle
 all categories. Claim a request, reply clearly and resolve it when dealt with.
+Open requests are listed oldest first, with how long each person has waited and
+who is handling it. Each request saves on its own, so colleagues working on
+other requests or writing notes never block your reply. If Registration renames
+or moves the person after they asked, the request stays in the queue with a note
+so you can check who asked.
 For urgent assistance, participants visit the physical Event Desk. This queue is
 not an emergency channel. Pending drafts survive refreshes; a sign-out clears them.
 

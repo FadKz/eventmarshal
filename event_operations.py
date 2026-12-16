@@ -29,6 +29,7 @@ def subject(s,ident):
     return stamp([ident.get('account_id') or ident['credential_id'],s.event_access.active_dataset(s),
                   assigned['pair'],assigned['member'],assigned.get('name')]),assigned
 
+
 def public_request(item):
     return {k:item[k] for k in ('id','category','message','status','reply','created','updated')}
 
@@ -61,10 +62,18 @@ def current_request(s,item):
     rows=s.DB.execute('SELECT name FROM roster_members WHERE pair=? AND member=?',(item['pair'],item['member'])).fetchone()
     return bool(rows and rows[0]==item['name'])
 
+def staff_request(s,item):
+    """Requests stay in the staff queue when Registration renames or moves
+    someone, flagged so staff check who asked. The participant side stays
+    bound to the original slot and name, so a replacement in that place never
+    sees the earlier person's request."""
+    return dict(public_request(item),team=item['pair'],member=item['member'],name=item['name'],
+                claimed_by=item.get('claimed_by',''),version=item.get('version',0),
+                roster_changed=not current_request(s,item))
+
 def snapshot(s,ident):
     r=role(ident);data=store(s);facts=readiness(s);pr=s.program_now();agenda=s.agenda()
-    requests=[dict(public_request(x),team=x['pair'],member=x['member'],name=x['name'],claimed_by=x.get('claimed_by',''))
-              for x in data['requests'] if r in ROUTES[x['category']] and current_request(s,x)]
+    requests=[staff_request(s,x) for x in data['requests'] if r in ROUTES[x['category']]]
     result={'revision':data['revision'],'facts':facts,'requests':requests,'notes':[n for n in data['notes'] if n['role'] in (r,'organizer','desk','admin') or r in ('admin','organizer','desk')][-20:],
             'checks':{k:{'label':label,**data['checks'].get(k,{'done':False})} for k,label in CHECKS.items()},
             'program':{'index':pr['i'],'title':agenda[pr['i']]['title'] if agenda else '',
@@ -123,14 +132,14 @@ def command(s,ident,body):
                 return participant_state(s,ident)
             if sum(x['owner']==owner and x['status'] in ('open','claimed') for x in data['requests'])>=3:raise ValueError('You already have three open requests. Visit the Event Desk for urgent help.')
             if len(data['requests'])>=2000:raise ValueError('The help queue is full. Visit the Event Desk.')
-            now=time.time();data['requests'].append({'id':uuid.uuid4().hex,'request_id':request_id,'owner':owner,
+            now=time.time();data['requests'].append({'id':uuid.uuid4().hex,'request_id':request_id,'owner':owner,'version':0,
                 'pair':assigned['pair'],'member':assigned['member'],'name':assigned.get('name','Participant'),
                 'category':category,'message':message,'status':'open','reply':'','created':now,'updated':now})
         elif action=='cancel_help':
             item=next((x for x in data['requests'] if x['id']==body.get('id') and x['owner']==owner),None)
             if not item:raise ValueError('This help request is unavailable.')
             if item['status'] not in ('open','claimed'):raise Conflict('This request has already been closed.')
-            item.update(status='cancelled',updated=time.time())
+            item.update(status='cancelled',updated=time.time(),version=item.get('version',0)+1)
         else:raise PermissionError('This action is not available to participants.')
     else:
         if action in ('preview_phase','apply_phase'):
@@ -142,10 +151,17 @@ def command(s,ident,body):
             if body.get('confirm')!='CHANGE SECTION':raise ValueError('Confirm CHANGE SECTION.')
             event_commands._program_select(s,{'action':'set','id':event_commands._agenda_items(s.CONTENT)[body['index']]['id']},'staff:'+str(ident.get('credential_id','')),None)
             return snapshot(s,ident)
-        if body.get('revision')!=data['revision']:raise Conflict('Another staff member updated this view. Refresh and try again.')
+        # Each help request carries its own version, so a reply to one request
+        # never collides with a colleague's work on another. Notes are
+        # append-only and venue checks are plain settings, so neither needs a
+        # whole-view revision. Older clients without a version keep the
+        # whole-view check.
+        if action=='help_update' and 'version' not in body and body.get('revision')!=data['revision']:
+            raise Conflict('Another staff member updated this view. Refresh and try again.')
         if action=='help_update':
             item=next((x for x in data['requests'] if x['id']==body.get('id')),None)
-            if not item or not current_request(s,item) or r not in ROUTES[item['category']]:raise PermissionError('This request belongs to another desk.')
+            if not item or r not in ROUTES[item['category']]:raise PermissionError('This request belongs to another desk.')
+            if 'version' in body and body['version']!=item.get('version',0):raise Conflict('Another staff member updated this request. Refresh and try again.')
             status=body.get('status')
             if status not in ('claimed','resolved','open'):raise ValueError('Choose Open, Claimed or Resolved.')
             if item['status']=='cancelled':raise Conflict('The participant cancelled this request.')
@@ -153,7 +169,8 @@ def command(s,ident,body):
             if reply:reply=clean(reply,500)
             if reply and reply != item['reply']:
                 reply_owner = item['owner']
-            item.update(status=status,reply=reply,updated=time.time(),claimed_by=ident.get('label','Staff') if status=='claimed' else item.get('claimed_by',''))
+            item.update(status=status,reply=reply,updated=time.time(),version=item.get('version',0)+1,
+                        claimed_by=ident.get('label','Staff') if status=='claimed' else item.get('claimed_by',''))
         elif action=='handover':
             note=clean(body.get('note'),800)
             data['notes'].append({'id':uuid.uuid4().hex,'note':note,'role':r,'author':ident.get('label','Staff'),'created':time.time()});data['notes']=data['notes'][-100:]
