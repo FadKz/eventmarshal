@@ -1,4 +1,4 @@
-"""Async client for the RoomMarshal agent API."""
+"""Async client for the EventMarshal agent API."""
 from __future__ import annotations
 
 import json
@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import anyio
 import httpx2
 
-DEFAULT_URL = os.environ.get("ROOMMARSHAL_AGENT_API_URL", "http://127.0.0.1:8080")
+DEFAULT_URL = os.environ.get("EVENTMARSHAL_AGENT_API_URL", "http://127.0.0.1:8080")
 MAX_RESPONSE = 2_000_000
 MAX_TOKEN = 256
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{40,256}", re.ASCII)
@@ -48,18 +48,18 @@ def valid_token(token: str) -> bool:
 
 
 def token_from_env() -> str:
-    token = os.environ.get("ROOMMARSHAL_AGENT_TOKEN")
-    token_file = os.environ.get("ROOMMARSHAL_AGENT_TOKEN_FILE")
+    token = os.environ.get("EVENTMARSHAL_AGENT_TOKEN")
+    token_file = os.environ.get("EVENTMARSHAL_AGENT_TOKEN_FILE")
     if token and token_file:
-        raise ValueError("Configure only one RoomMarshal agent credential source.")
+        raise ValueError("Configure only one EventMarshal agent credential source.")
     if token_file:
         try:
             with Path(token_file).open("rb") as stream:
                 token = stream.read(MAX_TOKEN + 2).decode("ascii").strip()
         except (OSError, UnicodeError):
-            raise ValueError("The RoomMarshal agent credential file could not be read.") from None
+            raise ValueError("The EventMarshal agent credential file could not be read.") from None
     if not token or not valid_token(token):
-        raise ValueError("Set ROOMMARSHAL_AGENT_TOKEN or ROOMMARSHAL_AGENT_TOKEN_FILE to a valid agent credential.")
+        raise ValueError("Set EVENTMARSHAL_AGENT_TOKEN or EVENTMARSHAL_AGENT_TOKEN_FILE to a valid agent credential.")
     return token
 
 

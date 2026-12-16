@@ -28,7 +28,7 @@ class EventCommands(unittest.TestCase):
         self.addCleanup(lambda: [setattr(S, key, value) for key, value in previous.items()])
         self.addCleanup(workspace.close)
         self.principal = {'id': 'synthetic-agent', 'label': 'Synthetic Agent'}
-        address = patch.dict(os.environ, {'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com'})
+        address = patch.dict(os.environ, {'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com'})
         address.start()
         self.addCleanup(address.stop)
 
@@ -175,11 +175,11 @@ class EventCommands(unittest.TestCase):
         before = credentials()
         with patch.object(M, 'smtp_password', return_value='synthetic-smtp'), \
                 patch.object(M, 'deliver', return_value=('sent', '')) as delivery, patch.dict(os.environ):
-            os.environ.pop('ROOMMARSHAL_PUBLIC_URL')
+            os.environ.pop('EVENTMARSHAL_PUBLIC_URL')
             with self.assertRaises(E.CommandError) as refused:
                 self.call('credentials.issue', role='participant', pair=1, member=1, recipient='a@example.com')
         self.assertEqual((refused.exception.code, refused.exception.status), ('state_conflict', 409))
-        self.assertIn('ROOMMARSHAL_PUBLIC_URL', str(refused.exception))
+        self.assertIn('EVENTMARSHAL_PUBLIC_URL', str(refused.exception))
         delivery.assert_not_called()
         self.assertEqual(credentials(), before)
         self.assertEqual(S.DB.execute('SELECT count(*) FROM notifications').fetchone()[0], 0)
@@ -211,7 +211,7 @@ class EventCommands(unittest.TestCase):
 
     def test_staff_passwords_are_never_generated_or_emailed(self):
         # Hosted events only: a local kit still issues staff passwords.
-        with patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '1'}), patch.object(M, 'smtp_password', return_value='synthetic-smtp'), \
+        with patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1'}), patch.object(M, 'smtp_password', return_value='synthetic-smtp'), \
                 patch.object(M, 'deliver') as delivery:
             for role, extra in (('judge', {'station': 1, 'label': 'Synthetic judge'}), ('desk', {'label': 'Synthetic organizer'})):
                 with self.assertRaises(E.CommandError) as refused:

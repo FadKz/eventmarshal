@@ -1,4 +1,4 @@
-"""Database selection and a small DB-API compatibility layer for RoomMarshal.
+"""Database selection and a small DB-API compatibility layer for EventMarshal.
 
 SQLite remains the zero-configuration default. PostgreSQL and Supabase share
 the same PostgreSQL driver; Supabase is a deployment/provider choice rather
@@ -26,7 +26,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 class BackendConfig:
     name: str
     url: str | None = None
-    schema_prefix: str = "roommarshal"
+    schema_prefix: str = "eventmarshal"
 
     @property
     def server(self) -> bool:
@@ -35,17 +35,17 @@ class BackendConfig:
 
 def resolve_backend(environment: Mapping[str, str] | None = None) -> BackendConfig:
     values = os.environ if environment is None else environment
-    name = str(values.get("ROOMMARSHAL_DB_BACKEND", "sqlite") or "sqlite").strip().lower()
+    name = str(values.get("EVENTMARSHAL_DB_BACKEND", "sqlite") or "sqlite").strip().lower()
     if name not in {"sqlite", "postgres", "supabase"}:
-        raise ValueError("ROOMMARSHAL_DB_BACKEND must be sqlite, postgres or supabase.")
-    prefix = str(values.get("ROOMMARSHAL_DB_SCHEMA_PREFIX", "roommarshal") or "roommarshal").strip().lower()
+        raise ValueError("EVENTMARSHAL_DB_BACKEND must be sqlite, postgres or supabase.")
+    prefix = str(values.get("EVENTMARSHAL_DB_SCHEMA_PREFIX", "eventmarshal") or "eventmarshal").strip().lower()
     if not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", prefix):
-        raise ValueError("ROOMMARSHAL_DB_SCHEMA_PREFIX must be a safe lowercase SQL identifier.")
-    url = str(values.get("ROOMMARSHAL_DATABASE_URL") or values.get("POSTGRES_URL") or values.get("DATABASE_URL") or "").strip() or None
+        raise ValueError("EVENTMARSHAL_DB_SCHEMA_PREFIX must be a safe lowercase SQL identifier.")
+    url = str(values.get("EVENTMARSHAL_DATABASE_URL") or values.get("POSTGRES_URL") or values.get("DATABASE_URL") or "").strip() or None
     if name == "sqlite":
         return BackendConfig(name=name, schema_prefix=prefix)
     if not url or not re.match(r"^postgres(?:ql)?://", url, re.I):
-        raise ValueError("PostgreSQL and Supabase backends require a postgresql:// ROOMMARSHAL_DATABASE_URL, POSTGRES_URL or DATABASE_URL.")
+        raise ValueError("PostgreSQL and Supabase backends require a postgresql:// EVENTMARSHAL_DATABASE_URL, POSTGRES_URL or DATABASE_URL.")
     return BackendConfig(name=name, url=url, schema_prefix=prefix)
 
 
@@ -120,7 +120,7 @@ def postgres_sql(statement: str) -> str:
 
 
 class Row:
-    """Mapping/sequence row compatible with the sqlite3.Row uses in RoomMarshal."""
+    """Mapping/sequence row compatible with the sqlite3.Row uses in EventMarshal."""
 
     def __init__(self, columns: Sequence[str], values: Sequence[object]):
         self._columns = tuple(columns)
@@ -355,7 +355,7 @@ def connect(path: str | os.PathLike[str], config: BackendConfig | None = None):
     schema = schema_for_path(path, selected.schema_prefix)
     raw = psycopg.connect(postgres_client_url(selected.url, schema), prepare_threshold=None, connect_timeout=10, autocommit=True)
     with raw.transaction(), raw.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("roommarshal:schema:" + schema,))
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("eventmarshal:schema:" + schema,))
         try:
             cursor.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
         except BaseException:
@@ -403,7 +403,7 @@ def migration_lock(connection):
             yield
         return
     with connection:
-        connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", ("roommarshal:migrate:" + connection.schema,))
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", ("eventmarshal:migrate:" + connection.schema,))
         yield
 
 
@@ -414,7 +414,7 @@ def named_lock(connection, name: str):
         with nullcontext():
             yield
         return
-    lock_name = f"roommarshal:{connection.schema}:{name}"
+    lock_name = f"eventmarshal:{connection.schema}:{name}"
     with connection:
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", (lock_name,))
         yield
@@ -456,7 +456,7 @@ def widen_real_columns(connection, lock_timeout_ms: int = 2000) -> int:
             with connection:
                 # Bound every wait in this transaction, including the wait for another instance.
                 connection.execute("SET LOCAL lock_timeout = '%dms'" % int(lock_timeout_ms))
-                connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", ("roommarshal:migrate:" + connection.schema,))
+                connection.execute("SELECT pg_advisory_xact_lock(hashtext(?))", ("eventmarshal:migrate:" + connection.schema,))
                 connection.execute('ALTER TABLE "%s" %s' % (table.replace('"', '""'), changes))
         except psycopg.Error as error:
             print("Startup timestamp-conversion postponed for %s: %s" % (table, type(error).__name__), file=sys.stderr)

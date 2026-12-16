@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify sign-in across two RoomMarshal processes that share one PostgreSQL database.
+"""Qualify sign-in across two EventMarshal processes that share one PostgreSQL database.
 
 A hosted deployment can answer each request from a different instance, so every
 step below starts on one process and finishes on the other:
@@ -8,11 +8,11 @@ step below starts on one process and finishes on the other:
 - the setup code, passkey registration and passkey sign-in ceremonies;
 - single use: a replayed ceremony, setup link, invite or email code is refused;
 - email code attempts and the per-address sign-in limit are counted in one place;
-- recovery re-arm (ROOMMARSHAL_ADMIN_RECOVERY): one link per new value, none for a
+- recovery re-arm (EVENTMARSHAL_ADMIN_RECOVERY): one link per new value, none for a
   value already used, and no data lost.
 
 Mail is captured by tools/qualify_auth_child.py. Run with
-ROOMMARSHAL_TEST_DATABASE_URL (and optionally ROOMMARSHAL_TEST_SCHEMA_PREFIX).
+EVENTMARSHAL_TEST_DATABASE_URL (and optionally EVENTMARSHAL_TEST_SCHEMA_PREFIX).
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ class Instance:
         self.name = name
         self.port = free_port()
         self.log_path = Path(folder) / ("server-%s.log" % name)
-        self.environment = dict(environment, ROOMMARSHAL_PORT=str(self.port), ROOMMARSHAL_DATA=str(Path(folder) / ("data-" + name)))
+        self.environment = dict(environment, EVENTMARSHAL_PORT=str(self.port), EVENTMARSHAL_DATA=str(Path(folder) / ("data-" + name)))
         self.process = None
         self.context = ""
 
@@ -250,7 +250,7 @@ def setup_session(a, b, token, code, ip):
 
 
 def setup_lines(instances, kind):
-    return [line for i in instances for line in i.log().splitlines() if "RoomMarshal admin setup: " + kind in line]
+    return [line for i in instances for line in i.log().splitlines() if "EventMarshal admin setup: " + kind in line]
 
 
 def run(a, b, outbox, extra_start):
@@ -269,7 +269,7 @@ def run(a, b, outbox, extra_start):
     issued = setup_lines(both, "first Admin setup")
     check(len(issued) == 1, "two starts must issue exactly one setup link", issued)
     check(len(setup_lines(both, "a setup link for")) == 1, "the other start must reuse the valid link")
-    mail = outbox.wait_for(1, OWNER, "Set up your RoomMarshal Admin passkey")
+    mail = outbox.wait_for(1, OWNER, "Set up your EventMarshal Admin passkey")
     check(len(mail) == 1, "exactly one setup email", mail)
     token, code = secret_from(mail[0]["body"], "setup"), code_from(mail[0]["body"])
     check(code not in issued[0], "the setup code must not be in the server log")
@@ -340,14 +340,14 @@ def run(a, b, outbox, extra_start):
 
     # 6. Recovery re-arm: one link per new value, nothing lost.
     recovery = secrets.token_urlsafe(24)
-    restart({"ROOMMARSHAL_ADMIN_RECOVERY": recovery})
+    restart({"EVENTMARSHAL_ADMIN_RECOVERY": recovery})
     issued = setup_lines(both, "Admin recovery")
     check(len(issued) == 1, "a new recovery value must issue exactly one link", issued)
-    mail = outbox.wait_for(2, OWNER, "Set up your RoomMarshal Admin passkey")
+    mail = outbox.wait_for(2, OWNER, "Set up your EventMarshal Admin passkey")
     check(len(mail) == 2, "exactly one recovery email", mail)
     cookie = setup_session(b, a, secret_from(mail[-1]["body"], "setup"), code_from(mail[-1]["body"]), "198.51.100.40")
     add_passkey(b, a, cookie, Authenticator(), "198.51.100.40")
-    restart({"ROOMMARSHAL_ADMIN_RECOVERY": recovery})
+    restart({"EVENTMARSHAL_ADMIN_RECOVERY": recovery})
     check(not setup_lines(both, "Admin recovery"), "a recovery value that was already used must do nothing",
           setup_lines(both, "Admin recovery"))
     check(len(outbox.wait_for(2, OWNER, "Set up")) == 2, "no further setup email after a used recovery value")
@@ -358,34 +358,34 @@ def run(a, b, outbox, extra_start):
 
 
 def main() -> int:
-    database_url = os.environ.get("ROOMMARSHAL_TEST_DATABASE_URL", "")
+    database_url = os.environ.get("EVENTMARSHAL_TEST_DATABASE_URL", "")
     if not database_url:
-        print("ROOMMARSHAL_TEST_DATABASE_URL is required.", file=sys.stderr)
+        print("EVENTMARSHAL_TEST_DATABASE_URL is required.", file=sys.stderr)
         return 2
-    prefix = os.environ.get("ROOMMARSHAL_TEST_SCHEMA_PREFIX", "roommarshal_ci") + "_auth_" + secrets.token_hex(4)
-    with tempfile.TemporaryDirectory(prefix="roommarshal-auth-qualification-") as folder:
+    prefix = os.environ.get("EVENTMARSHAL_TEST_SCHEMA_PREFIX", "eventmarshal_ci") + "_auth_" + secrets.token_hex(4)
+    with tempfile.TemporaryDirectory(prefix="eventmarshal-auth-qualification-") as folder:
         secret_dir = Path(folder) / "secrets"
         secret_dir.mkdir(mode=0o700)
-        for name, value in (("ROOMMARSHAL_PASSWORD", OWNER_PASSWORD), ("ROOMMARSHAL_GUEST_PASSWORD", "synthetic-guest-password"),
-                            ("ROOMMARSHAL_VIEW_KEY", "synthetic-view-key"),
-                            ("ROOMMARSHAL_SESSION_SECRET", "synthetic-auth-qualification-session-secret")):
+        for name, value in (("EVENTMARSHAL_PASSWORD", OWNER_PASSWORD), ("EVENTMARSHAL_GUEST_PASSWORD", "synthetic-guest-password"),
+                            ("EVENTMARSHAL_VIEW_KEY", "synthetic-view-key"),
+                            ("EVENTMARSHAL_SESSION_SECRET", "synthetic-auth-qualification-session-secret")):
             (secret_dir / name).write_text(value)
         outbox = Outbox(Path(folder) / "outbox.jsonl")
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("ROOMMARSHAL_")}
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("EVENTMARSHAL_")}
         environment.update({
-            "ROOMMARSHAL_HOSTED": "1",
-            "ROOMMARSHAL_DB_BACKEND": os.environ.get("ROOMMARSHAL_TEST_DB_BACKEND", "postgres"),
-            "ROOMMARSHAL_DATABASE_URL": database_url,
-            "ROOMMARSHAL_DB_SCHEMA_PREFIX": prefix,
-            "ROOMMARSHAL_SECRETS_DIR": str(secret_dir),
-            "ROOMMARSHAL_PUBLIC_URL": ORIGIN,
-            "ROOMMARSHAL_ADMIN_EMAIL": OWNER,
-            "ROOMMARSHAL_ADMIN_NAME": "Qualification Owner",
-            "ROOMMARSHAL_CLIENT_IP_HEADER": "X-Forwarded-For",
-            "ROOMMARSHAL_GATEWAY_ENABLED": "0",
-            "ROOMMARSHAL_ASSISTANT_ENABLED": "0",
-            "ROOMMARSHAL_PUSH_ENABLED": "0",
-            "ROOMMARSHAL_QUALIFY_OUTBOX": str(outbox.path),
+            "EVENTMARSHAL_HOSTED": "1",
+            "EVENTMARSHAL_DB_BACKEND": os.environ.get("EVENTMARSHAL_TEST_DB_BACKEND", "postgres"),
+            "EVENTMARSHAL_DATABASE_URL": database_url,
+            "EVENTMARSHAL_DB_SCHEMA_PREFIX": prefix,
+            "EVENTMARSHAL_SECRETS_DIR": str(secret_dir),
+            "EVENTMARSHAL_PUBLIC_URL": ORIGIN,
+            "EVENTMARSHAL_ADMIN_EMAIL": OWNER,
+            "EVENTMARSHAL_ADMIN_NAME": "Qualification Owner",
+            "EVENTMARSHAL_CLIENT_IP_HEADER": "X-Forwarded-For",
+            "EVENTMARSHAL_GATEWAY_ENABLED": "0",
+            "EVENTMARSHAL_ASSISTANT_ENABLED": "0",
+            "EVENTMARSHAL_PUSH_ENABLED": "0",
+            "EVENTMARSHAL_QUALIFY_OUTBOX": str(outbox.path),
             "PYTHONUNBUFFERED": "1",
             "TZ": "UTC",
         })

@@ -1,4 +1,4 @@
-"""Request-neutral, scoped operations for RoomMarshal event agents.
+"""Request-neutral, scoped operations for EventMarshal event agents.
 
 The API owns authorization, schema validation, revision checks and receipts.
 Call these operations with the active workspace pinned and the domain lock held.

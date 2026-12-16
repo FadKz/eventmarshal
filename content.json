@@ -1,6 +1,6 @@
 {
   "event": {
-    "name": "RoomMarshal",
+    "name": "EventMarshal",
     "headline": "Configure this event before use.",
     "date": "Sample date",
     "time": "Sample schedule",

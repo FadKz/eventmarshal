@@ -13,9 +13,9 @@
   };
   const signedIn = () => {
     try {
-      sessionStorage.removeItem('roommarshal:profile-token');
-      sessionStorage.removeItem('roommarshal:profile-context');
-      localStorage.setItem('roommarshal:access-event', Date.now() + ':' + Math.random());
+      sessionStorage.removeItem('eventmarshal:profile-token');
+      sessionStorage.removeItem('eventmarshal:profile-context');
+      localStorage.setItem('eventmarshal:access-event', Date.now() + ':' + Math.random());
     } catch (error) {}
     location.replace('/home#passkeys');
   };

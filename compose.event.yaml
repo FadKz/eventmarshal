@@ -6,7 +6,7 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      ROOMMARSHAL_DOMAIN: ${ROOMMARSHAL_DOMAIN:?Set ROOMMARSHAL_DOMAIN}
+      EVENTMARSHAL_DOMAIN: ${EVENTMARSHAL_DOMAIN:?Set EVENTMARSHAL_DOMAIN}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -15,19 +15,19 @@ services:
       - app
   app:
     build: .
-    image: roommarshal:1.2.0
+    image: eventmarshal:1.2.0
     restart: unless-stopped
     environment:
-      ROOMMARSHAL_HOSTED: "1"
-      ROOMMARSHAL_PUBLIC_URL: https://${ROOMMARSHAL_DOMAIN:?Set ROOMMARSHAL_DOMAIN}
-      ROOMMARSHAL_DB_BACKEND: postgres
-      ROOMMARSHAL_DATABASE_URL: ${ROOMMARSHAL_DATABASE_URL:?Set ROOMMARSHAL_DATABASE_URL}
-      ROOMMARSHAL_SECRETS_DIR: /run/secrets/roommarshal
+      EVENTMARSHAL_HOSTED: "1"
+      EVENTMARSHAL_PUBLIC_URL: https://${EVENTMARSHAL_DOMAIN:?Set EVENTMARSHAL_DOMAIN}
+      EVENTMARSHAL_DB_BACKEND: postgres
+      EVENTMARSHAL_DATABASE_URL: ${EVENTMARSHAL_DATABASE_URL:?Set EVENTMARSHAL_DATABASE_URL}
+      EVENTMARSHAL_SECRETS_DIR: /run/secrets/eventmarshal
       # Caddy sets X-Forwarded-For to the visitor's address; sign-in limits count per visitor.
-      ROOMMARSHAL_CLIENT_IP_HEADER: X-Forwarded-For
+      EVENTMARSHAL_CLIENT_IP_HEADER: X-Forwarded-For
     volumes:
-      - roommarshal_data:/data
-      - ${ROOMMARSHAL_SECRETS_PATH:?Set ROOMMARSHAL_SECRETS_PATH}:/run/secrets/roommarshal:ro
+      - eventmarshal_data:/data
+      - ${EVENTMARSHAL_SECRETS_PATH:?Set EVENTMARSHAL_SECRETS_PATH}:/run/secrets/eventmarshal:ro
     depends_on:
       db:
         condition: service_healthy
@@ -35,23 +35,23 @@ services:
     image: postgres:17.6-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: roommarshal
-      POSTGRES_USER: roommarshal
+      POSTGRES_DB: eventmarshal
+      POSTGRES_USER: eventmarshal
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U roommarshal -d roommarshal"]
+      test: ["CMD-SHELL", "pg_isready -U eventmarshal -d eventmarshal"]
       interval: 5s
       timeout: 3s
       retries: 20
 volumes:
   postgres_data:
-  roommarshal_data:
+  eventmarshal_data:
   caddy_data:
   caddy_config:
 secrets:
   postgres_password:
-    file: ${ROOMMARSHAL_DB_SECRET_PATH:?Set ROOMMARSHAL_DB_SECRET_PATH}
+    file: ${EVENTMARSHAL_DB_SECRET_PATH:?Set EVENTMARSHAL_DB_SECRET_PATH}

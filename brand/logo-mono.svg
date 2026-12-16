@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
-  <title id="title">RoomMarshal monochrome mark</title>
+  <title id="title">EventMarshal monochrome mark</title>
   <rect width="128" height="128" rx="30" fill="#07111F"/>
-  <path fill-rule="evenodd" d="M30 26h40c17 0 28 10 28 25 0 12-7 20-18 23l23 28H81L61 76H48v26H30V26Zm18 16v19h21c7 0 11-4 11-9.5S76 42 69 42H48Z" fill="#FFFFFF"/>
-  <path d="M18 90h20l8-10 12 22 11-27 12 20 9-5h20" fill="none" stroke="#07111F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M34 26h62v16H52v44h44v16H34V26Z" fill="#FFFFFF"/>
+  <path d="M18 64h20l8-10 12 22 11-27 12 20 9-5h20" fill="none" stroke="#07111F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -1,6 +1,6 @@
-"""The one public address RoomMarshal is reached at, and the HTTPS rule around it.
+"""The one public address EventMarshal is reached at, and the HTTPS rule around it.
 
-Every device other than the computer running RoomMarshal must use HTTPS: passkeys
+Every device other than the computer running EventMarshal must use HTTPS: passkeys
 only work in a secure context, and sign-in links and QR codes must never send
 people to a plain-HTTP address on a shared network. Plain HTTP stays available
 on the loopback interface for development and for the computer running a local
@@ -12,11 +12,11 @@ import re
 from urllib.parse import urlsplit
 
 LOOPBACK_NAMES = frozenset({'localhost'})
-HTTPS_REQUIRED = ('ROOMMARSHAL_PUBLIC_URL must be a complete https:// address, such as https://event.example.com. '
+HTTPS_REQUIRED = ('EVENTMARSHAL_PUBLIC_URL must be a complete https:// address, such as https://event.example.com. '
                   'Plain http:// is only accepted for localhost.')
-HOSTED_NEEDS_ADDRESS = 'Hosted mode needs ROOMMARSHAL_PUBLIC_URL set to the https:// address people open.'
-INSECURE_MESSAGE = ('RoomMarshal needs HTTPS on other devices. Open it on this computer at http://localhost, '
-                    'or set ROOMMARSHAL_PUBLIC_URL to an https:// address served by a TLS proxy and use that address.')
+HOSTED_NEEDS_ADDRESS = 'Hosted mode needs EVENTMARSHAL_PUBLIC_URL set to the https:// address people open.'
+INSECURE_MESSAGE = ('EventMarshal needs HTTPS on other devices. Open it on this computer at http://localhost, '
+                    'or set EVENTMARSHAL_PUBLIC_URL to an https:// address served by a TLS proxy and use that address.')
 
 
 def is_loopback(hostname):
@@ -57,9 +57,9 @@ def validate(value):
 
 
 def configured(environment=None):
-    """The validated ROOMMARSHAL_PUBLIC_URL, or '' when it is not set."""
+    """The validated EVENTMARSHAL_PUBLIC_URL, or '' when it is not set."""
     values = os.environ if environment is None else environment
-    value = str(values.get('ROOMMARSHAL_PUBLIC_URL', '') or '').strip()
+    value = str(values.get('EVENTMARSHAL_PUBLIC_URL', '') or '').strip()
     return validate(value) if value else ''
 
 

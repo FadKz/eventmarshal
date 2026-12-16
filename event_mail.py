@@ -1,10 +1,10 @@
 """Explicit Admin mail: durable duplicate protection and verified SMTP TLS.
 
 Call migrate once at startup before serving requests. Two transports, chosen by
-ROOMMARSHAL_SMTP_TRANSPORT:
+EVENTMARSHAL_SMTP_TRANSPORT:
 
 - relay (default): a Unix-socket relay carries SMTP with mandatory STARTTLS to
-  the fixed provider in ROOMMARSHAL_SMTP_HOST.
+  the fixed provider in EVENTMARSHAL_SMTP_HOST.
 - smtp: a direct connection to any SMTP provider on port 587 or 2525 (mandatory
   STARTTLS) or 465 (implicit TLS). Certificates and hostnames are always verified,
   and the client always authenticates.
@@ -40,9 +40,9 @@ ROLE_LABELS = {'guest': 'Guest', 'participant': 'Participant', 'judge': 'Judge',
                'desk': 'Organizer and Scoring Desk', 'organizer':'Organizer','scoring':'Scoring Desk', 'admin': 'Admin', 'registration': 'Registration'}
 SHARE_EXPIRED = 'This password-sharing window is no longer valid. Generate or reset the password and try again.'
 NO_SIGN_IN_ADDRESS = ('Sign-in details cannot be emailed until the event address is set. '
-                      'Set ROOMMARSHAL_PUBLIC_URL to a complete https:// address and restart.')
-SENDER = os.environ.get('ROOMMARSHAL_MAIL_SENDER', 'noreply@example.com')
-SMTP_HOST = os.environ.get('ROOMMARSHAL_SMTP_HOST', 'smtp.example.com')
+                      'Set EVENTMARSHAL_PUBLIC_URL to a complete https:// address and restart.')
+SENDER = os.environ.get('EVENTMARSHAL_MAIL_SENDER', 'noreply@example.com')
+SMTP_HOST = os.environ.get('EVENTMARSHAL_SMTP_HOST', 'smtp.example.com')
 SMTP_SOCKET = '/run/notifications/smtp.sock'
 STARTTLS_PORTS = (587, 2525)
 IMPLICIT_TLS_PORTS = (465,)
@@ -61,7 +61,7 @@ class SocketSMTP(smtplib.SMTP):
 
     def __init__(self) -> None:
         super().__init__(host=SMTP_HOST, port=587, timeout=12,
-                         local_hostname=os.environ.get('ROOMMARSHAL_MAIL_HELO', 'event.example.com'))
+                         local_hostname=os.environ.get('EVENTMARSHAL_MAIL_HELO', 'event.example.com'))
 
     def _get_socket(self, host: str, port: int, timeout: float) -> socket.socket:
         if host != SMTP_HOST or port != 587:
@@ -86,15 +86,15 @@ class DirectSMTPS(smtplib.SMTP_SSL):
 
 def transport() -> dict | None:
     """The configured transport, or None when the settings are incomplete or unsafe."""
-    mode = os.environ.get('ROOMMARSHAL_SMTP_TRANSPORT', 'relay').strip().lower() or 'relay'
-    helo = os.environ.get('ROOMMARSHAL_MAIL_HELO', 'event.example.com')
+    mode = os.environ.get('EVENTMARSHAL_SMTP_TRANSPORT', 'relay').strip().lower() or 'relay'
+    helo = os.environ.get('EVENTMARSHAL_MAIL_HELO', 'event.example.com')
     if mode == 'relay':
         return {'mode': 'relay', 'host': SMTP_HOST, 'port': 587, 'tls': 'starttls', 'username': SENDER, 'helo': helo}
     if mode != 'smtp':
         return None
-    host = os.environ.get('ROOMMARSHAL_SMTP_HOST', '').strip().lower()
-    port = os.environ.get('ROOMMARSHAL_SMTP_PORT', '587').strip()
-    username = os.environ.get('ROOMMARSHAL_SMTP_USERNAME', '').strip() or SENDER
+    host = os.environ.get('EVENTMARSHAL_SMTP_HOST', '').strip().lower()
+    port = os.environ.get('EVENTMARSHAL_SMTP_PORT', '587').strip()
+    username = os.environ.get('EVENTMARSHAL_SMTP_USERNAME', '').strip() or SENDER
     if not HOSTNAME.fullmatch(host) or not port.isascii() or not port.isdigit():
         return None
     port = int(port)
@@ -250,7 +250,7 @@ def credential_message(s: Any, credential: dict, password: str) -> tuple[str, st
     roles=event_access.event_roles.grants(s,credential.get('account_id') or credential['id'])
     label = ' '.join(credential['label'].splitlines())
     names=[ROLE_LABELS[g['role']] for g in roles]
-    lines = ['RoomMarshal event access', '', 'For: ' + label, 'Role: ' + ', '.join(names)]
+    lines = ['EventMarshal event access', '', 'For: ' + label, 'Role: ' + ', '.join(names)]
     judge=next((g for g in roles if g['role']=='judge'),None)
     person=next((g for g in roles if g['role']=='participant'),None)
     if judge:lines.append('Assigned station: ' + str(judge['station']))
@@ -262,16 +262,16 @@ def credential_message(s: Any, credential: dict, password: str) -> tuple[str, st
     sign_in = sign_in_url() + ('?access=registration' if credential['role'] == 'registration' else '')
     lines.extend(['', 'Sign in: ' + sign_in, 'Enter this password to open your assigned dashboards:',
                   password, '', 'Keep this password private. If access has been reset, ask the event Admin for a new password.'])
-    return 'Your RoomMarshal sign-in details', '\n'.join(lines)
+    return 'Your EventMarshal sign-in details', '\n'.join(lines)
 
 
 def secret_path() -> Path:
-    return Path(os.environ.get('ROOMMARSHAL_SECRETS_DIR', '/run/secrets')) / 'ROOMMARSHAL_SMTP_PASSWORD'
+    return Path(os.environ.get('EVENTMARSHAL_SECRETS_DIR', '/run/secrets')) / 'EVENTMARSHAL_SMTP_PASSWORD'
 
 
 def configured() -> bool:
     settings = transport()
-    if os.environ.get('ROOMMARSHAL_SMTP_ENABLED') != '1' or settings is None or not secret_path().is_file():
+    if os.environ.get('EVENTMARSHAL_SMTP_ENABLED') != '1' or settings is None or not secret_path().is_file():
         return False
     return settings['mode'] != 'relay' or Path(SMTP_SOCKET).is_socket()
 
@@ -381,11 +381,11 @@ def deliver(key: str, recipient: str, subject: str, message: str, password: str)
     sending = False
     try:
         mail = EmailMessage(policy=SMTP)
-        mail['From'] = 'RoomMarshal <' + SENDER + '>'
+        mail['From'] = 'EventMarshal <' + SENDER + '>'
         mail['To'] = recipient
         mail['Subject'] = subject
         mail['Date'] = formatdate(localtime=False)
-        mail['Message-ID'] = '<' + key + '@' + os.environ.get('ROOMMARSHAL_MAIL_ID_DOMAIN', 'example.com') + '>'
+        mail['Message-ID'] = '<' + key + '@' + os.environ.get('EVENTMARSHAL_MAIL_ID_DOMAIN', 'example.com') + '>'
         mail.set_content(message, cte='quoted-printable')
         encoded = mail.as_bytes()
         client = authenticated_client(password)
@@ -566,7 +566,7 @@ def submit_delivery(s: Any, ident: dict, key: str, recipient: str, subject: str,
 
 
 def send_system(s: Any, recipient: str, subject: str, message: str) -> str:
-    """Send a sign-in message (invite, sign-in code, notice) on behalf of RoomMarshal itself.
+    """Send a sign-in message (invite, sign-in code, notice) on behalf of EventMarshal itself.
 
     These are part of signing in, so they are sent in Live and Rehearsal alike. They
     count towards the same daily and per-minute limits as Admin messages. Returns the

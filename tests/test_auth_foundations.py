@@ -31,10 +31,10 @@ class PublicAddress(unittest.TestCase):
 
     def test_startup_refuses_plain_http_and_hosted_without_an_address(self):
         with self.assertRaisesRegex(RuntimeError, 'https://'):
-            public_origin.startup_check(False, {'ROOMMARSHAL_PUBLIC_URL': 'http://192.168.1.20:8080'})
+            public_origin.startup_check(False, {'EVENTMARSHAL_PUBLIC_URL': 'http://192.168.1.20:8080'})
         with self.assertRaisesRegex(RuntimeError, 'Hosted mode'):
             public_origin.startup_check(True, {})
-        self.assertEqual(public_origin.startup_check(True, {'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com/'}), 'https://event.example.com')
+        self.assertEqual(public_origin.startup_check(True, {'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com/'}), 'https://event.example.com')
         self.assertEqual(public_origin.startup_check(False, {}), '')
 
     def test_local_kit_serves_loopback_and_its_https_address_only(self):
@@ -43,7 +43,7 @@ class PublicAddress(unittest.TestCase):
             self.assertTrue(allowed(host, False, {}), host)
         for host in ('192.168.1.20:8080', 'event-laptop.local', 'event.example.com', '', 'bad host', 'a@localhost'):
             self.assertFalse(allowed(host, False, {}), host)
-        address = {'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com'}
+        address = {'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com'}
         self.assertTrue(allowed('event.example.com', False, address))
         self.assertFalse(allowed('192.168.1.20:8080', False, address))
         self.assertTrue(allowed('anything.example.org', True, {}))
@@ -51,9 +51,9 @@ class PublicAddress(unittest.TestCase):
 
 class PlainHttpRequests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '0'})
+        env = patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '0'})
         env.start(); self.addCleanup(env.stop)
-        os.environ.pop('ROOMMARSHAL_PUBLIC_URL', None)
+        os.environ.pop('EVENTMARSHAL_PUBLIC_URL', None)
 
     def get(self, host, method='GET'):
         return request(method, '/api/info', {} if method == 'POST' else None, headers={'Host': host})
@@ -68,7 +68,7 @@ class PlainHttpRequests(unittest.TestCase):
         self.assertNotEqual(self.get('localhost:8080')[0], 421)
 
     def test_other_devices_are_sent_to_the_https_address(self):
-        os.environ['ROOMMARSHAL_PUBLIC_URL'] = 'https://event.example.com'
+        os.environ['EVENTMARSHAL_PUBLIC_URL'] = 'https://event.example.com'
         status, _, headers = self.get('192.168.1.20:8080')
         self.assertEqual(status, 308)
         self.assertEqual(headers['location'], ['https://event.example.com/api/info'])
@@ -87,7 +87,7 @@ class SharedSignInState(unittest.TestCase):
         self.path = str(Path(S.DATA) / 'db')
         S.DB = S.open_db(self.path)
         S.CONTENT = S.bundled_content(); S.FAILS.clear()
-        env = patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '1', 'ROOMMARSHAL_GATEWAY_ENABLED': '0'})
+        env = patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1', 'EVENTMARSHAL_GATEWAY_ENABLED': '0'})
         env.start(); self.addCleanup(env.stop)
 
     def restore(self):
@@ -172,7 +172,7 @@ class SharedSignInState(unittest.TestCase):
         self.assertEqual(auth_store.peek_challenge(S, S.DB, 'email.link', token, subject='renée'), {'ok': True})
 
     def test_hosted_requests_forwarded_over_plain_http_are_sent_to_https(self):
-        with patch.dict(os.environ, {'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com'}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com'}):
             status, _, headers = request('GET', '/admin', headers={'X-Forwarded-Proto': 'http'})
             self.assertEqual((status, headers['location']), (308, ['https://event.example.com/admin']))
             self.assertNotIn(request('GET', '/admin', headers={'X-Forwarded-Proto': 'https'})[0], (308, 421))

@@ -41,9 +41,9 @@ class Registration(unittest.TestCase):
     def qr_from(self, host, status, public_url=None):
         body = {'action': 'qr', 'revision': self.snapshot()['revision'], 'pair': 1, 'member': 1}
         with patch.dict(os.environ):
-            os.environ.pop('ROOMMARSHAL_PUBLIC_URL', None)
+            os.environ.pop('EVENTMARSHAL_PUBLIC_URL', None)
             if public_url:
-                os.environ['ROOMMARSHAL_PUBLIC_URL'] = public_url
+                os.environ['EVENTMARSHAL_PUBLIC_URL'] = public_url
             return self.f.post(PATH, body, cookie=self.desk, status=status, headers={'Host': host})[0]
 
     def test_qr_points_at_the_configured_event_address(self):
@@ -52,7 +52,7 @@ class Registration(unittest.TestCase):
 
     def test_qr_is_refused_without_an_event_address_instead_of_using_a_placeholder(self):
         refused = self.qr_from('event.example.com', 409)
-        self.assertIn('ROOMMARSHAL_PUBLIC_URL', refused['error'])
+        self.assertIn('EVENTMARSHAL_PUBLIC_URL', refused['error'])
         self.assertNotIn('link', refused)
         member = next(row for row in self.snapshot()['teams'] if row['pair'] == 1)['members'][0]
         self.assertFalse(member['has_password'], 'a refused QR must not issue access')
@@ -62,7 +62,7 @@ class Registration(unittest.TestCase):
     def test_join_address_rules(self):
         local, hosted = SimpleNamespace(hosted=lambda: False), SimpleNamespace(hosted=lambda: True)
         with patch.dict(os.environ):
-            os.environ.pop('ROOMMARSHAL_PUBLIC_URL', None)
+            os.environ.pop('EVENTMARSHAL_PUBLIC_URL', None)
             origin = registration_desk.join_origin
             # The desk on the event laptop itself keeps working as before.
             self.assertEqual(origin(hosted, 'localhost:8080'), 'http://localhost:8080')
@@ -71,14 +71,14 @@ class Registration(unittest.TestCase):
             # plain HTTP on a venue network is not offered, and nothing is guessed.
             for host in ('192.168.1.20:8080', '10.0.0.7', '172.20.4.9:8080', '169.254.10.2:8080', 'event-laptop.local:8080',
                          'event.example.com', '203.0.113.9:8080', '8.8.8.8', 'evil.example.org', '', 'bad host', '192.168.1.20:99999',
-                         '134744072:8080', '0x8080808', '0', 'roommarshal:8080', 'event-laptop', '192.168.1.20.example.org', '.local'):
+                         '134744072:8080', '0x8080808', '0', 'eventmarshal:8080', 'event-laptop', '192.168.1.20.example.org', '.local'):
                 with self.assertRaises(registration_desk.Conflict, msg=host):
                     origin(local, host)
             # A hosted deployment must state its address.
             for host in ('192.168.1.20:8080', 'event.example.com'):
                 with self.assertRaises(registration_desk.Conflict, msg=host):
                     origin(hosted, host)
-            os.environ['ROOMMARSHAL_PUBLIC_URL'] = 'https://event.example.com/'
+            os.environ['EVENTMARSHAL_PUBLIC_URL'] = 'https://event.example.com/'
             self.assertEqual(origin(hosted, 'event.example.com'), 'https://event.example.com')
             self.assertEqual(origin(local, '192.168.1.20:8080'), 'https://event.example.com')
             # A configured address must be a complete web address.
@@ -87,19 +87,19 @@ class Registration(unittest.TestCase):
                           'https://user:secret@event.example.com', 'https://event.example.com:99999',
                           'https://event.example.com:abc', 'https://event .example.com', 'https://event.example.com\nx',
                           'https://event.example.com#', 'https://event.example.com?', 'https://event.example.com/#'):
-                os.environ['ROOMMARSHAL_PUBLIC_URL'] = value
+                os.environ['EVENTMARSHAL_PUBLIC_URL'] = value
                 with self.assertRaises(registration_desk.Conflict, msg=value):
                     origin(hosted, 'event.example.com')
             # Plain HTTP is refused for any address other than this computer.
             for value in ('http://192.168.1.20:8080', 'http://event.example.com', 'http://event-laptop.local'):
-                os.environ['ROOMMARSHAL_PUBLIC_URL'] = value
+                os.environ['EVENTMARSHAL_PUBLIC_URL'] = value
                 with self.assertRaises(registration_desk.Conflict, msg=value):
                     origin(local, 'event-laptop')
-            os.environ['ROOMMARSHAL_PUBLIC_URL'] = 'http://localhost:8080'
+            os.environ['EVENTMARSHAL_PUBLIC_URL'] = 'http://localhost:8080'
             self.assertEqual(origin(local, 'event-laptop'), 'http://localhost:8080')
-            os.environ['ROOMMARSHAL_PUBLIC_URL'] = 'https://event.example.com:8443/desk/'
+            os.environ['EVENTMARSHAL_PUBLIC_URL'] = 'https://event.example.com:8443/desk/'
             self.assertEqual(origin(hosted, 'event.example.com'), 'https://event.example.com:8443/desk')
-            os.environ.pop('ROOMMARSHAL_PUBLIC_URL')
+            os.environ.pop('EVENTMARSHAL_PUBLIC_URL')
             self.assertEqual(origin(local, 'LOCALHOST:8080'), 'http://LOCALHOST:8080')
 
     def test_qr_uses_one_time_token_and_preserves_existing_password(self):

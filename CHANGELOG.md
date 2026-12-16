@@ -2,30 +2,30 @@
 
 ## Unreleased
 
-- KevenOS is now RoomMarshal, everywhere. Every page, email, notification, API and MCP
-  title, document, logo and the website use the new name, with a new R signal mark and
-  regenerated PNG exports and app icon. The website moves to `roommarshal.hostme.fyi`.
-  Settings are now `ROOMMARSHAL_*` (the `KEVENOS_*` names are no longer read), the
-  Docker volume is `roommarshal_data`, the event database and user are `roommarshal`,
+- KevenOS is now EventMarshal (briefly RoomMarshal), everywhere. Every page, email, notification, API and MCP
+  title, document, logo and the website use the new name, with a new E signal mark and
+  regenerated PNG exports and app icon. The website moves to `eventmarshal.hostme.fyi`.
+  Settings are now `EVENTMARSHAL_*` (the `KEVENOS_*` names are no longer read), the
+  Docker volume is `eventmarshal_data`, the event database and user are `eventmarshal`,
   schema prefixes, browser storage keys, the agent token audience, the MCP server name
-  and `roommarshal://` resource URIs, image tags, release archives and exported file
-  names all use `roommarshal`. Existing installs must rename their settings and start
-  with fresh data. The repository is `FadKz/roommarshal`, and the demo runs at
-  `demo-roommarshal.hostme.fyi` from the `roommarshal-demo` Vercel project.
+  and `eventmarshal://` resource URIs, image tags, release archives and exported file
+  names all use `eventmarshal`. Existing installs must rename their settings and start
+  with fresh data. The repository is `FadKz/eventmarshal`, and the demo runs at
+  `demo-eventmarshal.hostme.fyi` from the `eventmarshal-demo` Vercel project.
 - Admin account changes now answer only after they are saved, so another instance
   serving the next request always sees them.
-- Vercel event mode: `ROOMMARSHAL_VERCEL_MODE=event` runs a real event from the same
-  Vercel image. It requires its own `https://` domain in `ROOMMARSHAL_PUBLIC_URL` and a
+- Vercel event mode: `EVENTMARSHAL_VERCEL_MODE=event` runs a real event from the same
+  Vercel image. It requires its own `https://` domain in `EVENTMARSHAL_PUBLIC_URL` and a
   PostgreSQL or Supabase database, keeps Live across cold starts, has no role-named
   passwords, passes mail (`smtp` transport) and single sign-on secrets through, and
-  builds Production only. It requires `ROOMMARSHAL_ADMIN_EMAIL`, and the demo refuses to
+  builds Production only. It requires `EVENTMARSHAL_ADMIN_EMAIL`, and the demo refuses to
   start with real-event settings, so a forgotten mode fails instead of running a demo.
   Setup steps for people and agents are in `docs/VERCEL-EVENT.md`.
   `tools/qualify_postgres.py` now runs the demo's data in event mode and checks that
   demo logins are refused and that the event stays Live after a cold start.
 - Role-named demo logins left in a database are turned off, with their sessions, at
-  any start without `ROOMMARSHAL_DEMO_ROLE_PASSWORDS=1`.
-- The Vercel demo now binds passkeys to a stable address: `ROOMMARSHAL_PUBLIC_URL` when
+  any start without `EVENTMARSHAL_DEMO_ROLE_PASSWORDS=1`.
+- The Vercel demo now binds passkeys to a stable address: `EVENTMARSHAL_PUBLIC_URL` when
   set, otherwise Vercel's production domain, never the per-deployment `VERCEL_URL`.
 
 - CI now also runs `tools/qualify_auth.py`. It starts two processes on one PostgreSQL
@@ -35,7 +35,7 @@
   `docs/SELF-HOSTING.md` gains a sign-in setup order, and `docs/VERCEL-DEMO.md` says
   which sign-in methods the demo leaves off.
 - Sign-in hardening after a review of the whole sign-in system:
-  - With the Admin passkey requirement on, the `ROOMMARSHAL_PASSWORD` owner sign-in opens
+  - With the Admin passkey requirement on, the `EVENTMARSHAL_PASSWORD` owner sign-in opens
     Admin only until some Admin has a passkey.
   - On a named install, setup is complete as soon as any Admin saves a passkey.
   - Pending invites and email codes stop working when an account becomes Admin or its
@@ -48,14 +48,14 @@
     withdrawn.
   - Password sign-in does the same hashing work whether or not the password exists.
   - Concurrent passkey removals cannot leave an Admin with none.
-  - New `ROOMMARSHAL_CLIENT_IP_HEADER` makes sign-in limits count the visitor behind a reverse
+  - New `EVENTMARSHAL_CLIENT_IP_HEADER` makes sign-in limits count the visitor behind a reverse
     proxy. The event Compose file and the Vercel demo set it to `X-Forwarded-For`.
 
 - Optional single sign-on with Google, Microsoft Entra ID (one tenant) and Authentik
   (OpenID Connect, code flow with PKCE). There is no self-registration: a provider account
   signs in only once it is linked, from Home or on a first sign-in through an email
   address an Admin saved and the provider vouches for. Admin can see and remove links.
-  `ROOMMARSHAL_SSO_REQUIRED=1` turns off password and email-code sign-in for staff. Single
+  `EVENTMARSHAL_SSO_REQUIRED=1` turns off password and email-code sign-in for staff. Single
   sign-on never replaces the Admin passkey. See `docs/SSO.md`. New dependency: `joserfc`.
 
 - Staff and judge passwords are now a fallback that only the person knows. Admin no
@@ -66,13 +66,13 @@
   Participant QR codes and passwords, the Guest password and the demo sign-ins are
   unchanged. See `docs/INVITES.md`.
 
-- Name the first Admin with `ROOMMARSHAL_ADMIN_EMAIL` (and `ROOMMARSHAL_ADMIN_NAME`). Until an
+- Name the first Admin with `EVENTMARSHAL_ADMIN_EMAIL` (and `EVENTMARSHAL_ADMIN_NAME`). Until an
   Admin has a passkey, each start prints a 30-minute setup link (emailed with a code
   when mail is configured) that leads to saving a passkey. Naming the first Admin turns
   the Admin passkey requirement on by default.
-- Recover Admin access without losing data: set `ROOMMARSHAL_ADMIN_RECOVERY` to a new value
+- Recover Admin access without losing data: set `EVENTMARSHAL_ADMIN_RECOVERY` to a new value
   and redeploy for a fresh setup link. Each value works once.
-- In hosted mode with a named first Admin, the `ROOMMARSHAL_PASSWORD` owner sign-in stops
+- In hosted mode with a named first Admin, the `EVENTMARSHAL_PASSWORD` owner sign-in stops
   working once setup is complete, and existing owner sessions end. Older installs and
   the public demo keep it. See `docs/ADMIN-SETUP.md`.
 
@@ -88,17 +88,17 @@
 
 - Sign in with a passkey. People add, rename and remove passkeys on Home and use
   "Sign in with a passkey" on the sign-in page. Once an account has a passkey, only
-  a passkey sign-in can change its passkeys. `ROOMMARSHAL_ADMIN_PASSKEY_REQUIRED=1`
+  a passkey sign-in can change its passkeys. `EVENTMARSHAL_ADMIN_PASSKEY_REQUIRED=1`
   limits the Admin dashboard to passkey sessions. Hosted mode only; see
   `docs/PASSKEYS.md`. New dependency: `webauthn`.
 
-- Send email through any SMTP provider: `ROOMMARSHAL_SMTP_TRANSPORT=smtp` with a
+- Send email through any SMTP provider: `EVENTMARSHAL_SMTP_TRANSPORT=smtp` with a
   host, port 587 or 2525 (STARTTLS required) or 465 (implicit TLS), and an
   optional login name. Certificates are always verified and the client always
   authenticates. The Unix-socket relay remains the default. See `docs/MAIL.md`.
 
-- Require HTTPS for every device other than the computer running RoomMarshal.
-  `ROOMMARSHAL_PUBLIC_URL` must be an `https://` address (plain `http://` only for
+- Require HTTPS for every device other than the computer running EventMarshal.
+  `EVENTMARSHAL_PUBLIC_URL` must be an `https://` address (plain `http://` only for
   localhost), hosted mode refuses to start without one, and a local kit without
   one answers only on localhost. Sign-in QR codes no longer use a private-network
   `http://` address. Venue setups are described in `docs/HTTPS.md`.
@@ -109,7 +109,7 @@
   ahead of passkeys, email sign-in and SSO. Database schema 15.
 
 - Fix a repeated Start on a running judge clock discarding the time already run.
-- Fix sign-in QR codes pointing at a placeholder address when `ROOMMARSHAL_PUBLIC_URL`
+- Fix sign-in QR codes pointing at a placeholder address when `EVENTMARSHAL_PUBLIC_URL`
   is unset: a local desk on a private network address now uses that address, and
   every other case is declined with instructions instead of issuing an unusable code.
 - Fix intermittent failed requests under concurrent load by reading the shared
@@ -126,7 +126,7 @@
 - Fix `run.sh` building an image tagged 1.0.0; it now uses the packaged version,
   and the release check also covers `compose.event.yaml`.
 - Fix emailed sign-in details pointing at a placeholder address when
-  `ROOMMARSHAL_PUBLIC_URL` is unset or incomplete: sharing is declined with
+  `EVENTMARSHAL_PUBLIC_URL` is unset or incomplete: sharing is declined with
   instructions and nothing is sent.
 - Correct the agent guide: how to enable agent access, the HTTP API address and
   how to start the MCP server.
@@ -177,8 +177,8 @@
 
 ## 1.0.0 — 2026-11-18
 
-- First public RoomMarshal release.
+- First public EventMarshal release.
 - Rebrand the reusable event operations platform and synthetic demonstration data.
-- Add the RoomMarshal visual identity, launch site and public CI workflow.
+- Add the EventMarshal visual identity, launch site and public CI workflow.
 - Retain role-based access, rehearsal isolation, registration, participant tools,
   judging, live display, quiz, notification, API and MCP capabilities.

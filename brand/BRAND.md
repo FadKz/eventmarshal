@@ -1,12 +1,12 @@
-# RoomMarshal brand
+# EventMarshal brand
 
-RoomMarshal is **the event-day operating system**. The identity should feel calm
+EventMarshal is **the event-day operating system**. The identity should feel calm
 under pressure, precise enough for operators and welcoming enough for guests.
 
 ## Logo
 
-The R signal mark combines two ideas: the R of RoomMarshal standing firm over
-the room, and a live pulse running beneath it. Use the horizontal lockup when space permits and the mark alone for
+The E signal mark is the E of EventMarshal with a live pulse as its middle
+stroke: a steady frame around the event and the heartbeat running through it. Use the horizontal lockup when space permits and the mark alone for
 icons. Keep clear space equal to one quarter of the mark width. Do not rotate,
 recolour individual paths, add shadows or place the mark on a busy image.
 
@@ -26,10 +26,10 @@ recolour individual paths, add shadows or place the mark on a busy image.
 
 Use Inter when available and the system sans-serif stack otherwise. Headlines
 are short and direct. Product copy favors verbs: prepare, run, respond, reveal.
-Avoid hype and ticketing language; RoomMarshal coordinates the live experience.
+Avoid hype and ticketing language; EventMarshal coordinates the live experience.
 
 ## Naming
 
-Write **RoomMarshal** as one word with a capital R and M. Product areas may use
-descriptive suffixes: RoomMarshal Desk, RoomMarshal Live, RoomMarshal Participant and
-RoomMarshal Agent API.
+Write **EventMarshal** as one word with a capital E and M. Product areas may use
+descriptive suffixes: EventMarshal Desk, EventMarshal Live, EventMarshal Participant and
+EventMarshal Agent API.

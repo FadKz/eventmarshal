@@ -1,5 +1,5 @@
 // Passkey (WebAuthn) helpers. The server sends standard PublicKeyCredential JSON options.
-RM.passkeys = {
+EM.passkeys = {
   get supported() { return !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext); },
   bytes(value) {
     const text = atob(String(value).replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(String(value).length / 4) * 4, '='));
@@ -40,15 +40,15 @@ RM.passkeys = {
     return error?.status ? error.message : 'Cannot reach the event. Try again.';
   },
   async signIn() {
-    const start = await RM.api('/api/access/passkeys/login/options', {body: {}});
+    const start = await EM.api('/api/access/passkeys/login/options', {body: {}});
     const credential = await navigator.credentials.get({publicKey: this.requestOptions(start.publicKey)});
-    return RM.api('/api/access/passkeys/login', {body: {ceremony: start.ceremony, credential: this.serialize(credential)}});
+    return EM.api('/api/access/passkeys/login', {body: {ceremony: start.ceremony, credential: this.serialize(credential)}});
   },
   async add(label) {
-    const start = await RM.api('/api/access/passkeys/register/options', {body: {}});
+    const start = await EM.api('/api/access/passkeys/register/options', {body: {}});
     const credential = await navigator.credentials.create({publicKey: this.creationOptions(start.publicKey)});
-    return RM.api('/api/access/passkeys/register', {body: {ceremony: start.ceremony, credential: this.serialize(credential), label}});
+    return EM.api('/api/access/passkeys/register', {body: {ceremony: start.ceremony, credential: this.serialize(credential), label}});
   },
-  list() { return RM.api('/api/access/passkeys'); },
-  manage(body) { return RM.api('/api/access/passkeys/manage', {body}); }
+  list() { return EM.api('/api/access/passkeys'); },
+  manage(body) { return EM.api('/api/access/passkeys/manage', {body}); }
 };

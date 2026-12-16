@@ -35,7 +35,7 @@ class CredentialSharing(unittest.TestCase):
             for key, value in previous.items():
                 setattr(S, key, value)
         self.addCleanup(restore)
-        self.env = patch.dict(os.environ, {'ROOMMARSHAL_HOSTED': '1', 'ROOMMARSHAL_PUBLIC_URL': 'https://event.example.com'})
+        self.env = patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1', 'EVENTMARSHAL_PUBLIC_URL': 'https://event.example.com'})
         self.env.start(); self.addCleanup(self.env.stop)
         with S.LOCK, S.DB:
             admin = A.create_credential(S, 'admin', 'Synthetic administrator')
@@ -75,18 +75,18 @@ class CredentialSharing(unittest.TestCase):
                       'https://event.example.com#', 'https://event.example.com?', 'https://event.example.com/#'):
             issued = self.issue()
             with patch.dict(os.environ):
-                os.environ.pop('ROOMMARSHAL_PUBLIC_URL', None)
+                os.environ.pop('EVENTMARSHAL_PUBLIC_URL', None)
                 if value is not None:
-                    os.environ['ROOMMARSHAL_PUBLIC_URL'] = value
+                    os.environ['EVENTMARSHAL_PUBLIC_URL'] = value
                 code, response = self.post(self.payload(issued))
             self.assertEqual(code, 409, '%r: %r' % (value, response))
-            self.assertIn('ROOMMARSHAL_PUBLIC_URL', response['error'])
+            self.assertIn('EVENTMARSHAL_PUBLIC_URL', response['error'])
         self.assertEqual(self.smtp.return_value.sendmail.call_count, 0)
         self.assertEqual(S.DB.execute('SELECT count(*) FROM notifications').fetchone()[0], 0)
 
     def test_sign_in_details_use_the_configured_event_address(self):
         issued = self.issue()
-        with patch.dict(os.environ, {'ROOMMARSHAL_PUBLIC_URL': 'https://tickets.example.org/'}):
+        with patch.dict(os.environ, {'EVENTMARSHAL_PUBLIC_URL': 'https://tickets.example.org/'}):
             code, response = self.post(self.payload(issued))
         self.assertEqual(code, 200, response)
         raw = self.smtp.return_value.sendmail.call_args.args[2]

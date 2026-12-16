@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Qualify two RoomMarshal processes against one PostgreSQL/Supabase database."""
+"""Qualify two EventMarshal processes against one PostgreSQL/Supabase database."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def wait_ready(port: int) -> str:
         except (ConnectionError, OSError, json.JSONDecodeError):
             pass
         time.sleep(0.2)
-    raise RuntimeError(f"RoomMarshal process on port {port} did not become healthy.")
+    raise RuntimeError(f"EventMarshal process on port {port} did not become healthy.")
 
 
 def real_columns(database_url: str, schemas) -> list:
@@ -159,18 +159,18 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
     def start(name: str, port: int):
         environment = os.environ.copy()
         environment.update({
-            "ROOMMARSHAL_VERCEL_MODE": "event",
+            "EVENTMARSHAL_VERCEL_MODE": "event",
             "VERCEL_ENV": "production",
-            "ROOMMARSHAL_DB_BACKEND": os.environ.get("ROOMMARSHAL_TEST_DB_BACKEND", "postgres"),
-            "ROOMMARSHAL_DATABASE_URL": database_url,
-            "ROOMMARSHAL_DB_SCHEMA_PREFIX": prefix,
-            "ROOMMARSHAL_PASSWORD": "synthetic-owner-password",
-            "ROOMMARSHAL_GUEST_PASSWORD": "synthetic-guest-password",
-            "ROOMMARSHAL_VIEW_KEY": "qualification",
-            "ROOMMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
-            "ROOMMARSHAL_DEMO_SCRATCH": str(Path(folder) / name),
-            "ROOMMARSHAL_PUBLIC_URL": f"https://127.0.0.1:{port}",
-            "ROOMMARSHAL_ADMIN_EMAIL": "owner@qualify.test",
+            "EVENTMARSHAL_DB_BACKEND": os.environ.get("EVENTMARSHAL_TEST_DB_BACKEND", "postgres"),
+            "EVENTMARSHAL_DATABASE_URL": database_url,
+            "EVENTMARSHAL_DB_SCHEMA_PREFIX": prefix,
+            "EVENTMARSHAL_PASSWORD": "synthetic-owner-password",
+            "EVENTMARSHAL_GUEST_PASSWORD": "synthetic-guest-password",
+            "EVENTMARSHAL_VIEW_KEY": "qualification",
+            "EVENTMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
+            "EVENTMARSHAL_DEMO_SCRATCH": str(Path(folder) / name),
+            "EVENTMARSHAL_PUBLIC_URL": f"https://127.0.0.1:{port}",
+            "EVENTMARSHAL_ADMIN_EMAIL": "owner@qualify.test",
             "PORT": str(port),
         })
         return subprocess.Popen([sys.executable, str(ROOT / "tools" / "vercel_entrypoint.py")], cwd=ROOT,
@@ -204,27 +204,27 @@ def qualify_event_mode(database_url: str, prefix: str, folder: str) -> None:
 
 
 def main() -> int:
-    database_url = os.environ.get("ROOMMARSHAL_TEST_DATABASE_URL", "")
+    database_url = os.environ.get("EVENTMARSHAL_TEST_DATABASE_URL", "")
     if not database_url:
-        print("ROOMMARSHAL_TEST_DATABASE_URL is required.", file=sys.stderr)
+        print("EVENTMARSHAL_TEST_DATABASE_URL is required.", file=sys.stderr)
         return 2
-    prefix = os.environ.get("ROOMMARSHAL_TEST_SCHEMA_PREFIX", "roommarshal_ci")
+    prefix = os.environ.get("EVENTMARSHAL_TEST_SCHEMA_PREFIX", "eventmarshal_ci")
     qualify_storage(database_url, prefix)
     legacy_probe(database_url, prefix + "_live", create=True)
     ports = (free_port(), free_port())
     processes = []
-    with tempfile.TemporaryDirectory(prefix="roommarshal-postgres-qualification-") as folder:
+    with tempfile.TemporaryDirectory(prefix="eventmarshal-postgres-qualification-") as folder:
         for index, port in enumerate(ports):
             environment = os.environ.copy()
             environment.update({
-                "ROOMMARSHAL_DB_BACKEND": os.environ.get("ROOMMARSHAL_TEST_DB_BACKEND", "postgres"),
-                "ROOMMARSHAL_DATABASE_URL": database_url,
-                "ROOMMARSHAL_DB_SCHEMA_PREFIX": prefix,
-                "ROOMMARSHAL_PASSWORD": "admin",
-                "ROOMMARSHAL_GUEST_PASSWORD": "guest",
-                "ROOMMARSHAL_VIEW_KEY": "qualification",
-                "ROOMMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
-                "ROOMMARSHAL_DEMO_SCRATCH": str(Path(folder) / str(index)),
+                "EVENTMARSHAL_DB_BACKEND": os.environ.get("EVENTMARSHAL_TEST_DB_BACKEND", "postgres"),
+                "EVENTMARSHAL_DATABASE_URL": database_url,
+                "EVENTMARSHAL_DB_SCHEMA_PREFIX": prefix,
+                "EVENTMARSHAL_PASSWORD": "admin",
+                "EVENTMARSHAL_GUEST_PASSWORD": "guest",
+                "EVENTMARSHAL_VIEW_KEY": "qualification",
+                "EVENTMARSHAL_SESSION_SECRET": "synthetic-qualification-session-secret",
+                "EVENTMARSHAL_DEMO_SCRATCH": str(Path(folder) / str(index)),
                 "PORT": str(port),
                 "VERCEL_URL": f"127.0.0.1:{port}",
             })

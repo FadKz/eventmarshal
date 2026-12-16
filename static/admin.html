@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Event Admin | RoomMarshal</title>
+<title>Event Admin | EventMarshal</title>
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/>
@@ -63,8 +63,8 @@
 <script src="/static/agenda.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const get = path => RM.api(path, null, RM.staff.token);
-const post = (path, body = {}) => RM.api(path, {body}, RM.staff.token);
+const get = path => EM.api(path, null, EM.staff.token);
+const post = (path, body = {}) => EM.api(path, {body}, EM.staff.token);
 const TABS = {
   overview: ['Today', 'Check event readiness and open the tools you need.'],
   people: ['People & access', 'Manage role assignments, the team roster and passwords.'],
@@ -88,8 +88,8 @@ let notificationDraft = emptyNotification(), notificationAttempt = null, notific
 let notificationFeedback = '', notificationProblem = false;
 
 function showLogin(message, switching = false) {
-  RM.assistant?.unmount();
-  RM.agenda?.unmount();
+  EM.assistant?.unmount();
+  EM.agenda?.unmount();
   active = false;
   sectionKey++;
   if ($('workspace-dialog').open) $('workspace-dialog').close();
@@ -103,55 +103,55 @@ function showLogin(message, switching = false) {
   notificationProblem = false;
   $('app').hidden = true;
   $('sign-out').hidden = true;
-  RM.nav.render();
-  RM.closeHelp();
+  EM.nav.render();
+  EM.closeHelp();
   $('main').replaceChildren();
   $('err').textContent = message;
-  $('access-help').hidden = !RM.staff.hosted;
+  $('access-help').hidden = !EM.staff.hosted;
   $('signin').textContent = switching ? 'Switch accounts' : 'Sign in as Admin';
-  $('signin').hidden = !RM.staff.hosted;
-  $('local-login').hidden = RM.staff.hosted;
+  $('signin').hidden = !EM.staff.hosted;
+  $('local-login').hidden = EM.staff.hosted;
   $('login').hidden = false;
 }
 
 async function canChangeProfile() {
-  if (RM.agenda?.unresolved) { setStatus('Check the agenda update outcome before changing profiles.', true); return false; }
-  if (issuing || notificationBusy || issueMailBusy || RM.accounts?.busy || RM.agenda?.busy) { setStatus('Wait for the current request to finish.', true); return false; }
+  if (EM.agenda?.unresolved) { setStatus('Check the agenda update outcome before changing profiles.', true); return false; }
+  if (issuing || notificationBusy || issueMailBusy || EM.accounts?.busy || EM.agenda?.busy) { setStatus('Wait for the current request to finish.', true); return false; }
   if ($('issue-dialog').open && !confirm('Close the password window and change profile?')) return false;
-  if ((contentDirty || staffDirty || RDIRTY || RM.accounts?.dirty || RM.agenda?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
+  if ((contentDirty || staffDirty || RDIRTY || EM.accounts?.dirty || EM.agenda?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
   return true;
 }
 
 async function start() {
   try {
-    const session = await RM.staff.session();
+    const session = await EM.staff.session();
     if (!session.authenticated) return showLogin('');
     if (session.role !== 'admin') return showLogin('This account does not have Admin access.', true);
     [C, DS] = await Promise.all([get('/api/content'), get('/api/desk/state')]);
-    RM.stamp(DS.versions);
-    $('sign-out').hidden = RM.staff.hosted;
-    RM.profile.mount({onEnd: reason => showLogin(reason || 'Your profile changed. Sign in again.'), beforeChange: canChangeProfile});
-    $('nav').innerHTML = Object.entries(TABS).filter(([key]) => RM.staff.hosted || !['activity', 'notifications', 'profiles'].includes(key))
+    EM.stamp(DS.versions);
+    $('sign-out').hidden = EM.staff.hosted;
+    EM.profile.mount({onEnd: reason => showLogin(reason || 'Your profile changed. Sign in again.'), beforeChange: canChangeProfile});
+    $('nav').innerHTML = Object.entries(TABS).filter(([key]) => EM.staff.hosted || !['activity', 'notifications', 'profiles'].includes(key))
       .map(([key, [label]]) => '<button data-t="' + key + '">' + label + '</button>').join('');
-    $('people-nav').innerHTML = Object.entries(PEOPLE).filter(([key]) => RM.staff.hosted || key === 'roster')
+    $('people-nav').innerHTML = Object.entries(PEOPLE).filter(([key]) => EM.staff.hosted || key === 'roster')
       .map(([key, label]) => '<button class="btn ghost sm" data-person="' + key + '">' + label + '</button>').join('');
     $('login').hidden = true;
     $('app').hidden = false;
-    RM.nav.render();
+    EM.nav.render();
     active = true;
-    RM.assistant?.mount($('app'), session.role, refreshAfterAssistant);
+    EM.assistant?.mount($('app'), session.role, refreshAfterAssistant);
     select(location.hash.slice(1), false);
   } catch (e) {
-    if (!RM.staff.hosted && e.status === 401) await RM.staff.signOut();
+    if (!EM.staff.hosted && e.status === 401) await EM.staff.signOut();
     showLogin(e.message);
   }
 }
 
 async function refreshAfterAssistant() {
-  const generation = sectionKey, profileRevision = RM.profile.revision;
+  const generation = sectionKey, profileRevision = EM.profile.revision;
   try {
     const updated = await get('/api/content');
-    if (!active || generation !== sectionKey || profileRevision !== RM.profile.revision) return;
+    if (!active || generation !== sectionKey || profileRevision !== EM.profile.revision) return;
     const changed = C?.content_version !== updated.content_version;
     C = updated;
     if (changed && contentDirty) {
@@ -159,14 +159,14 @@ async function refreshAfterAssistant() {
       return;
     }
     if (changed) CT = CTDOC = null;
-    if (!contentDirty && !staffDirty && !RDIRTY && !issuing && !notificationBusy && !issueMailBusy && !RM.accounts?.busy && !RM.accounts?.dirty && !RM.agenda?.busy && !RM.agenda?.dirty) await select(tab === 'people' ? people : tab, false);
+    if (!contentDirty && !staffDirty && !RDIRTY && !issuing && !notificationBusy && !issueMailBusy && !EM.accounts?.busy && !EM.accounts?.dirty && !EM.agenda?.busy && !EM.agenda?.dirty) await select(tab === 'people' ? people : tab, false);
   } catch (error) { fail(error, generation); }
 }
 
 $('local-login').onsubmit = async e => {
   e.preventDefault();
   try {
-    await RM.staff.localLogin($('pin').value.trim());
+    await EM.staff.localLogin($('pin').value.trim());
     $('pin').value = '';
     await start();
   } catch (error) { $('err').textContent = error.message; }
@@ -175,11 +175,11 @@ $('local-login').onsubmit = async e => {
 $('sign-out').onclick = async () => {
   if (!(await canChangeProfile())) return;
   try {
-    await RM.staff.signOut();
+    await EM.staff.signOut();
     showLogin('Signed out of Event Admin.');
   } catch (e) { setStatus(e.message, true); }
 };
-RM.bindHelp($('admin-help'), () => RM.staff.token);
+EM.bindHelp($('admin-help'), () => EM.staff.token);
 
 function setStatus(message, error = false) {
   $('section-status').textContent = message;
@@ -189,7 +189,7 @@ function setStatus(message, error = false) {
 function fail(error, key = sectionKey) {
   if (!active || key !== sectionKey || error.code === 'workspace_changed') return;
   if (error.status === 401 || error.status === 403) {
-    if (!RM.staff.hosted) RM.staff.signOut();
+    if (!EM.staff.hosted) EM.staff.signOut();
     showLogin('Your Admin session ended. Sign in again.');
     return;
   }
@@ -204,19 +204,19 @@ document.addEventListener('click', e => {
 window.addEventListener('hashchange', () => { if (active && !issuing && !notificationBusy) select(location.hash.slice(1), false); });
 
 async function select(key, focus) {
-  if (RM.accounts?.busy) return;
-  const destination = RM.staff.hosted || !['accounts', 'credentials', 'access', 'activity', 'notifications', 'profiles'].includes(key) ? key : 'roster';
+  if (EM.accounts?.busy) return;
+  const destination = EM.staff.hosted || !['accounts', 'credentials', 'access', 'activity', 'notifications', 'profiles'].includes(key) ? key : 'roster';
   const nextTab = Object.hasOwn(PEOPLE, destination) ? 'people' : Object.hasOwn(TABS, destination) ? destination : 'overview';
-  const nextPeople = Object.hasOwn(PEOPLE, destination) ? destination : RM.staff.hosted ? 'accounts' : 'roster';
+  const nextPeople = Object.hasOwn(PEOPLE, destination) ? destination : EM.staff.hosted ? 'accounts' : 'roster';
   if (nextTab === tab && nextPeople === people && focus) return;
   const moving = nextTab !== tab || nextPeople !== people;
-  if (tab === 'agenda' && (RM.agenda?.busy || RM.agenda?.unresolved)) {
+  if (tab === 'agenda' && (EM.agenda?.busy || EM.agenda?.unresolved)) {
     if (!focus) history.replaceState(null, '', '#agenda');
-    if (moving) setStatus(RM.agenda.unresolved ? 'Check the agenda update outcome before leaving.' : 'Wait for the agenda request to finish.', true);
+    if (moving) setStatus(EM.agenda.unresolved ? 'Check the agenda update outcome before leaving.' : 'Wait for the agenda request to finish.', true);
     return;
   }
-  if (tab === 'agenda' && !moving && RM.agenda?.dirty) return;
-  if (moving && (staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || RM.accounts?.dirty || RM.agenda?.dirty)) {
+  if (tab === 'agenda' && !moving && EM.agenda?.dirty) return;
+  if (moving && (staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || EM.accounts?.dirty || EM.agenda?.dirty)) {
     if (!confirm('Discard unsaved changes?')) {
       if (!focus) history.replaceState(null, '', '#' + (tab === 'people' ? people : tab));
       return;
@@ -224,7 +224,7 @@ async function select(key, focus) {
     if (tab === 'content') { CT = CTDOC = null; contentDirty = false; }
     else { ROWS = null; RDIRTY = false; }
   }
-  if (tab === 'agenda') RM.agenda?.unmount();
+  if (tab === 'agenda') EM.agenda?.unmount();
   staffDirty = false;
   tab = nextTab;
   people = nextPeople;
@@ -244,7 +244,7 @@ async function select(key, focus) {
   $('main').replaceChildren();
   if (focus) {
     $('heading').focus({preventScroll: true});
-    if (RM.staff.hosted) post('/api/activity', {action: 'navigation', page: '/admin', section: tab === 'people' ? people : tab}).catch(() => {});
+    if (EM.staff.hosted) post('/api/activity', {action: 'navigation', page: '/admin', section: tab === 'people' ? people : tab}).catch(() => {});
   }
   try {
     await ({overview: vOverview, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, system: vSystem,
@@ -253,21 +253,21 @@ async function select(key, focus) {
 }
 
 function vAgenda() {
-  if (RM.profile.identity?.impersonation) {
+  if (EM.profile.identity?.impersonation) {
     $('main').textContent = 'Return to your Admin profile to edit the agenda.';
     return;
   }
-  return RM.agenda.mount($('main'), {request: (body, signal) => RM.api('/api/admin/agenda', {body, signal}, RM.staff.token),
+  return EM.agenda.mount($('main'), {request: (body, signal) => EM.api('/api/admin/agenda', {body, signal}, EM.staff.token),
     mode: DS.program?.mode, onError: error => fail(error)});
 }
 
 window.addEventListener('beforeunload', event => {
-  if (!RM.workspaceChanging && (RM.agenda?.dirty || RM.agenda?.busy)) { event.preventDefault(); event.returnValue = true; }
+  if (!EM.workspaceChanging && (EM.agenda?.dirty || EM.agenda?.busy)) { event.preventDefault(); event.returnValue = true; }
 });
 
 function metrics(rows) {
   return '<div class="grid stat-grid">' + rows.map(([label, value]) =>
-    '<div class="card"><span class="metric-label">' + RM.esc(label) + '</span><strong class="metric">' + RM.esc(value) + '</strong></div>'
+    '<div class="card"><span class="metric-label">' + EM.esc(label) + '</span><strong class="metric">' + EM.esc(value) + '</strong></div>'
   ).join('') + '</div>';
 }
 
@@ -279,12 +279,12 @@ async function vOverview() {
   const complete = DS.stations.filter(s => s.submitted).length;
   const operationsHost=$('operations-home');
   $('main').innerHTML =
-    '<section class="role-hero"><p class="role-kicker">Admin · Event readiness</p><h2>Set the team up for a great day</h2><p>Manage people, access, content and event settings.</p>' + (RM.staff.hosted ? '<button type="button" class="btn" data-jump="profiles">Preview a dashboard or help someone</button>' : '') + '</section>' +
-    '<section class="role-action-grid" aria-label="Admin actions">'+[[RM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords'],['agenda','Agenda','Edit the schedule and plan breaks'],['content','Event content','Keep judging materials and presentation content up to date'],['system','Event settings','Capacity, teams and rehearsal controls'],['reports','Reports & backup','Review results and save event records']].map(([key,title,detail])=>'<button type="button" data-jump="'+key+'"><strong>'+title+'</strong><span>'+detail+'</span></button>').join('')+'</section>' +
+    '<section class="role-hero"><p class="role-kicker">Admin · Event readiness</p><h2>Set the team up for a great day</h2><p>Manage people, access, content and event settings.</p>' + (EM.staff.hosted ? '<button type="button" class="btn" data-jump="profiles">Preview a dashboard or help someone</button>' : '') + '</section>' +
+    '<section class="role-action-grid" aria-label="Admin actions">'+[[EM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords'],['agenda','Agenda','Edit the schedule and plan breaks'],['content','Event content','Keep judging materials and presentation content up to date'],['system','Event settings','Capacity, teams and rehearsal controls'],['reports','Reports & backup','Review results and save event records']].map(([key,title,detail])=>'<button type="button" data-jump="'+key+'"><strong>'+title+'</strong><span>'+detail+'</span></button>').join('')+'</section>' +
     readiness(workspace.summary) +
     metrics([['Round sheets', workspace.summary.round_sheets], ['Current assignments submitted', complete + ' / ' + DS.stations.filter(s => s.pair).length], ['Calibration sheets', DS.counts.calib]]);
   if(operationsHost)$('main').append(operationsHost);else $('main').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');
-  RM.operations?.mount($('operations-home'));
+  EM.operations?.mount($('operations-home'));
   $('overview-refresh').onclick = async e => {
     const button = e.currentTarget;
     button.disabled = true;
@@ -299,22 +299,22 @@ function readiness(summary) {
       summary.registered_pairs >= summary.expected_pairs && summary.participants >= summary.expected_participants,
       '<button class="btn ghost sm" data-jump="roster">Edit team roster</button>']
   ];
-  if (RM.staff.hosted) checks.push(
+  if (EM.staff.hosted) checks.push(
     ['Passwords', summary.issued_participants + ' / ' + summary.participants + ' participant passwords issued', summary.participants > 0 && summary.issued_participants >= summary.participants,
       '<button class="btn ghost sm" data-jump="credentials">Manage passwords</button>'],
     ['Judge access', summary.judge_sessions + ' / ' + summary.expected_judges + ' stations signed in',
       summary.judge_sessions >= summary.expected_judges, '<button class="btn ghost sm" data-jump="access">Manage Staff passwords</button>']
   );
-  if (RM.staff.hosted) checks.push(['Preview and Support', 'Choose a dashboard to preview or help someone with their role.', null, '<button class="btn alt sm" data-jump="profiles">View as a person</button>']);
-  if (!RM.staff.hosted || RM.nav.dashboards(RM.profile.identity).some(view=>view.role==='scoring')) {
-    checks.push(['Run judging', DS.mode === 'self' ? 'Judge-paced sessions' : 'Shared Desk clock', null, '<a class="btn alt sm" href="' + (RM.staff.hosted?'/scoring':'/desk') + '">Open Scoring Desk</a>']);
+  if (EM.staff.hosted) checks.push(['Preview and Support', 'Choose a dashboard to preview or help someone with their role.', null, '<button class="btn alt sm" data-jump="profiles">View as a person</button>']);
+  if (!EM.staff.hosted || EM.nav.dashboards(EM.profile.identity).some(view=>view.role==='scoring')) {
+    checks.push(['Run judging', DS.mode === 'self' ? 'Judge-paced sessions' : 'Shared Desk clock', null, '<a class="btn alt sm" href="' + (EM.staff.hosted?'/scoring':'/desk') + '">Open Scoring Desk</a>']);
   }
   const optional = [
     ['Audience display', DS.public === 'live' ? 'Scores visible' : 'Scores hidden', null, '<a class="btn ghost sm" href="/live" target="_blank" rel="noopener">Open Live View</a>'],
     ['Event backup', 'Manual download', null, '<button class="btn ghost sm" data-export="backup">Download backup</button>']
   ];
-  const listItems = rows => rows.map(([label, value, ready, action]) => '<li><div class="readiness-item row"><div class="grow"><strong>' + RM.esc(label) +
-    '</strong><span class="mut small">' + RM.esc(value) + '</span></div>' +
+  const listItems = rows => rows.map(([label, value, ready, action]) => '<li><div class="readiness-item row"><div class="grow"><strong>' + EM.esc(label) +
+    '</strong><span class="mut small">' + EM.esc(value) + '</span></div>' +
     (ready === null ? '' : '<span class="pill ' + (ready ? 'ok">Ready' : 'warn">Needs attention') + '</span>') + action + '</div></li>').join('');
   return '<section class="card"><div class="row"><h2 class="grow">Start here</h2><button class="btn ghost sm" id="overview-refresh">Refresh status</button></div>' +
     '<ol class="readiness-list setup-list">' + listItems(checks) + '</ol></section>' +
@@ -325,7 +325,7 @@ $('main').addEventListener('click', async e => {
   const button = e.target.closest('[data-export]');
   if (!button || !Object.hasOwn(EXPORTS, button.dataset.export)) return;
   const path = EXPORTS[button.dataset.export];
-  const accessRevision = RM.profile.revision;
+  const accessRevision = EM.profile.revision;
   const print = button.dataset.export === 'cards';
   const preview = print ? window.open('', '_blank') : null;
   $('download-status').textContent = '';
@@ -337,23 +337,23 @@ $('main').addEventListener('click', async e => {
   button.disabled = true;
   const generation = sectionKey;
   try {
-    const response = await RM.profile.fetch(path, {headers: RM.staff.token ? {'X-Token': RM.staff.token} : {}, credentials: 'same-origin', cache: 'no-store'});
-    RM.checkContext(response);
+    const response = await EM.profile.fetch(path, {headers: EM.staff.token ? {'X-Token': EM.staff.token} : {}, credentials: 'same-origin', cache: 'no-store'});
+    EM.checkContext(response);
     if (!response.ok) {
       const error = new Error('Could not download the report.');
       error.status = response.status;
       throw error;
     }
     const blob = await response.blob();
-    if (!active || generation !== sectionKey || (RM.staff.hosted && (!RM.profile.active || RM.profile.revision !== accessRevision))) throw RM.profile.error('Your profile changed before the download finished.');
-    RM.checkContext(response);
+    if (!active || generation !== sectionKey || (EM.staff.hosted && (!EM.profile.active || EM.profile.revision !== accessRevision))) throw EM.profile.error('Your profile changed before the download finished.');
+    EM.checkContext(response);
     if (preview) {
       const url = URL.createObjectURL(blob);
       preview.location.replace(url);
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } else {
       const filename = (response.headers.get('Content-Disposition') || '').match(/filename="?([^";]+)/i)?.[1];
-      RM.saveFile(blob, filename || path.split('/').pop());
+      EM.saveFile(blob, filename || path.split('/').pop());
     }
   } catch (error) {
     if (preview) preview.close();
@@ -405,7 +405,7 @@ function updateNotificationForm(enabled) {
 
 async function vNotifications() {
   const generation = sectionKey;
-  if (RM.workspaceMode === 'rehearsal') {
+  if (EM.workspaceMode === 'rehearsal') {
     $('main').innerHTML = '<section class="card"><h2>Email is disabled in rehearsal</h2><p class="mut">Switch to Live Event Data when you are ready to send a real event email.</p><button class="btn alt" data-jump="system">Open Event Data settings</button></section>';
     return;
   }
@@ -414,10 +414,10 @@ async function vNotifications() {
   const enabled = data.enabled === true;
   $('main').innerHTML =
     '<section class="card"><div class="row"><div class="grow"><h2>Event sender</h2><p class="small mut"><b>' +
-      RM.esc(data.sender) + '</b>' + (data.smtp_host ? ' · ' + RM.esc(data.smtp_host) : '') + '</p></div>' +
+      EM.esc(data.sender) + '</b>' + (data.smtp_host ? ' · ' + EM.esc(data.smtp_host) : '') + '</p></div>' +
       '<span class="pill ' + (enabled ? 'ok">Enabled' : 'warn">Unavailable') + '</span>' +
       '<button class="btn ghost sm" id="mail-check" ' + (enabled ? '' : 'disabled') + '>Check connection</button></div>' +
-      '<p class="small mut">' + (enabled ? RM.esc(data.remaining) + ' of ' + RM.esc(data.limit_per_day) + ' sends remaining today. The connection check sends no email.' :
+      '<p class="small mut">' + (enabled ? EM.esc(data.remaining) + ' of ' + EM.esc(data.limit_per_day) + ' sends remaining today. The connection check sends no email.' :
       'The mail connection must be configured before Admin can send notifications.') + '</p><p id="mail-check-status" role="status"></p></section>' +
     '<section class="card"><h2>Compose</h2><form id="mail-form" method="post">' +
       '<div class="form-row"><label class="field">Recipient<input type="email" id="mail-recipient" name="recipient" maxlength="254" required autocomplete="off"></label>' +
@@ -430,9 +430,9 @@ async function vNotifications() {
       '<table><thead><tr><th scope="col">Submitted</th><th scope="col">Recipient</th><th scope="col">Subject</th><th scope="col">Status</th><th scope="col">Completed</th></tr></thead><tbody>' +
       data.messages.map(message => {
         const [label, color] = MAIL_STATUSES[message.status] || ['Unknown', 'gray'];
-        return '<tr><td>' + RM.esc(formatTime(message.created)) + '</td><td>' + RM.esc(message.recipient) + '</td><td>' + RM.esc(message.subject) +
-          '</td><td><span class="pill ' + color + '">' + label + '</span>' + (message.error ? '<div class="small mut">' + RM.esc(message.error) + '</div>' : '') +
-          '</td><td>' + RM.esc(formatTime(message.completed)) + '</td></tr>';
+        return '<tr><td>' + EM.esc(formatTime(message.created)) + '</td><td>' + EM.esc(message.recipient) + '</td><td>' + EM.esc(message.subject) +
+          '</td><td><span class="pill ' + color + '">' + label + '</span>' + (message.error ? '<div class="small mut">' + EM.esc(message.error) + '</div>' : '') +
+          '</td><td>' + EM.esc(formatTime(message.completed)) + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="small mut">No notifications yet.</p>') + '</div></section>';
 
   $('mail-recipient').value = notificationDraft.recipient;
@@ -570,14 +570,14 @@ function showIssued(issued, title = 'New passwords') {
   const generation = ++issueGeneration;
   const out = $('issue-rows');
   out.innerHTML = '<table><thead><tr><th scope="col">Person or group</th><th scope="col">Role</th><th scope="col">Password</th><th scope="col">Action</th></tr></thead><tbody>' +
-    issued.map((row, i) => '<tr><td>' + RM.esc(row.label) + (row.pair ? '<div class="small mut">Team ' + RM.esc(row.pair) + ' · Person ' + RM.esc(row.member) + '</div>' : '') +
-    '</td><td>' + RM.esc(row.grants?.length ? row.grants.map(RM.accounts.grantLabel.bind(RM.accounts)).join(', ') : roleName(row.role)) + '</td><td><input type="text" class="issue-password" id="issue-' + i + '" aria-label="Password for ' + RM.esc(row.label) + '" autocomplete="off" readonly></td><td>' +
+    issued.map((row, i) => '<tr><td>' + EM.esc(row.label) + (row.pair ? '<div class="small mut">Team ' + EM.esc(row.pair) + ' · Person ' + EM.esc(row.member) + '</div>' : '') +
+    '</td><td>' + EM.esc(row.grants?.length ? row.grants.map(EM.accounts.grantLabel.bind(EM.accounts)).join(', ') : roleName(row.role)) + '</td><td><input type="text" class="issue-password" id="issue-' + i + '" aria-label="Password for ' + EM.esc(row.label) + '" autocomplete="off" readonly></td><td>' +
     '<button class="btn ghost sm" data-copy="' + i + '">Copy</button><details class="issue-email"><summary>Email this password</summary><form data-email="' + i + '"><label class="field">Recipient email<input type="email" name="recipient" required maxlength="254" autocomplete="off"></label><p class="small mut">Includes their role, assignment, password and sign-in link. Send only to the intended person.</p><button class="btn alt sm" type="submit" disabled>Send password</button><p class="small" data-email-status role="status">Checking email availability…</p></form></details></td></tr>').join('') + '</tbody></table>';
   issued.forEach((row, i) => { $('issue-' + i).value = row.password; });
-  out.querySelectorAll('[data-copy]').forEach(button => button.onclick = () => RM.copyInput($('issue-' + button.dataset.copy), $('issue-status'), 'Password'));
+  out.querySelectorAll('[data-copy]').forEach(button => button.onclick = () => EM.copyInput($('issue-' + button.dataset.copy), $('issue-status'), 'Password'));
   $('issue-download').onclick = () => {
     const rows = issued.map(({label, role, grants, pair, member, password}) => ({label, role, grants, pair, member, password}));
-    RM.saveFile(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}), 'roommarshal-issued-passwords.json');
+    EM.saveFile(new Blob([JSON.stringify(rows, null, 2)], {type: 'application/json'}), 'eventmarshal-issued-passwords.json');
     $('issue-status').textContent = 'Passwords downloaded.';
   };
   $('issue-dialog').showModal();
@@ -585,7 +585,7 @@ function showIssued(issued, title = 'New passwords') {
     if (generation !== issueGeneration || !$('issue-dialog').open) return;
     out.querySelectorAll('[data-email]').forEach(form => {
       const row = issued[Number(form.dataset.email)], status = form.querySelector('[data-email-status]'), button = form.querySelector('button');
-      const enabled = !!info.enabled && RM.workspaceMode !== 'rehearsal' && !!row.issuance_grant;
+      const enabled = !!info.enabled && EM.workspaceMode !== 'rehearsal' && !!row.issuance_grant;
       button.disabled = !enabled;
       status.textContent = enabled ? 'Optional. Email sharing is available for 10 minutes.' : (info.disabled_reason || 'Email is unavailable. Copy or download the password.');
       let attempt = null;
@@ -626,15 +626,15 @@ async function vAccounts(message = '') {
   const generation = sectionKey;
   const [data, rosterResult] = await Promise.all([get('/api/admin/accounts'), get('/api/desk/roster')]);
   if (!active || generation !== sectionKey) return;
-  RM.accounts.mount($('main'), {...data, roster: rosterResult.roster, stations: DS.stations.map(station=>station.station),
-    mode: RM.workspaceMode, actorId: RM.profile.identity?.account_id,
+  EM.accounts.mount($('main'), {...data, roster: rosterResult.roster, stations: DS.stations.map(station=>station.station),
+    mode: EM.workspaceMode, actorId: EM.profile.identity?.account_id,
     save: body => post('/api/admin/accounts', body),
     invite: body => post('/api/admin/accounts/invite', body),
     reload: async result => {
       if (generation !== sectionKey) return;
       if (result.reauthenticate) {
-        RM.profile.signalChange();
-        RM.profile.invalidate('Your roles were saved. Sign in again to continue.');
+        EM.profile.signalChange();
+        EM.profile.invalidate('Your roles were saved. Sign in again to continue.');
       } else {
         setStatus('Access updated.');
         await vAccounts('Access updated.');
@@ -646,7 +646,7 @@ async function vAccounts(message = '') {
 
 function showPasswordButton(credential, attribute) {
   return '<button type="button" class="btn ghost sm" ' + attribute + '="reveal" data-id="' +
-    RM.esc(credential.id) + '">Show password</button>';
+    EM.esc(credential.id) + '">Show password</button>';
 }
 
 async function showPassword(button, generation) {
@@ -673,7 +673,7 @@ async function vCredentials(message = '') {
   const generation = sectionKey;
   const [{credentials, participants}, {accounts}] = await Promise.all([get('/api/admin/credentials'), get('/api/admin/accounts')]);
   if (!active || generation !== sectionKey) return;
-  const rehearsal = RM.workspaceMode === 'rehearsal';
+  const rehearsal = EM.workspaceMode === 'rehearsal';
   const records = credentials.filter(c => c.grants ? c.grants.some(g=>g.role==='participant') : c.role==='participant').map(c=>{
     const grant=c.grants?.find(g=>g.role==='participant');
     return grant?{...c,pair:grant.pair,member:grant.member}:c;
@@ -682,7 +682,7 @@ async function vCredentials(message = '') {
   for (const account of accounts.filter(account=>account.credentials.some(c=>c.active))) {
     for (const grant of account.grants.filter(grant=>grant.role==='participant')) enrolled.add(grant.pair+':'+grant.member);
   }
-  const candidates = participants.flatMap(row => RM.memberList(row).flatMap(person => {
+  const candidates = participants.flatMap(row => EM.memberList(row).flatMap(person => {
     const member = person.id, name = person.name;
     return name && !enrolled.has(row.pair + ':' + member) ? [{pair: row.pair, member, name}] : [];
   }));
@@ -690,7 +690,7 @@ async function vCredentials(message = '') {
     '<section class="card"><div class="row"><div class="grow"><h2>Participant passwords</h2><p class="small mut">Each named participant gets an individual password and access to their own assignment. Add people to the team roster first.</p></div>' +
     '<button class="btn ghost sm" data-jump="roster">Open team roster</button></div>' +
     '<form id="participant-form" class="form-row"><label class="field">Participant<select id="member-choice" required><option value="">Choose a participant</option>' +
-    candidates.map((entry, i) => '<option value="' + i + '">Team ' + RM.esc(entry.pair) + ' · ' + RM.esc(entry.name) + '</option>').join('') +
+    candidates.map((entry, i) => '<option value="' + i + '">Team ' + EM.esc(entry.pair) + ' · ' + EM.esc(entry.name) + '</option>').join('') +
     '</select></label><button class="btn alt"' + (!candidates.length ? ' disabled' : '') + '>Generate password</button><button type="button" class="btn" id="bulk-participants"' + (!candidates.length ? ' disabled' : '') +
     '>Generate all missing' + (candidates.length ? ' (' + candidates.length + ')' : '') + '</button></form></section>' +
     '<section class="card"><div class="row"><h2 class="grow">Participant access</h2><label class="field">Filter<select id="credential-filter"><option value="">All participants</option>' +
@@ -743,11 +743,11 @@ async function vCredentials(message = '') {
     const rows = records.filter(c => !role || c.role === role || c.grants?.some(g=>g.role===role));
     $('credential-table').innerHTML = rows.length ?
       '<table><thead><tr><th scope="col">Name or label</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Created</th><th scope="col">Last used</th><th scope="col">Actions</th></tr></thead><tbody>' +
-      rows.map(c => '<tr><td>' + RM.esc(c.label) + (c.pair ? '<div class="small mut">Team ' + RM.esc(c.pair) + ' · Person ' + RM.esc(c.member) + '</div>' : '') +
-      '</td><td>' + RM.esc(c.grants?.length ? c.grants.map(RM.accounts.grantLabel.bind(RM.accounts)).join(', ') : roleName(c.role)) + '</td><td><span class="pill ' + (c.active ? 'ok">Active' : 'gray">Revoked') + '</span></td><td>' + RM.esc(formatTime(c.created)) + '</td><td>' +
-      RM.esc(formatTime(c.last_used)) + '</td><td class="credential-actions"><div class="row">' +
+      rows.map(c => '<tr><td>' + EM.esc(c.label) + (c.pair ? '<div class="small mut">Team ' + EM.esc(c.pair) + ' · Person ' + EM.esc(c.member) + '</div>' : '') +
+      '</td><td>' + EM.esc(c.grants?.length ? c.grants.map(EM.accounts.grantLabel.bind(EM.accounts)).join(', ') : roleName(c.role)) + '</td><td><span class="pill ' + (c.active ? 'ok">Active' : 'gray">Revoked') + '</span></td><td>' + EM.esc(formatTime(c.created)) + '</td><td>' +
+      EM.esc(formatTime(c.last_used)) + '</td><td class="credential-actions"><div class="row">' +
       (c.active && !c.hashed_only ? showPasswordButton(c, 'data-credential') : c.active ? '' : '—') +
-      (c.active && c.can_manage_password ? '<button class="btn ghost sm" data-credential="reset" data-id="' + RM.esc(c.id) + '">' + (c.hashed_only ? 'Clear password' : 'Reset') + '</button><button class="btn bad sm" data-credential="revoke" data-id="' + RM.esc(c.id) + '">Revoke</button>' : '') +
+      (c.active && c.can_manage_password ? '<button class="btn ghost sm" data-credential="reset" data-id="' + EM.esc(c.id) + '">' + (c.hashed_only ? 'Clear password' : 'Reset') + '</button><button class="btn bad sm" data-credential="revoke" data-id="' + EM.esc(c.id) + '">Revoke</button>' : '') +
       '</div></td></tr>').join('') + '</tbody></table>' : '<p class="small mut">No credentials for this role yet.</p>';
   };
   $('credential-filter').onchange = renderTable;
@@ -798,12 +798,12 @@ async function vActivity() {
       $('retention').textContent = 'Activity is kept for ' + retention_days + ' days. Guest entries identify the shared guest group.';
       $('activity-table').innerHTML = events.length ?
         '<table><thead><tr><th scope="col">Time</th><th scope="col">Visitor</th><th scope="col">Role</th><th scope="col">Location</th><th scope="col">Action</th><th scope="col">Path</th><th scope="col">Status</th></tr></thead><tbody>' +
-        events.map(row => '<tr><td>' + RM.esc(formatTime(row.ts)) + '</td><td>' + RM.esc(row.label || '—') +
-        (row.actor_label ? '<div class="small mut">Admin: ' + RM.esc(row.actor_label) + (row.impersonation_mode ? ' · ' + RM.esc(row.impersonation_mode) : '') + '</div>' : '') +
-        (row.visitor_id ? '<div class="small mut">' + RM.esc(String(row.visitor_id).slice(0, 12)) + '</div>' : '') +
-        '</td><td>' + RM.esc(row.grants?.length ? row.grants.map(RM.accounts.grantLabel.bind(RM.accounts)).join(', ') : roleName(row.role)) + '</td><td>' + RM.esc([row.city, row.region, row.country].filter(Boolean).join(', ') || 'Unknown') +
-        (row.ip ? '<div class="small mut">' + RM.esc(row.ip) + '</div>' : '') +
-        '</td><td>' + RM.esc(actionName(row.action)) + '</td><td>' + RM.esc(row.path || '—') + '</td><td>' + RM.esc(row.status ?? '—') + '</td></tr>').join('') +
+        events.map(row => '<tr><td>' + EM.esc(formatTime(row.ts)) + '</td><td>' + EM.esc(row.label || '—') +
+        (row.actor_label ? '<div class="small mut">Admin: ' + EM.esc(row.actor_label) + (row.impersonation_mode ? ' · ' + EM.esc(row.impersonation_mode) : '') + '</div>' : '') +
+        (row.visitor_id ? '<div class="small mut">' + EM.esc(String(row.visitor_id).slice(0, 12)) + '</div>' : '') +
+        '</td><td>' + EM.esc(row.grants?.length ? row.grants.map(EM.accounts.grantLabel.bind(EM.accounts)).join(', ') : roleName(row.role)) + '</td><td>' + EM.esc([row.city, row.region, row.country].filter(Boolean).join(', ') || 'Unknown') +
+        (row.ip ? '<div class="small mut">' + EM.esc(row.ip) + '</div>' : '') +
+        '</td><td>' + EM.esc(actionName(row.action)) + '</td><td>' + EM.esc(row.path || '—') + '</td><td>' + EM.esc(row.status ?? '—') + '</td></tr>').join('') +
         '</tbody></table>' : '<p class="small mut">No activity in this view.</p>';
       $('activity-newer').hidden = !history.length;
       $('activity-older').hidden = !next;
@@ -842,29 +842,29 @@ async function vContent() {
   }
   const v = CT.versions, hist = CT.history;
   let h = '<div id="event-files"></div><div class="card"><div class="row"><div class="grow"><h2 style="margin:0">Judging and presentation editor</h2><div class="small mut">Content <b>v' + v.content + '</b> (' + (v.content_source === 'edited' ? 'edited copy' : 'as shipped with the app v' + v.app) +
-    ')' + (v.content_note ? ' · “' + RM.esc(v.content_note) + '”' : '') + '. Saving makes a new version that every judge page loads within a few seconds. Sheets record the version they were scored on.</div></div>' +
+    ')' + (v.content_note ? ' · “' + EM.esc(v.content_note) + '”' : '') + '. Saving makes a new version that every judge page loads within a few seconds. Sheets record the version they were scored on.</div></div>' +
     '<button class="btn alt sm" id="ctmode">' + (CTRAW ? 'Form editor' : 'Raw JSON') + '</button><button class="btn ghost sm" data-export="content">Download JSON</button></div>' +
     '<p class="small mut">Change the wording freely. The number of criteria (' + C.rubric.map(g => g.ticks.length).join('/') + '), their ids, the scenario stations and questions Q1, Q2, Q3, Q13 are protected because scoring depends on them. Adding or removing items needs the raw JSON view.</p>' +
     '<div class="row"><input type="text" id="ctnote" aria-label="Version note" placeholder="What changed? (shown to everyone)" style="flex:1"><button class="btn" id="ctsave" disabled>Save as v' + (v.content + 1) + '</button>' +
-    '<select id="cthist" aria-label="Content history"><option value="">Load an earlier version…</option>' + hist.map(x => '<option value="' + x.version + '">v' + x.version + (x.note ? ' · ' + RM.esc(x.note.slice(0, 40)) : '') + '</option>').join('') + '</select>' +
+    '<select id="cthist" aria-label="Content history"><option value="">Load an earlier version…</option>' + hist.map(x => '<option value="' + x.version + '">v' + x.version + (x.note ? ' · ' + EM.esc(x.note.slice(0, 40)) : '') + '</option>').join('') + '</select>' +
     '<button class="btn ghost sm" id="ctreload">Reload latest</button><button class="btn ghost sm" id="ctrev">Revert to shipped text</button></div><p class="small" id="ctstat" style="min-height:1.3em"></p></div>';
   if (CTRAW) {
-    h += '<div class="card"><textarea id="ctraw" aria-label="Raw event content JSON" style="width:100%;min-height:60vh;font:12px ui-monospace,Menlo,monospace" spellcheck="false">' + RM.esc(JSON.stringify(CTDOC, null, 1)) + '</textarea></div>';
+    h += '<div class="card"><textarea id="ctraw" aria-label="Raw event content JSON" style="width:100%;min-height:60vh;font:12px ui-monospace,Menlo,monospace" spellcheck="false">' + EM.esc(JSON.stringify(CTDOC, null, 1)) + '</textarea></div>';
   } else {
     h += Object.keys(CTDOC).filter(k => !ctSkip(k)).map(k => {
       const leaves = ctWalk(CTDOC[k], [k], []);
-      return '<details class="card"><summary><b>' + RM.esc(k) + '</b> <span class="small mut">' + leaves.length + ' fields</span></summary>' + leaves.map(([path, val], i) => {
-        const key = path[path.length - 1], ro = key === 'id' || path.includes('stations'), id = 'cf' + RM.esc(k) + '_' + i;
-        const lab = '<label class="small mut" for="' + id + '">' + RM.esc(ctLabel(path)) + '</label>';
-        if (typeof val === 'boolean') return '<div class="chk"><input type="checkbox" id="' + id + '" data-p=\'' + RM.esc(JSON.stringify(path)) + '\' ' + (val ? 'checked' : '') + '> ' + lab + '</div>';
-        if (typeof val === 'number') return lab + '<input type="number" id="' + id + '" data-p=\'' + RM.esc(JSON.stringify(path)) + '\' value="' + val + '"' + (ro ? ' readonly' : '') + ' style="max-width:120px">';
+      return '<details class="card"><summary><b>' + EM.esc(k) + '</b> <span class="small mut">' + leaves.length + ' fields</span></summary>' + leaves.map(([path, val], i) => {
+        const key = path[path.length - 1], ro = key === 'id' || path.includes('stations'), id = 'cf' + EM.esc(k) + '_' + i;
+        const lab = '<label class="small mut" for="' + id + '">' + EM.esc(ctLabel(path)) + '</label>';
+        if (typeof val === 'boolean') return '<div class="chk"><input type="checkbox" id="' + id + '" data-p=\'' + EM.esc(JSON.stringify(path)) + '\' ' + (val ? 'checked' : '') + '> ' + lab + '</div>';
+        if (typeof val === 'number') return lab + '<input type="number" id="' + id + '" data-p=\'' + EM.esc(JSON.stringify(path)) + '\' value="' + val + '"' + (ro ? ' readonly' : '') + ' style="max-width:120px">';
         const long = val.length > 70 || val.includes('\n');
-        return lab + (long ? '<textarea id="' + id + '" data-p=\'' + RM.esc(JSON.stringify(path)) + '\' style="width:100%;min-height:' + Math.min(160, 30 + val.length / 2) + 'px"' : '<input type="text" id="' + id + '" data-p=\'' + RM.esc(JSON.stringify(path)) + '\' value="' + RM.esc(val) + '"') + (ro ? ' readonly' : '') + (long ? '>' + RM.esc(val) + '</textarea>' : '>');
+        return lab + (long ? '<textarea id="' + id + '" data-p=\'' + EM.esc(JSON.stringify(path)) + '\' style="width:100%;min-height:' + Math.min(160, 30 + val.length / 2) + 'px"' : '<input type="text" id="' + id + '" data-p=\'' + EM.esc(JSON.stringify(path)) + '\' value="' + EM.esc(val) + '"') + (ro ? ' readonly' : '') + (long ? '>' + EM.esc(val) + '</textarea>' : '>');
       }).join('') + '</details>';
     }).join('');
   }
   $('main').innerHTML = h;
-  if (RM.staff.hosted) showEventFiles(generation);
+  if (EM.staff.hosted) showEventFiles(generation);
   if (contentDirty) ctDirty();
   document.querySelectorAll('[data-p]').forEach(i => { const path = JSON.parse(i.dataset.p);
     i.oninput = i.onchange = () => ctSet(path, i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value); });
@@ -948,7 +948,7 @@ async function showEventFiles(generation) {
     eventFiles = files;
     if (!files.length) return;
     target.innerHTML = '<details class="card"><summary><b>Event documents</b> <span class="small mut">' + files.length + ' PDFs</span></summary>' +
-      '<ul>' + files.map(file => '<li><a href="/api/resources/' + encodeURIComponent(file.id) + '" target="_blank" rel="noopener">' + RM.esc(file.title) + '</a></li>').join('') + '</ul></details>';
+      '<ul>' + files.map(file => '<li><a href="/api/resources/' + encodeURIComponent(file.id) + '" target="_blank" rel="noopener">' + EM.esc(file.title) + '</a></li>').join('') + '</ul></details>';
   } catch {
     if (target.isConnected) target.innerHTML = '<p class="small mut">Event documents are temporarily unavailable.</p>';
   }
@@ -969,7 +969,7 @@ async function vRoster() {
   if (!ROWS) {
     const by = {}; roster.forEach(r => by[r.pair] = r);
     ROWS = Array.from({length: eventConfig().team_count || DS.pairs}, (_, i) => {
-      const r = by[i + 1] || {}, old = RM.memberList(r);
+      const r = by[i + 1] || {}, old = EM.memberList(r);
       return {...r, pair: i + 1, partner: r.partner || '', members: Array.from({length: memberCapacity(i+1)}, (_, n) => ({id: n + 1, name: old.find(m => m.id === n + 1)?.name || '', coach: old.find(m => m.id === n + 1)?.coach || 0}))};
     }); RDIRTY = false;
   }
@@ -978,17 +978,17 @@ async function vRoster() {
   const csvHead = ['team', 'company', ...Array.from({length: size}, (_, i) => 'p' + (i + 1)), ...Array.from({length: size}, (_, i) => 'coach' + (i + 1))];
   $('main').innerHTML = '<div class="card"><div class="row"><div class="grow"><h2>Team roster</h2><div class="small mut" id="rsum"></div></div><button class="btn" id="rsave">Save teams</button></div>' +
     '<p class="small mut">Enter each team’s company and members. Original scenario assignments are retained when event size changes. Coach adds two points per qualified member, capped at four per team.</p>' +
-    '<datalist id="rpl">' + partners.map(p => '<option value="' + RM.esc(p) + '">').join('') + '</datalist>' +
+    '<datalist id="rpl">' + partners.map(p => '<option value="' + EM.esc(p) + '">').join('') + '</datalist>' +
     '<div class="table-scroll"><table id="rt"><tr><th>Team</th><th>Round · station</th><th>Original scenario</th><th>Company</th>' + headings + '<th></th></tr>' +
     ROWS.map((r, i) => { const x = rsc(r), scenario = C.scenarios.find(c => c.id === r.scenario);
-      return '<tr data-i="' + i + '"><td><b>' + r.pair + '</b></td><td class="small mut">R' + x.round + ' · S' + x.station + '</td><td class="small mut">' + RM.esc(scenario?.name || r.scenario || 'Assigned on save') + '</td>' +
-      '<td><input type="text" list="rpl" data-f="partner" maxlength="80" aria-label="Team ' + r.pair + ' company" value="' + RM.esc(r.partner) + '" placeholder="Company"></td>' +
-      r.members.map(m => '<td><input type="text" data-f="name" data-member="' + m.id + '" maxlength="80" aria-label="Team ' + r.pair + ' member ' + m.id + ' name" value="' + RM.esc(m.name) + '" placeholder="Name"></td><td><input type="checkbox" data-f="coach" data-member="' + m.id + '" aria-label="Team ' + r.pair + ' member ' + m.id + ' completed Sales Coach"' + (m.coach ? ' checked' : '') + '></td>').join('') +
+      return '<tr data-i="' + i + '"><td><b>' + r.pair + '</b></td><td class="small mut">R' + x.round + ' · S' + x.station + '</td><td class="small mut">' + EM.esc(scenario?.name || r.scenario || 'Assigned on save') + '</td>' +
+      '<td><input type="text" list="rpl" data-f="partner" maxlength="80" aria-label="Team ' + r.pair + ' company" value="' + EM.esc(r.partner) + '" placeholder="Company"></td>' +
+      r.members.map(m => '<td><input type="text" data-f="name" data-member="' + m.id + '" maxlength="80" aria-label="Team ' + r.pair + ' member ' + m.id + ' name" value="' + EM.esc(m.name) + '" placeholder="Name"></td><td><input type="checkbox" data-f="coach" data-member="' + m.id + '" aria-label="Team ' + r.pair + ' member ' + m.id + ' completed Sales Coach"' + (m.coach ? ' checked' : '') + '></td>').join('') +
       (r.members.length<size ? '<td colspan="' + (2*(size-r.members.length)) + '" class="small mut">Partial team · ' + r.members.length + ' of ' + size + ' members</td>' : '') + '<td>' + (i ? '<button class="btn ghost sm" data-same="' + i + '" title="Use the company from the team above">↑ same</button>' : '') + '</td></tr>';
     }).join('') + '</table></div><p id="rmsg" class="small" role="status"></p></div>' +
     '<details class="card"><summary><b>Import or download a spreadsheet</b></summary><p class="small mut">One line per team, in this order: <b>' + csvHead.join(', ') + '</b>. Paste comma or tab separated rows. Check the table before saving.</p>' +
     '<textarea id="rcsv" aria-label="Spreadsheet rows" style="min-height:140px"></textarea><div class="row"><button class="btn alt sm" id="rimp">Fill the table</button><button class="btn ghost sm" id="rexp">Download CSV</button>' +
-    (RM.workspaceMode === 'rehearsal' ? '<button class="btn ghost sm" id="rdemo">Fill with sample names</button>' : '') + '<button class="btn ghost sm" id="rclr">Clear all</button></div></details>';
+    (EM.workspaceMode === 'rehearsal' ? '<button class="btn ghost sm" id="rdemo">Fill with sample names</button>' : '') + '<button class="btn ghost sm" id="rclr">Clear all</button></div></details>';
   const sum = () => {
     const occupied = ROWS.filter(r => r.partner || r.members.some(m => m.name));
     const filled = occupied.filter(r => r.partner && r.members.every(m => m.name.trim())).length;
@@ -1015,7 +1015,7 @@ async function vRoster() {
   };
   $('rexp').onclick = () => {
     const rows = [csvHead, ...ROWS.map(r => [r.pair, r.partner, ...Array.from({length:size},(_,n)=>r.members[n]?.name || ''), ...Array.from({length:size},(_,n)=>r.members[n]?.coach || 0)])];
-    RM.saveFile(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), 'roommarshal-roster.csv');
+    EM.saveFile(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), 'eventmarshal-roster.csv');
   };
   if ($('rdemo')) $('rdemo').onclick = () => fill(ROWS.map((r, i) => ({pair:r.pair,partner:'Practice team ' + r.pair,members:r.members.map(m => ({id:m.id,name:'Practice person ' + (i * size + m.id),coach:0}))})));
   $('rclr').onclick = () => { if (confirm('Clear the names in this table? Changes apply only after Save teams. Existing credentials for changed people will stop working.')) fill(ROWS.map(r => ({pair:r.pair,partner:'',members:r.members.map(m=>({id:m.id,name:'',coach:0}))}))); };
@@ -1039,7 +1039,7 @@ async function vAccess(message = '') {
   const [data, {accounts}] = await Promise.all([get('/api/admin/credentials'), get('/api/admin/accounts')]);
   if (!active || generation !== sectionKey) return;
   staffDirty = false;
-  const rehearsal = RM.workspaceMode === 'rehearsal';
+  const rehearsal = EM.workspaceMode === 'rehearsal';
   const staff = accounts.filter(a => a.account_type === 'staff' || a.grants.some(g => ['admin','organizer','scoring','registration','judge'].includes(g.role)));
   const visible = new Set(data.credentials.map(c => c.id));
   const rows = staff.flatMap(a => a.credentials.filter(c => visible.has(c.id)).map(c => ({...data.credentials.find(v=>v.id===c.id), account:a})));
@@ -1048,7 +1048,7 @@ async function vAccess(message = '') {
   const roles = ['judge','registration','organizer','scoring','admin'];
   $('main').innerHTML = '<section class="card"><h2>Staff accounts</h2><p>Create one named staff account and choose the dashboards they need. You get an invite link for them: it signs them in once, then they add a passkey or choose their own password. Staff passwords are never shown to Admin. Participants are added through the team roster.</p>' +
     '<form id="staff-access-form"><div class="form-row"><label class="field">Staff name<input type="text" name="label" required maxlength="80" autocomplete="off"></label></div>' +
-    '<fieldset class="roommarshal-account-roles"><legend>Staff roles</legend>' + roles.map(role=>'<div class="roommarshal-account-role"><label><input type="checkbox" name="role" value="' + role + '"> <span><strong>' + roleName(role) + '</strong> <span class="small mut">' + RM.esc(RM.accounts.descriptions[role]) + '</span></span></label></div>').join('') + '</fieldset>' +
+    '<fieldset class="eventmarshal-account-roles"><legend>Staff roles</legend>' + roles.map(role=>'<div class="eventmarshal-account-role"><label><input type="checkbox" name="role" value="' + role + '"> <span><strong>' + roleName(role) + '</strong> <span class="small mut">' + EM.esc(EM.accounts.descriptions[role]) + '</span></span></label></div>').join('') + '</fieldset>' +
     '<label class="field" id="staff-station-field" hidden>Judging station<select name="station"><option value="">Choose a station</option>' + stations.map(station=>'<option value="'+station+'">Station '+station+'</option>').join('') + '</select></label>' +
     '<p id="staff-access-preview" class="small mut">Choose at least one role. You can change roles later.</p>' +
     (rehearsal ? '<div id="staff-shared-confirm" hidden><p>Operational staff roles apply in Live and Rehearsal. A Judge assignment applies to this Rehearsal only.</p><label><input type="checkbox" name="confirm_shared_roles"> I confirm these shared staff roles for this person.</label></div>' : '') +
@@ -1058,11 +1058,11 @@ async function vAccess(message = '') {
     '<div id="staff-invite-result" role="status"></div>' +
     '<div class="table-scroll" id="staff-table"><table><thead><tr><th>Name</th><th>Assigned roles</th><th>Status</th><th>Actions</th></tr></thead><tbody>' + rows.map(c=>{
       const canRotate = c.can_manage_password;
-      return '<tr><th scope="row">'+RM.esc(c.account.label)+'</th><td>'+ (c.account.grants.map(g=>'<div>'+RM.esc(RM.accounts.grantLabel(g))+'</div>').join('') || 'No roles in this workspace') +'</td><td>'+(c.active?'Active':'Revoked')+'</td><td><div class="row">'+
-        '<button class="btn ghost sm" data-edit-staff="'+RM.esc(c.account.id)+'">Edit roles</button>' +
+      return '<tr><th scope="row">'+EM.esc(c.account.label)+'</th><td>'+ (c.account.grants.map(g=>'<div>'+EM.esc(EM.accounts.grantLabel(g))+'</div>').join('') || 'No roles in this workspace') +'</td><td>'+(c.active?'Active':'Revoked')+'</td><td><div class="row">'+
+        '<button class="btn ghost sm" data-edit-staff="'+EM.esc(c.account.id)+'">Edit roles</button>' +
         (c.active&&!c.hashed_only?showPasswordButton(c,'data-staff-action'):'') +
-        (c.active&&canRotate&&c.hashed_only?'<button class="btn ghost sm" data-staff-invite="'+RM.esc(c.account.id)+'">Invite</button>':'') +
-        (canRotate?'<button class="btn ghost sm" data-staff-action="reset" data-id="'+RM.esc(c.id)+'">'+(c.hashed_only?'Clear password':'Reset')+'</button>'+(c.active?'<button class="btn bad sm" data-staff-action="revoke" data-id="'+RM.esc(c.id)+'">Revoke</button>':''):'')+'</div></td></tr>';
+        (c.active&&canRotate&&c.hashed_only?'<button class="btn ghost sm" data-staff-invite="'+EM.esc(c.account.id)+'">Invite</button>':'') +
+        (canRotate?'<button class="btn ghost sm" data-staff-action="reset" data-id="'+EM.esc(c.id)+'">'+(c.hashed_only?'Clear password':'Reset')+'</button>'+(c.active?'<button class="btn bad sm" data-staff-action="revoke" data-id="'+EM.esc(c.id)+'">Revoke</button>':''):'')+'</div></td></tr>';
     }).join('')+'</tbody></table>' + (!rows.length?'<p>No staff accounts yet. Create one above.</p>':'') + '</div></section>';
   const form = $('staff-access-form');
   const selected = () => [...form.querySelectorAll('[name="role"]:checked')].map(el=>el.value);
@@ -1084,7 +1084,7 @@ async function vAccess(message = '') {
     if(done)await vAccess(done);
     const out=$('staff-invite-result');
     if(!out)return;
-    if(result)RM.accounts.showInvite(out,result,label);
+    if(result)EM.accounts.showInvite(out,result,label);
     else out.textContent=(done?done+' ':'')+'No invite link was made: '+problem.message;
   };
   const change = async (body, button) => {
@@ -1147,10 +1147,10 @@ async function vProfiles() {
     '</select></label><label class="field grow">Profile<select id="profile-target" required></select></label></div>' +
     '<label class="field">Access mode<select id="profile-mode"><option value="preview">Preview — read only</option><option value="support">Support — allow permitted changes</option></select></label>' +
     '<p class="small mut">A banner stays visible with the active profile and a Return to Admin button. This view lasts up to 15 minutes and stays within this browser tab.</p><button class="btn" id="profile-open">Open preview</button><p id="profile-status" role="alert"></p></form></section><details class="card"><summary>Recover saved judge work on this device</summary><p>Download an export for manual review. Saved sheets are never automatically submitted under another profile.</p><button class="btn ghost" id="profile-recover">Download recovery file</button><p id="recovery-status" role="status"></p></details>';
-  $('profile-recover').onclick = async () => { try { const count = await RM.profile.recoverSavedWork(); $('recovery-status').textContent = count + ' saved records exported for review.'; } catch (error) { $('recovery-status').textContent = error.message; } };
+  $('profile-recover').onclick = async () => { try { const count = await EM.profile.recoverSavedWork(); $('recovery-status').textContent = count + ' saved records exported for review.'; } catch (error) { $('recovery-status').textContent = error.message; } };
   const options = () => {
     const role = $('profile-role').value;
-    $('profile-target').innerHTML = targets.flatMap((t, index) => dashboard(t) !== role ? [] : ['<option value="' + index + '"' + (t.available === false ? ' disabled' : '') + '>' + RM.esc(t.label) + (t.station ? ' · Station ' + t.station : t.pair ? ' · Team ' + t.pair + ', person ' + t.member : '') + '</option>']).join('');
+    $('profile-target').innerHTML = targets.flatMap((t, index) => dashboard(t) !== role ? [] : ['<option value="' + index + '"' + (t.available === false ? ' disabled' : '') + '>' + EM.esc(t.label) + (t.station ? ' · Station ' + t.station : t.pair ? ' · Team ' + t.pair + ', person ' + t.member : '') + '</option>']).join('');
     $('profile-open').disabled = !$('profile-target').options.length || [...$('profile-target').options].every(o => o.disabled);
     $('profile-status').textContent = $('profile-open').disabled ? 'Add a named participant to the roster before opening this view.' : '';
   };
@@ -1166,7 +1166,7 @@ async function vProfiles() {
     if (mode === 'support' && !confirm('Open support mode for ' + target.label + '? Your actions can change event data and will be recorded as Admin support.')) return;
     $('profile-open').disabled = true;
     try {
-      await RM.profile.start({role: target.role, dashboard: dashboard(target), ...(target.credential_id ? {credential_id: target.credential_id} : {}), ...(target.station ? {station: target.station} : {}), ...(target.pair ? {pair: target.pair, member: target.member} : {}), mode});
+      await EM.profile.start({role: target.role, dashboard: dashboard(target), ...(target.credential_id ? {credential_id: target.credential_id} : {}), ...(target.station ? {station: target.station} : {}), ...(target.pair ? {pair: target.pair, member: target.member} : {}), mode});
     } catch (error) { if (generation === sectionKey) $('profile-status').textContent = error.message; }
     finally { if (generation === sectionKey) $('profile-open').disabled = false; }
   };
@@ -1183,17 +1183,17 @@ async function vSystem() {
   $('main').innerHTML = configurationForm(setup, workspace) + workspaceSettings(workspace) +
     '<section class="card"><h2>Event configuration</h2><div class="table-scroll"><table><tbody>' +
     '<tr><th scope="row">Deployment</th><td>' + (links.hosted ? 'Hosted event' : 'Local judging kit') + '</td></tr>' +
-    '<tr><th scope="row">Event address</th><td>' + RM.esc(base) + '</td></tr>' +
-    '<tr><th scope="row">App version</th><td>' + RM.esc(DS.versions.app) + '</td></tr>' +
-    '<tr><th scope="row">Content version</th><td>' + RM.esc(DS.versions.content) + '</td></tr>' +
-    '<tr><th scope="row">Judge stations</th><td>' + RM.esc(links.stations) + '</td></tr>' +
-    '<tr><th scope="row">AI drafts</th><td>' + (DS.ai ? 'OpenAI-compatible AI service ready · ' + RM.esc(DS.model) : 'Templates available') + '</td></tr>' +
-    (!links.hosted ? '<tr><th scope="row">Organiser PIN</th><td>' + RM.esc(links.desk_pin) + '</td></tr><tr><th scope="row">Event password</th><td>' + RM.esc(links.password || '—') +
-    '</td></tr><tr><th scope="row">Public view key</th><td>' + RM.esc(links.view_key || '—') + '</td></tr>' : '') +
+    '<tr><th scope="row">Event address</th><td>' + EM.esc(base) + '</td></tr>' +
+    '<tr><th scope="row">App version</th><td>' + EM.esc(DS.versions.app) + '</td></tr>' +
+    '<tr><th scope="row">Content version</th><td>' + EM.esc(DS.versions.content) + '</td></tr>' +
+    '<tr><th scope="row">Judge stations</th><td>' + EM.esc(links.stations) + '</td></tr>' +
+    '<tr><th scope="row">AI drafts</th><td>' + (DS.ai ? 'OpenAI-compatible AI service ready · ' + EM.esc(DS.model) : 'Templates available') + '</td></tr>' +
+    (!links.hosted ? '<tr><th scope="row">Organiser PIN</th><td>' + EM.esc(links.desk_pin) + '</td></tr><tr><th scope="row">Event password</th><td>' + EM.esc(links.password || '—') +
+    '</td></tr><tr><th scope="row">Public view key</th><td>' + EM.esc(links.view_key || '—') + '</td></tr>' : '') +
     '</tbody></table></div>' +
     (links.hosted ? '<p class="small mut">Use People &amp; access to manage Participant and Staff passwords.</p>' :
-    (links.public_url ? '<p class="small mut">Judges open <b>' + RM.esc(base) + '/judge</b> to choose a station.</p>' :
-    '<p class="small mut">This kit only answers on this computer. To let judges and participants join from their own devices, put an HTTPS proxy in front and set <b>ROOMMARSHAL_PUBLIC_URL</b> to its https:// address.</p>')) + '</section>' +
+    (links.public_url ? '<p class="small mut">Judges open <b>' + EM.esc(base) + '/judge</b> to choose a station.</p>' :
+    '<p class="small mut">This kit only answers on this computer. To let judges and participants join from their own devices, put an HTTPS proxy in front and set <b>EVENTMARSHAL_PUBLIC_URL</b> to its https:// address.</p>')) + '</section>' +
     (workspace.mode === 'rehearsal' ? '' : '<section class="card"><h2>Reset judging data</h2><p class="small mut">Clear score sheets, timers, finals and calibration for a fresh run. The team roster is kept. Download the event backup first.</p>' +
     '<div class="row section-tools"><button class="btn ghost sm" data-export="backup">Download backup</button></div>' +
     '<form id="reset-form" class="form-row"><label class="field">Type RESET to confirm<input type="text" id="rtx" required pattern="RESET" autocomplete="off"></label><button class="btn bad" id="rrs">Reset judging data</button></form></section>');
@@ -1219,7 +1219,7 @@ async function vSystem() {
     } catch (error) { fail(error, generation); }
     finally { button.disabled = false; }
   };
-  if (RM.staff.hosted) guestSettings(workspace, generation).catch(error => fail(error, generation));
+  if (EM.staff.hosted) guestSettings(workspace, generation).catch(error => fail(error, generation));
 }
 
 async function guestSettings(workspace, generation) {
@@ -1249,7 +1249,7 @@ function configurationForm(setup, workspace) {
   const locked = !setup.editable && !rehearsal;
   return '<section class="card"><h2>Event size and teams</h2><p class="mut">' + (rehearsal ? 'Preview how the new size affects practice teams, judging stations and saved work.' : 'Set the participant count, members per team and judging stations. Each judge has a stable station identity. Existing team scenarios and access are preserved.') + '</p>' +
     '<form id="event-config-form"><div class="grid">' + [['participant-count','Participants',c.participant_count,1000],['team-size','Members per team',c.team_size,10],['judge-count','Judges / stations',c.judge_count,32]].map(([id,label,value,max])=>'<label class="field" for="config-' + id + '">' + label + '<input type="number" id="config-' + id + '" min="1" max="' + max + '" step="1" required value="' + value + '"' + (locked ? ' disabled' : '') + '></label>').join('') + '</div>' +
-    '<p id="config-summary" role="status"></p><p id="config-schedule" class="small"></p>' + (!rehearsal && setup.reason ? '<p class="small mut">' + RM.esc(setup.reason) + '</p>' : '') +
+    '<p id="config-summary" role="status"></p><p id="config-schedule" class="small"></p>' + (!rehearsal && setup.reason ? '<p class="small mut">' + EM.esc(setup.reason) + '</p>' : '') +
     '<p id="config-error" class="error" role="alert"></p><button class="btn" id="config-save"' + (locked ? ' disabled' : '') + '>' + (rehearsal ? 'Preview resize' : 'Save event size') + '</button></form>' +
     (rehearsal ? '<div id="config-plan" class="rehearsal-plan" hidden><h3 id="config-plan-heading" tabindex="-1">Resize preview</h3><div id="config-plan-body"></div><div class="row"><button class="btn" type="button" id="config-apply">Apply resize</button><button class="btn ghost" type="button" id="config-dismiss">Cancel preview</button></div></div>' : '') + '</section>';
 }
@@ -1262,12 +1262,12 @@ function renderResizePlan(plan) {
     retained_directory_entries: 'Directory entries retained', removed_sample_members: 'Sample member records removed',
     removed_sample_sheets: 'Sample sheets removed'
   };
-  const list = (rows, className) => rows.length ? '<ul class="' + className + '">' + rows.map(row => '<li>' + RM.esc(row) + '</li>').join('') + '</ul>' : '';
+  const list = (rows, className) => rows.length ? '<ul class="' + className + '">' + rows.map(row => '<li>' + EM.esc(row) + '</li>').join('') + '</ul>' : '';
   const counts = Object.entries(countLabels).filter(([key]) => summary[key] > 0)
-    .map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + RM.esc(summary[key]) + '</dd></div>').join('');
+    .map(([key, label]) => '<div><dt>' + label + '</dt><dd>' + EM.esc(summary[key]) + '</dd></div>').join('');
   const blockers = (plan.blockers || []).map(item => item.message);
   const moves = (plan.moves || []).map(move => 'Move team ' + move.from_pair + ' to slot ' + move.to_pair);
-  const size = c => RM.esc(c.participant_count) + ' participants · ' + RM.esc(c.team_size) + ' per team · ' + RM.esc(c.judge_count) + ' judging stations';
+  const size = c => EM.esc(c.participant_count) + ' participants · ' + EM.esc(c.team_size) + ' per team · ' + EM.esc(c.judge_count) + ' judging stations';
   return '<p><strong>' + size(target) + '</strong></p>' +
     (current && plan.changed ? '<p class="small mut">Current size is ' + size(current) + '.</p>' : '') +
     (plan.changed ? '' : '<p>The rehearsal already has this size.</p>') +
@@ -1307,7 +1307,7 @@ function bindConfiguration(setup, workspace, generation) {
     previewButton.disabled = busy || checking || (!setup.editable && !rehearsal);
     fields.forEach(field => { field.disabled = busy || checking || (!setup.editable && !rehearsal); });
     if (apply) {
-      apply.disabled = busy || !attempt || RM.profile.isPreview;
+      apply.disabled = busy || !attempt || EM.profile.isPreview;
       apply.textContent = checking ? 'Check resize outcome' : 'Apply resize';
       dismiss.disabled = busy || checking;
     }
@@ -1352,7 +1352,7 @@ function bindConfiguration(setup, workspace, generation) {
   if (!rehearsal) return;
   dismiss.onclick = () => { clearPlan(); controls(); previewButton.focus(); };
   apply.onclick = async () => {
-    if (busy || !attempt || RM.profile.isPreview) return;
+    if (busy || !attempt || EM.profile.isPreview) return;
     busy = true;
     errorText.textContent = '';
     controls();

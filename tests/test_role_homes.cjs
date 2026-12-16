@@ -1,7 +1,7 @@
 const {webkit}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs');
-const base=process.env.ROOMMARSHAL_REVIEW_URL||'http://localhost:8783';
-const shots=process.env.ROOMMARSHAL_SHOTS||'/tmp/pitch-583-screens';
+const base=process.env.EVENTMARSHAL_REVIEW_URL||'http://localhost:8783';
+const shots=process.env.EVENTMARSHAL_SHOTS||'/tmp/pitch-583-screens';
 (async()=>{fs.mkdirSync(shots,{recursive:true});const browser=await webkit.launch();const errors=[];
 try {
  const owner=await browser.newContext();let response=await owner.request.post(base+'/api/access/login',{data:{password:'Review-Quiz-Admin9!'}});assert(response.ok());

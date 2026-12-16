@@ -195,7 +195,7 @@ class RehearsalReconcile(unittest.TestCase):
     def test_browser_route_requires_admin_and_exact_current_plan(self):
         route = '/api/admin/configuration'
         target = self.target()
-        with patch.dict('os.environ', {'ROOMMARSHAL_HOSTED': '1', 'ROOMMARSHAL_GATEWAY_ENABLED': '0'}):
+        with patch.dict('os.environ', {'EVENTMARSHAL_HOSTED': '1', 'EVENTMARSHAL_GATEWAY_ENABLED': '0'}):
             S.FAILS.clear()
             status, _, _ = request('POST', route + '/preview', target,
                                    headers={'X-Event-Context': self.workspace.context})

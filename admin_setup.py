@@ -3,12 +3,12 @@
 Hosted mode only. Two environment variables name the person; no secret is ever
 put in the environment for this:
 
-- ROOMMARSHAL_ADMIN_EMAIL (and optional ROOMMARSHAL_ADMIN_NAME): while no Admin has a
+- EVENTMARSHAL_ADMIN_EMAIL (and optional EVENTMARSHAL_ADMIN_NAME): while no Admin has a
   passkey, every start makes sure that person has an Admin account and, unless a
   setup link is still valid, issues a new one.
-- ROOMMARSHAL_ADMIN_RECOVERY: set it to a new random value and redeploy or restart.
+- EVENTMARSHAL_ADMIN_RECOVERY: set it to a new random value and redeploy or restart.
   When the value differs from the last one used, the start issues a fresh setup
-  link for ROOMMARSHAL_ADMIN_EMAIL (recreating the account or its Admin role if
+  link for EVENTMARSHAL_ADMIN_EMAIL (recreating the account or its Admin role if
   needed). The same value never works twice, so leaving it set is harmless. It
   only adds: no data, account, passkey or secret is removed.
 
@@ -18,7 +18,7 @@ leaked log line alone is not enough. It lasts 30 minutes and is used up when a
 passkey is saved. A setup session can only add a passkey; Admin opens after that.
 
 Setup is complete once an Admin account has a passkey. From then on the
-ROOMMARSHAL_PASSWORD owner sign-in no longer works in hosted mode, and existing owner
+EVENTMARSHAL_PASSWORD owner sign-in no longer works in hosted mode, and existing owner
 sessions end.
 """
 import hmac
@@ -41,20 +41,20 @@ CODE_ATTEMPTS = 5
 COMPLETE_KEY = 'auth_setup_complete'
 RECOVERY_KEY = 'auth_recovery_digest'
 STATE_KEYS = (COMPLETE_KEY, RECOVERY_KEY)
-INVALID = 'This setup link is not valid any more. Restart the server for a new one, or use ROOMMARSHAL_ADMIN_RECOVERY.'
+INVALID = 'This setup link is not valid any more. Restart the server for a new one, or use EVENTMARSHAL_ADMIN_RECOVERY.'
 
 
 def admin_email(environment=None):
     import os
     values = os.environ if environment is None else environment
-    raw = values.get('ROOMMARSHAL_ADMIN_EMAIL', '')
+    raw = values.get('EVENTMARSHAL_ADMIN_EMAIL', '')
     return auth_store.normalize_email(raw) if raw else ''
 
 
 def admin_name(environment=None):
     import os
     values = os.environ if environment is None else environment
-    name = ' '.join(str(values.get('ROOMMARSHAL_ADMIN_NAME', '') or '').split())
+    name = ' '.join(str(values.get('EVENTMARSHAL_ADMIN_NAME', '') or '').split())
     return name[:80] or 'Admin'
 
 
@@ -79,7 +79,7 @@ def _admin_has_passkey(db):
 
 def setup_complete(s, db=None):
     """True once setup finished: a setup link saved a passkey, or a start with
-    ROOMMARSHAL_ADMIN_EMAIL found an Admin with a passkey. Installs that never name a
+    EVENTMARSHAL_ADMIN_EMAIL found an Admin with a passkey. Installs that never name a
     first Admin never complete, so their owner password is never retired by surprise."""
     db = db or _db(s)
     return bool(_kv(db, COMPLETE_KEY))
@@ -145,7 +145,7 @@ def _ensure_admin(s, db, email, name, restore):
 
 
 def _log(message):
-    print('RoomMarshal admin setup: ' + message, file=sys.stderr, flush=True)
+    print('EventMarshal admin setup: ' + message, file=sys.stderr, flush=True)
 
 
 def startup(s, environment=None):
@@ -155,7 +155,7 @@ def startup(s, environment=None):
     if not s.hosted():
         return None
     db = _db(s)
-    email, recovery = admin_email(values), str(values.get('ROOMMARSHAL_ADMIN_RECOVERY', '') or '').strip()
+    email, recovery = admin_email(values), str(values.get('EVENTMARSHAL_ADMIN_RECOVERY', '') or '').strip()
     issued = None
     with s.LOCK, database.named_lock(db, 'admin-setup'), db:
         if not _kv(db, COMPLETE_KEY) and email and _admin_has_passkey(db):
@@ -167,23 +167,23 @@ def startup(s, environment=None):
             reason = 'bootstrap'
         if not reason:
             if complete and email:
-                _log('setup is complete; ROOMMARSHAL_ADMIN_EMAIL is ignored and can be removed.')
+                _log('setup is complete; EVENTMARSHAL_ADMIN_EMAIL is ignored and can be removed.')
             return None
         if not email:
-            _log('ROOMMARSHAL_ADMIN_RECOVERY is set but ROOMMARSHAL_ADMIN_EMAIL is not. Set the address of the Admin to recover.')
+            _log('EVENTMARSHAL_ADMIN_RECOVERY is set but EVENTMARSHAL_ADMIN_EMAIL is not. Set the address of the Admin to recover.')
             return None
         if reason == 'recovery' and len(recovery) < 16:
-            _log('ROOMMARSHAL_ADMIN_RECOVERY must be at least 16 characters. It was ignored.')
+            _log('EVENTMARSHAL_ADMIN_RECOVERY must be at least 16 characters. It was ignored.')
             reason = '' if complete else 'bootstrap'
             if not reason:
                 return None
         if not public_origin.configured():
-            _log('set ROOMMARSHAL_PUBLIC_URL to the https:// address first. No setup link was issued.')
+            _log('set EVENTMARSHAL_PUBLIC_URL to the https:// address first. No setup link was issued.')
             return None
         aid, changed = _ensure_admin(s, db, email, admin_name(values), restore=reason == 'recovery')
         if not aid:
             _log('%s belongs to an account without the Admin role, so it was not promoted. Give it the Admin role, '
-                 'use another address, or use ROOMMARSHAL_ADMIN_RECOVERY.' % email)
+                 'use another address, or use EVENTMARSHAL_ADMIN_RECOVERY.' % email)
             return None
         if reason == 'bootstrap':
             expiry = auth_store.challenge_expiry(db, 'admin.setup', aid)
@@ -209,19 +209,19 @@ def startup(s, environment=None):
     _log(('Admin recovery' if reason == 'recovery' else 'first Admin setup') + ' for ' + email +
          '. Open within 30 minutes: ' + url + (' (the email to that address has the code)' if code else ''))
     if code:
-        status = event_mail.send_system(s, email, 'Set up your RoomMarshal Admin passkey', '\n'.join([
-            'RoomMarshal Admin setup', '', 'Open this link within 30 minutes:', url, '', 'Then enter this code: ' + code, '',
-            'You will be asked to save a passkey. If you did not expect this, tell the people who run your RoomMarshal server.']))
+        status = event_mail.send_system(s, email, 'Set up your EventMarshal Admin passkey', '\n'.join([
+            'EventMarshal Admin setup', '', 'Open this link within 30 minutes:', url, '', 'Then enter this code: ' + code, '',
+            'You will be asked to save a passkey. If you did not expect this, tell the people who run your EventMarshal server.']))
         if status != 'sent':
             # The code is never logged: the link and the code together would sit in one log.
             with s.LOCK, db:
                 auth_store.revoke_challenges(db, 'admin.setup', aid)
             _log('the setup email could not be sent (%s), so the link above was withdrawn. Fix mail, then %s.' % (
-                status, 'set a new ROOMMARSHAL_ADMIN_RECOVERY value and restart' if reason == 'recovery' else 'restart for a new link'))
+                status, 'set a new EVENTMARSHAL_ADMIN_RECOVERY value and restart' if reason == 'recovery' else 'restart for a new link'))
         if reason == 'recovery':
             for other in others:
-                event_mail.send_system(s, other, 'RoomMarshal Admin recovery was used', '\n'.join([
-                    'RoomMarshal account notice', '', 'Admin recovery was started for ' + label + ' through the server settings.',
+                event_mail.send_system(s, other, 'EventMarshal Admin recovery was used', '\n'.join([
+                    'EventMarshal account notice', '', 'Admin recovery was started for ' + label + ' through the server settings.',
                     'If this was not expected, check who can change your deployment.']))
     return issued
 
@@ -275,7 +275,7 @@ def passkey_saved(s, db, account_id, assurance):
         auth_store.revoke_challenges(db, 'email.signin', account_id)
         # On a named install, setup is complete as soon as an Admin has a passkey, however
         # it was added, rather than at the next start.
-        if assurance == 'setup' or os.environ.get('ROOMMARSHAL_ADMIN_EMAIL', '').strip():
+        if assurance == 'setup' or os.environ.get('EVENTMARSHAL_ADMIN_EMAIL', '').strip():
             mark_complete(db)
     if assurance != 'setup':
         return

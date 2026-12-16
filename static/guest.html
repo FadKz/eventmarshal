@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Event overview | RoomMarshal</title>
+<title>Event overview | EventMarshal</title>
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/event.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/></head>
@@ -12,7 +12,7 @@
 <main class="event-shell event-main">
 <section aria-labelledby="event-title" class="guest-brand">
 <p class="event-kicker" id="subtitle">Solution at Work</p>
-<h1 id="event-title">RoomMarshal Competition</h1>
+<h1 id="event-title">EventMarshal Competition</h1>
 
 <p class="event-meta" hidden="" id="meta"><time datetime="2000-01-01" id="date"></time><span id="venue"></span></p>
 </section>
@@ -49,11 +49,11 @@
 </main>
 <script src="/static/common.js"></script>
 <script>
-    const $ = id => document.getElementById(id), esc = RM.esc;
+    const $ = id => document.getElementById(id), esc = EM.esc;
     let liveCheck = null, profileEnded = false, requestVersion = 0, activePoll = null;
 
     function currentRequest(version, profileRevision) {
-      return !profileEnded && !RM.workspaceChanging && version === requestVersion && profileRevision === RM.profile.revision;
+      return !profileEnded && !EM.workspaceChanging && version === requestVersion && profileRevision === EM.profile.revision;
     }
 
     function setSchedule(items) {
@@ -79,20 +79,20 @@
     }
 
     function setFinal(state) {
-      const f = state?.final, phase = RM.finalStatus(f), pair = f?.pairs?.[f.current];
+      const f = state?.final, phase = EM.finalStatus(f), pair = f?.pairs?.[f.current];
       let html = '';
       if (phase === 'completed' && state.reveal === 'winners') html = '<h3>Final results</h3><ol class="event-list">' + (state.podium || []).map(p => '<li><strong>' + p.rank + '. Team ' + p.pair + '</strong>' + (p.partner && !/^Pair |^Team /.test(p.partner) ? ' · ' + esc(p.partner) : '') + '</li>').join('') + '</ol>';
       else if (phase === 'review') html = '<h3>Judges are confirming results</h3><p>The winners will appear once the Desk publishes the results.</p>';
-      else if (pair && ['ready','pitch','collecting'].includes(phase)) html = '<h3>' + RM.finalLabel(f) + '</h3><p><strong>Team ' + pair.pair + ' · finalist ' + (f.current + 1) + ' of ' + f.pairs.length + '</strong></p><p>Original scenario: ' + esc(f.case_name || f.scenario || '') + '</p>';
+      else if (pair && ['ready','pitch','collecting'].includes(phase)) html = '<h3>' + EM.finalLabel(f) + '</h3><p><strong>Team ' + pair.pair + ' · finalist ' + (f.current + 1) + ' of ' + f.pairs.length + '</strong></p><p>Original scenario: ' + esc(f.case_name || f.scenario || '') + '</p>';
       $('final-summary').innerHTML = html;
     }
 
     async function refreshProgramme() {
       if (document.hidden || profileEnded || activePoll) return;
-      const poll = {version: requestVersion, profileRevision: RM.profile.revision};
+      const poll = {version: requestVersion, profileRevision: EM.profile.revision};
       activePoll = poll;
       try {
-        const state = await RM.api('/api/public?names=0');
+        const state = await EM.api('/api/public?names=0');
         if (!currentRequest(poll.version, poll.profileRevision)) return;
         setProgramme(state);
       } catch (error) {
@@ -106,18 +106,18 @@
 
     async function load() {
       if(profileEnded)return;
-      const version = ++requestVersion, profileRevision = RM.profile.revision;
+      const version = ++requestVersion, profileRevision = EM.profile.revision;
       activePoll = null;
       clearInterval(liveCheck);
       $('guest-help').hidden = true;
-      RM.closeHelp();
+      EM.closeHelp();
       $('overview').hidden = true;
       $('status-box').hidden = false;
       $('status-heading').textContent = 'Loading the event';
       $('status').textContent = 'Getting the programme.';
       $('signin').hidden = $('retry').hidden = true;
       try {
-        const {guide, now, role} = await RM.api('/api/event');
+        const {guide, now, role} = await EM.api('/api/event');
         if (!currentRequest(version, profileRevision)) return;
         if (!guide || !Array.isArray(guide.schedule)) throw new Error('Programme unavailable.');
         $('subtitle').textContent = guide.subtitle;
@@ -129,8 +129,8 @@
         setProgramme(now);
         $('intro').hidden = $('meta').hidden = $('signout').hidden = $('privacy').hidden = $('overview').hidden = false;
         $('guest-help').hidden = role !== 'guest';
-        RM.nav.render();
-        if(RM.staff.hosted)$('signout').hidden=true;
+        EM.nav.render();
+        if(EM.staff.hosted)$('signout').hidden=true;
         $('status-box').hidden = true;
         liveCheck = setInterval(refreshProgramme, 15000);
       } catch (error) {
@@ -146,10 +146,10 @@
     }
 
     $('retry').onclick = load;
-    RM.bindHelp($('guest-help'));
-    $('signout').onclick = () => RM.profile.signOut();
-    if(RM.staff.hosted)RM.profile.mount({onEnd:message=>{
-      profileEnded=true;requestVersion++;activePoll=null;clearInterval(liveCheck);RM.closeHelp();
+    EM.bindHelp($('guest-help'));
+    $('signout').onclick = () => EM.profile.signOut();
+    if(EM.staff.hosted)EM.profile.mount({onEnd:message=>{
+      profileEnded=true;requestVersion++;activePoll=null;clearInterval(liveCheck);EM.closeHelp();
       for(const id of ['intro','date','venue','agenda','now-heading','now-description','final-summary','guest-next','guest-announcement-text'])$(id).replaceChildren();
       $('overview').hidden=$('intro').hidden=$('meta').hidden=$('guest-help').hidden=$('signout').hidden=true;
       $('status-box').hidden=false;$('status-heading').textContent='Sign in to continue';$('status').textContent=message;$('signin').hidden=false;$('retry').hidden=true;

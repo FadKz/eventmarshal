@@ -1,9 +1,9 @@
 services:
   app:
     build: .
-    image: roommarshal:1.2.0
+    image: eventmarshal:1.2.0
     ports: ["8080:8080"]
-    volumes: ["roommarshal_data:/data"]
+    volumes: ["eventmarshal_data:/data"]
     restart: unless-stopped
 volumes:
-  roommarshal_data:
+  eventmarshal_data:

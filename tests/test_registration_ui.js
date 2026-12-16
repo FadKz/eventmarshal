@@ -16,7 +16,7 @@ async function fixture(){
  ]};
  const calls=[];let pending,fail;
  w.confirm=()=>true;
- w.RM={esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),profile:{mount(){}},api:async(path,options)=>{
+ w.EM={esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),profile:{mount(){}},api:async(path,options)=>{
   if(!options)return structuredClone(state);
   const b=options.body;calls.push(b);if(pending)await pending;if(fail)throw fail;
   const person=state.teams.find(t=>t.pair===b.pair)?.members.find(p=>p.id===b.member);
@@ -41,7 +41,7 @@ test('flat accessible table supports token search, exact team number and attenda
 test('check-in sends one revision-checked request and leaves a named handoff after row is filtered out',async()=>{
  const f=await fixture();try{
   const filter=f.doc.querySelector('#registration-filter');filter.value='waiting';filter.dispatchEvent(new f.w.Event('change'));
-  let release;const pending=new Promise(r=>{release=r;});f.w.RM.api=((old)=>async(...args)=>{if(args[1])await pending;return old(...args);})(f.w.RM.api);
+  let release;const pending=new Promise(r=>{release=r;});f.w.EM.api=((old)=>async(...args)=>{if(args[1])await pending;return old(...args);})(f.w.EM.api);
   const button=f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]');button.click();button.click();
   assert.equal(button.disabled,true);release();await tick();await tick();
   assert.equal(f.calls.length,1);assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0])),{revision:'v1',action:'checkin',pair:1,member:1,checked_in:true});
@@ -150,7 +150,7 @@ test('organizer PDF uses a fresh full snapshot and prints a minimized report',as
 test('PDF preview stops when the registration session cannot retrieve the roster',async()=>{
  const f=await fixture();
  try{
-  f.w.RM.api=async()=>{throw Object.assign(new Error('Sign in to continue.'),{status:401});};
+  f.w.EM.api=async()=>{throw Object.assign(new Error('Sign in to continue.'),{status:401});};
   f.doc.getElementById('open-registration-report').click();
   await tick();
   assert.equal(f.doc.getElementById('registration-report').hidden,true);

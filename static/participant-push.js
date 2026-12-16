@@ -12,8 +12,8 @@
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const installation = 'On an iPhone or iPad, use Share → Add to Home Screen, then open RoomMarshal from its icon.';
-  const dismissal = 'roommarshal-notification-invitation-dismissed-v1';
+  const installation = 'On an iPhone or iPad, use Share → Add to Home Screen, then open EventMarshal from its icon.';
+  const dismissal = 'eventmarshal-notification-invitation-dismissed-v1';
   let config;
   let busy = false;
 
@@ -33,7 +33,7 @@
     return registration?.pushManager.getSubscription();
   }
   function update(action, value) {
-    return RM.api(path, {body: {action, subscription: value.toJSON()}});
+    return EM.api(path, {body: {action, subscription: value.toJSON()}});
   }
   async function enable() {
     if (busy) return;
@@ -69,7 +69,7 @@
       const value = await subscription();
       if (!value) throw new Error('Enable alerts on this device first.');
       const result = await update('test', value);
-      message('Close RoomMarshal or lock your phone now. The test sends in '+result.delay_seconds+' seconds.');
+      message('Close EventMarshal or lock your phone now. The test sends in '+result.delay_seconds+' seconds.');
     } catch (error) {
       message(error.message || 'Could not schedule the test alert.');
     } finally {
@@ -95,7 +95,7 @@
   });
   (async () => {
     try {
-      config = await RM.api(path);
+      config = await EM.api(path);
       if (!config.available) {
         message('Device alerts are currently unavailable. Check Today for event updates.');
         return;

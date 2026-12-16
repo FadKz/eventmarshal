@@ -77,7 +77,7 @@ def migrate(db):
     # Hosted staff passwords are a hashed-only fallback: forget any reversible copy kept for Admin
     # to show. Demo logins keep theirs (their passwords are published anyway); chosen ones (b'')
     # never had one. Local kits (loopback only, no invites) keep Admin-issued staff passwords.
-    if os.environ.get('ROOMMARSHAL_HOSTED') == '1':
+    if os.environ.get('EVENTMARSHAL_HOSTED') == '1':
         staff = ','.join("'" + role + "'" for role in sorted(STAFF_ROLES))
         db.execute("UPDATE access_credentials SET password_box=NULL WHERE password_box IS NOT NULL AND length(password_box)>0"
                    " AND id NOT LIKE 'demo-%' AND (role IN (" + staff + ")"
@@ -112,7 +112,7 @@ def password_hash(password, salt=None):
 
 
 def password_cipher(s):
-    key = hmac.digest(s.CFG['secret'].encode(), b'roommarshal:credential-reveal:v1', 'sha256')
+    key = hmac.digest(s.CFG['secret'].encode(), b'eventmarshal:credential-reveal:v1', 'sha256')
     return AESGCM(key)
 
 
@@ -190,7 +190,7 @@ def seed_guest(s):
 
 
 def _demo_passwords():
-    return os.environ.get('ROOMMARSHAL_DEMO_ROLE_PASSWORDS') == '1'
+    return os.environ.get('EVENTMARSHAL_DEMO_ROLE_PASSWORDS') == '1'
 
 
 def _demo_roles(s):
@@ -302,7 +302,7 @@ def retire_demo_roles(s):
                 event_roles.revoke_sessions(db, row['account_id'])
             db.execute('UPDATE access_credentials SET active=0,revision=revision+1 WHERE id=?', (row['id'],))
     if rows and s.hosted():
-        print('RoomMarshal: turned off %d role-named demo login(s); demo passwords are off.' % len(rows), file=sys.stderr, flush=True)
+        print('EventMarshal: turned off %d role-named demo login(s); demo passwords are off.' % len(rows), file=sys.stderr, flush=True)
 
 
 def seed_demo_roles(s):
@@ -459,9 +459,9 @@ CLIENT_IP_HEADERS=('X-Forwarded-For','X-Real-IP')
 
 
 def client_ip_header():
-    """ROOMMARSHAL_CLIENT_IP_HEADER: the header the reverse proxy in front sets to the visitor's
+    """EVENTMARSHAL_CLIENT_IP_HEADER: the header the reverse proxy in front sets to the visitor's
     address (X-Forwarded-For or X-Real-IP), or '' to use the connection's own address."""
-    wanted=os.environ.get('ROOMMARSHAL_CLIENT_IP_HEADER','').strip().lower()
+    wanted=os.environ.get('EVENTMARSHAL_CLIENT_IP_HEADER','').strip().lower()
     return next((name for name in CLIENT_IP_HEADERS if name.lower()==wanted),'')
 
 
@@ -471,7 +471,7 @@ def client_location(s,h):
     try:
         peer=ipaddress.ip_address(ip)
         behind_proxy=peer.is_private or peer.is_loopback
-        trusted=os.environ.get('ROOMMARSHAL_TRUST_CF_HEADERS')=='1' and behind_proxy and h.headers.get('CF-Ray')
+        trusted=os.environ.get('EVENTMARSHAL_TRUST_CF_HEADERS')=='1' and behind_proxy and h.headers.get('CF-Ray')
         forwarded=client_ip_header()
         if forwarded and behind_proxy and not trusted and h.headers.get(forwarded):
             # The proxy in front appends the address it saw, so the last entry is the one to trust.
@@ -480,7 +480,7 @@ def client_location(s,h):
             ip=str(ipaddress.ip_address(h.headers.get('CF-Connecting-IP','')))
             country=h.headers.get('CF-IPCountry','').upper()
             geo['country']=country if re.fullmatch('[A-Z]{2}',country) else ''
-            if os.environ.get('ROOMMARSHAL_CF_LOCATION_HEADERS')=='1':
+            if os.environ.get('EVENTMARSHAL_CF_LOCATION_HEADERS')=='1':
                 for key,header in (('city','CF-IPCity'),('region','CF-Region')):
                     geo[key]=''.join(c for c in unquote(h.headers.get(header,'')) if c.isprintable())[:80]
     except ValueError:

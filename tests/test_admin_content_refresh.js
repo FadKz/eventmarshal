@@ -8,12 +8,12 @@ function fixture(dirty=false) {
  const dom=new JSDOM('',{runScripts:'outside-only'}),w=dom.window;
  w.eval(`let active=true,sectionKey=1,contentDirty=${dirty},RDIRTY=false,staffDirty=false,issuing=false,notificationBusy=false,issueMailBusy=false,tab='content',people='credentials';
  let C={content_version:1}, CT={versions:{content:1}}, CTDOC={draft:'preserved'};
- const RM={profile:{revision:1}}; let calls=0,message='',resolve;
+ const EM={profile:{revision:1}}; let calls=0,message='',resolve;
  const get=()=>new Promise(r=>resolve=r); const select=async()=>calls++;
  const setStatus=text=>message=text;const fail=e=>{throw e};
  ${source}
  window.begin=()=>refreshAfterAssistant();window.reply=value=>resolve(value);
- window.switchProfile=()=>RM.profile.revision++;
+ window.switchProfile=()=>EM.profile.revision++;
  window.state=()=>({C,CT,CTDOC,calls,message,contentDirty});`);
  return {w,close:()=>dom.window.close()};
 }

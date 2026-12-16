@@ -23,12 +23,12 @@ class AgentAPI(unittest.TestCase):
         self.token='synthetic-agent-token-for-test-only-'+'x'*32
         self.grants=Path(S.DATA)/'grants.json'
         self.principal={'id':'test-owner','label':'Test owner','realm':'event','persona':'operator',
-            'audience':'roommarshal','token_sha256':hashlib.sha256(self.token.encode()).hexdigest(),
+            'audience':'eventmarshal','token_sha256':hashlib.sha256(self.token.encode()).hexdigest(),
             'scopes':['event:read','event:write'],'workspaces':['live','rehearsal'],
             'expires_at':time.time()+3600,'revoked':False}
         self.save_grant()
-        env=patch.dict(os.environ,{'ROOMMARSHAL_HOSTED':'1','ROOMMARSHAL_AGENT_PRINCIPALS_FILE':str(self.grants),
-            'ROOMMARSHAL_GATEWAY_ENABLED':'0','ROOMMARSHAL_SMTP_ENABLED':'0'})
+        env=patch.dict(os.environ,{'EVENTMARSHAL_HOSTED':'1','EVENTMARSHAL_AGENT_PRINCIPALS_FILE':str(self.grants),
+            'EVENTMARSHAL_GATEWAY_ENABLED':'0','EVENTMARSHAL_SMTP_ENABLED':'0'})
         env.start(); self.addCleanup(env.stop)
     def restore(self):
         self.ws.close()

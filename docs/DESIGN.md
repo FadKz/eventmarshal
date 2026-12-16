@@ -1,4 +1,4 @@
-# RoomMarshal design system
+# EventMarshal design system
 
 The source of truth for the public identity is [`brand/BRAND.md`](../brand/BRAND.md).
 Product interfaces use a dark event-night foundation, restrained cyan/violet

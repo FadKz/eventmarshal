@@ -17,7 +17,7 @@ sys.path[:0] = [str(HERE), str(HERE / "tests")]
 import server as S
 from test_event_access import request
 
-tmp = Path(os.environ.get("ROOMMARSHAL_BRIDGE_DIR") or tempfile.mkdtemp())
+tmp = Path(os.environ.get("EVENTMARSHAL_BRIDGE_DIR") or tempfile.mkdtemp())
 S.CFG = S.load_config(str(tmp / "config.json"))
 S.CFG.update(mode="desk", guest_password="SyntheticGuest8!")
 S.CONTENT = S.bundled_content()
@@ -38,9 +38,9 @@ for line in sys.stdin:
     if message.get("token"):
         headers["X-Token"] = message["token"]
     # Hosted requests use the same event address as the test pages, so invite links work.
-    environment = {"ROOMMARSHAL_HOSTED": "1" if hosted else "0", "ROOMMARSHAL_GATEWAY_ENABLED": "0"}
+    environment = {"EVENTMARSHAL_HOSTED": "1" if hosted else "0", "EVENTMARSHAL_GATEWAY_ENABLED": "0"}
     if hosted:
-        environment["ROOMMARSHAL_PUBLIC_URL"] = "https://event.example.com"
+        environment["EVENTMARSHAL_PUBLIC_URL"] = "https://event.example.com"
     with patch.dict(os.environ, environment):
         code, body, headers = request(
             message["method"], message["path"], message.get("body"),

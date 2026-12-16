@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<title>Event Desk | RoomMarshal</title>
+<title>Event Desk | EventMarshal</title>
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/event-quiz.css" rel="stylesheet"/>
@@ -64,8 +64,8 @@
 <script src="/static/participant-desk.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const get = path => RM.api(path, null, RM.staff.token);
-const post = (path, body = {}) => RM.api(path, {body}, RM.staff.token);
+const get = path => EM.api(path, null, EM.staff.token);
+const post = (path, body = {}) => EM.api(path, {body}, EM.staff.token);
 const TABS = {
   home: ['Today', 'Your event control centre. Check the room, then choose the next action.'],
   run: ['Run', 'Station timers, assignments and incoming score sheets.'],
@@ -118,14 +118,14 @@ let lastSig = '', summary = '', finalistDraft = null;
 let syncInFlight = false;
 
 function login(message, switching = false) {
-  RM.assistant?.unmount();
+  EM.assistant?.unmount();
   active = false;
   syncInFlight = false;
   sequence++;
   $('app').hidden = true;
   $('desk-out').hidden = true;
-  RM.nav.render();
-  RM.closeHelp();
+  EM.nav.render();
+  EM.closeHelp();
   $('head').hidden = true;
   DS = SC = calib = C = null;
   summary = '';
@@ -137,18 +137,18 @@ function login(message, switching = false) {
   window.AudienceQuestions?.clear();
   $('desk-documents').replaceChildren();
   $('err').textContent = message;
-  $('access-help').hidden = !RM.staff.hosted;
+  $('access-help').hidden = !EM.staff.hosted;
   $('signin').textContent = switching ? 'Switch profile' : 'Organizer sign-in';
-  $('signin').hidden = !RM.staff.hosted;
-  $('local-login').hidden = RM.staff.hosted;
+  $('signin').hidden = !EM.staff.hosted;
+  $('local-login').hidden = EM.staff.hosted;
   $('login').hidden = false;
 }
 
 async function start() {
   try {
-    const session = await RM.staff.session();
+    const session = await EM.staff.session();
     if (!session.authenticated) return login('');
-    if (RM.staff.hosted && location.pathname === '/desk') {
+    if (EM.staff.hosted && location.pathname === '/desk') {
       const key = location.hash.slice(1), target = ['run','scores','final','calib'].includes(key) ? 'scoring' : ['display','quiz','quiz-editor','audience','attendees',...Object.values(PARTICIPANT_VIEWS).map(([,anchor])=>anchor)].includes(key) ? 'organizer' : null;
       const allowed = (session.dashboards || []).some(item => item.id === target || item.role === target);
       location.replace(target && allowed ? '/' + target + location.hash : '/home');
@@ -156,23 +156,23 @@ async function start() {
     }
     if (!['admin', 'desk'].includes(session.role)) return login('This account does not have Desk access.', true);
     C = await get('/api/content');
-    $('desk-out').hidden = RM.staff.hosted;
-    if (RM.staff.hosted) {
-      await RM.profile.mount({onEnd:message=>login(message)});
+    $('desk-out').hidden = EM.staff.hosted;
+    if (EM.staff.hosted) {
+      await EM.profile.mount({onEnd:message=>login(message)});
       const readOnlyControls = dashboard === 'organizer' ?
         ':not([data-home-tab], [data-participant-view], [data-pack-filter], [role="tab"], #present-toggle, #open-room-message)' : '';
-      RM.profile.previewControls($('app'),'.workspace-page button:not([data-resource])'+readOnlyControls+
+      EM.profile.previewControls($('app'),'.workspace-page button:not([data-resource])'+readOnlyControls+
         ', .workspace-page input:not([type="search"]), .workspace-page select, .workspace-page textarea, .desk-clock button');
     }
     $('login').hidden = true;
     $('app').hidden = false;
-    RM.nav.render();
+    EM.nav.render();
     active = true;
-    RM.assistant?.mount($('app'), session.role, () => refresh(true));
+    EM.assistant?.mount($('app'), session.role, () => refresh(true));
     select(location.hash.slice(1), false);
-    if (RM.staff.hosted) loadDocuments();
+    if (EM.staff.hosted) loadDocuments();
   } catch (e) {
-    if (!RM.staff.hosted && e.status === 401) await RM.staff.signOut();
+    if (!EM.staff.hosted && e.status === 401) await EM.staff.signOut();
     login(e.message);
   }
 }
@@ -180,18 +180,18 @@ async function start() {
 $('local-login').onsubmit = async e => {
   e.preventDefault();
   try {
-    await RM.staff.localLogin($('pin').value.trim());
+    await EM.staff.localLogin($('pin').value.trim());
     $('pin').value = '';
     await start();
   } catch (error) { $('err').textContent = error.message; }
 };
 $('desk-out').onclick = async () => {
   try {
-    await RM.staff.signOut();
+    await EM.staff.signOut();
     login('Signed out of the Event Desk.');
   } catch (e) { $('desk-status').textContent = e.message; }
 };
-RM.bindHelp($('desk-help'), () => RM.staff.token, '/api/help?context=desk');
+EM.bindHelp($('desk-help'), () => EM.staff.token, '/api/help?context=desk');
 
 const organizerNav = [
   ['Event day', [['home','Current cue & readiness'],['display','Programme & projector'],['messages','Announcements & delivery']]],
@@ -220,7 +220,7 @@ function select(key, focus) {
   window.ParticipantDesk?.clear();
   window.EventQuiz?.clear();
   window.AudienceQuestions?.clear();
-  RM.operations?.clear?.();
+  EM.operations?.clear?.();
   quizEditor = key === 'quiz-editor' && Object.hasOwn(TABS, 'quiz');
   participantView = participantDestination || 'updates';
   tab = quizEditor ? 'quiz' : participantSection || (Object.hasOwn(TABS, key) ? key : 'home');
@@ -257,7 +257,7 @@ function select(key, focus) {
   lastSig = '';
   if (focus) {
     $('heading').focus({preventScroll: dashboard !== 'organizer'});
-    if (RM.staff.hosted && !RM.profile.isPreview) post('/api/activity', {action: 'navigation', page: '/desk', section: tab}).catch(() => {});
+    if (EM.staff.hosted && !EM.profile.isPreview) post('/api/activity', {action: 'navigation', page: '/desk', section: tab}).catch(() => {});
   }
   if (DS) draw(true);
   refresh(true);
@@ -268,7 +268,7 @@ async function loadDocuments() {
     const {resources} = await get('/api/event');
     if (!active || !resources?.length) return;
     $('desk-documents').innerHTML = '<details class="card"><summary><b>Desk documents</b></summary><ul>' +
-      resources.map(file => '<li><button type="button" class="btn ghost sm" data-resource="' + RM.esc(file.id) + '">' + RM.esc(file.title) + '</button></li>').join('') + '</ul></details>';
+      resources.map(file => '<li><button type="button" class="btn ghost sm" data-resource="' + EM.esc(file.id) + '">' + EM.esc(file.title) + '</button></li>').join('') + '</ul></details>';
     $('desk-documents').hidden = tab !== 'run';
   } catch {
     // The Desk clock and score workflows remain available when documents fail to load.
@@ -301,7 +301,7 @@ async function refresh(force = false) {
   } catch (e) {
     if (request !== sequence || !active) return false;
     if (e.status === 401 || e.status === 403) {
-      if (!RM.staff.hosted) await RM.staff.signOut();
+      if (!EM.staff.hosted) await EM.staff.signOut();
       login('Your session ended. Sign in again.');
     } else {
       $('connection').textContent = 'Desk disconnected. Reconnecting…';
@@ -318,7 +318,7 @@ async function refresh(force = false) {
 }
 
 async function act(path, body, button, done) {
-  if(RM.profile.isPreview){$('desk-status').textContent='Preview is read-only. Return to Admin to make changes.';return;}
+  if(EM.profile.isPreview){$('desk-status').textContent='Preview is read-only. Return to Admin to make changes.';return;}
   $('desk-status').textContent = '';
   if (button) button.disabled = true;
   try {
@@ -348,7 +348,7 @@ function showPreliminaryException(path, body, review, done) {
   $('mbody').innerHTML = '<form id="prelim-exception"><h2 id="sheet-title">Outstanding score sheets</h2>' +
     '<p class="mut">Wait for these sheets, or record why the event needs to continue. An exception does not create a score.</p>' +
     '<ul class="judging-exception-list">' + [...byRound].map(([round, teams]) =>
-      '<li><strong>Round ' + round + '</strong>: ' + RM.esc(teams.join(', ')) + '</li>').join('') + '</ul>' +
+      '<li><strong>Round ' + round + '</strong>: ' + EM.esc(teams.join(', ')) + '</li>').join('') + '</ul>' +
     '<label class="field">Reason to continue<textarea id="prelim-reason" minlength="8" maxlength="500" required></textarea></label>' +
     '<p id="sheet-status" role="alert"></p><div class="row"><button type="button" class="btn ghost" id="prelim-cancel">Keep waiting</button>' +
     '<button type="submit" class="btn bad" id="prelim-continue">Record exception and continue</button></div></form>';
@@ -388,9 +388,9 @@ function tickClock() {
   });
   const c = DS.clock;
   if (c.kind === 'final') {
-    const final = RM.finalClock(c, (Date.now() - recv) / 1000);
+    const final = EM.finalClock(c, (Date.now() - recv) / 1000);
     $('htt').textContent = final.time;
-    $('hph').textContent = ['review','completed'].includes(RM.finalStatus(DS.final)) ? RM.finalLabel(DS.final) : final.label;
+    $('hph').textContent = ['review','completed'].includes(EM.finalStatus(DS.final)) ? EM.finalLabel(DS.final) : final.label;
     return;
   }
   const phase = sphase(c), idle = !c.started_any && !c.running;
@@ -407,14 +407,14 @@ function draw(force) {
   $('cstart').textContent = final ? 'Start final clock' : 'Start';
   $('cmode').hidden = final;
   if ($('cmode').closest('.judging-clock-tools')) $('cmode').closest('.judging-clock-tools').hidden =
-    final && ['review','completed'].includes(RM.finalStatus(DS.final));
+    final && ['review','completed'].includes(EM.finalStatus(DS.final));
   $('cmode').textContent = self ? 'Switch to Desk clock' : 'Switch to judge-paced';
   $('htt').hidden = $('hph').hidden = $('creset').hidden = self;
   $('cstart').hidden = self || DS.clock.running || (final && DS.clock.ended);
   $('cpause').hidden = self || !DS.clock.running;
-  $('cfinish').hidden = !final || RM.finalStatus(DS.final) !== 'pitch';
-  if (final && ['review','completed'].includes(RM.finalStatus(DS.final))) { $('cstart').hidden = $('cpause').hidden = $('creset').hidden = $('htt').hidden = true; }
-  RM.stamp(DS.versions);
+  $('cfinish').hidden = !final || EM.finalStatus(DS.final) !== 'pitch';
+  if (final && ['review','completed'].includes(EM.finalStatus(DS.final))) { $('cstart').hidden = $('cpause').hidden = $('creset').hidden = $('htt').hidden = true; }
+  EM.stamp(DS.versions);
   tickClock();
   if (tab === 'home') { $('head').hidden=true; vHome(); return; }
   if (tab === 'display') {
@@ -427,8 +427,8 @@ function draw(force) {
     return;
   }
   if (tab === 'audience') {
-    window.AudienceQuestions?.desk($('main'), (path, signal) => RM.api(path, {signal}, RM.staff.token),
-      (path, body, signal) => RM.api(path, {body, signal}, RM.staff.token));
+    window.AudienceQuestions?.desk($('main'), (path, signal) => EM.api(path, {signal}, EM.staff.token),
+      (path, body, signal) => EM.api(path, {body, signal}, EM.staff.token));
     return;
   }
   if (tab === 'messages' || tab === 'attendees') {
@@ -443,7 +443,7 @@ function draw(force) {
   if (!force && sig === lastSig) return;
   if (!force && document.activeElement?.closest('#main') && document.activeElement.matches('input, textarea, select')) return;
   lastSig = sig;
-  const restore = RM.focusedControl($('main'));
+  const restore = EM.focusedControl($('main'));
   ({run: vRun, scores: vScores, final: vFinal, calib: vCalib})[tab]();
   restore();
 }
@@ -473,7 +473,7 @@ function showParticipantView(view, updateURL) {
     const host = $('participant-ops-'+area);
     if (!host) continue;
     host.hidden = area !== view;
-    if (!host.hidden) RM.operations?.mount(host, false, area);
+    if (!host.hidden) EM.operations?.mount(host, false, area);
   }
   $('main').querySelectorAll('[data-participant-view]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.participantView === view));
@@ -487,7 +487,7 @@ function vHome() {
  const signature=JSON.stringify([pr.i,pr.announce,current,next,DS.room,submitted,assigned,DS.calib?.active,DS.counts?.calib,DS.clock?.kind,DS.clock?.round,DS.final?.status,DS.stations.map(s=>[s.clock.running,s.seen==null?false:s.seen<8])]);
  if($('desk-home') && signature===lastSig)return;
  if ($('operations-home')?.contains(document.activeElement)) return;
- lastSig=signature;const restore=RM.focusedControl($('main'));const operationsHost=$('operations-home');
+ lastSig=signature;const restore=EM.focusedControl($('main'));const operationsHost=$('operations-home');
  if (dashboard === 'organizer') {
    const roomLabels={info:'Programme',prep:'Prep countdown',pitch:'Pitch rounds',scores:'Scores',
      quiz:'Quiz',audience:'Audience question',final:'Final',awards:'Awards',message:'Message'};
@@ -506,16 +506,16 @@ function vHome() {
      '<button type="button" data-home-tab="'+key+'"><strong>'+label+'</strong><span>'+detail+'</span></button>').join('')+'</div></section>';
    $('main').innerHTML='<div id="desk-home"><div class="ops-overview">'+
      '<section class="ops-overview-current"><div class="ops-kicker-line"><p class="ops-eyebrow">Current cue</p>'+
-     (current?.time ? '<time>'+RM.esc(current.time)+' event time</time>' : '')+'</div><h2>'+RM.esc(current?.title || 'Ready for the event')+'</h2>'+
-     '<p class="ops-next">'+(next ? '<span>Up next · '+RM.esc(next.time || '')+'</span><strong>'+RM.esc(next.title)+'</strong>' : 'Last programme cue')+'</p>'+
+     (current?.time ? '<time>'+EM.esc(current.time)+' event time</time>' : '')+'</div><h2>'+EM.esc(current?.title || 'Ready for the event')+'</h2>'+
+     '<p class="ops-next">'+(next ? '<span>Up next · '+EM.esc(next.time || '')+'</span><strong>'+EM.esc(next.title)+'</strong>' : 'Last programme cue')+'</p>'+
      '<div class="row"><button type="button" class="btn" data-home-tab="display">Open run of show</button><button type="button" class="btn ghost" data-home-tab="messages">Send a message</button></div></section>'+
-     '<section class="ops-overview-screen"><p class="ops-eyebrow">On the room screen</p><h2>'+RM.esc(roomLabels[room.scene] || 'Waiting for room status')+'</h2>'+
-     (room.title ? '<p>'+RM.esc(room.title)+'</p>' : '')+
-     '<p class="ops-eyebrow">Latest phone message</p><p>'+RM.esc(pr.announce || 'No active phone message')+'</p></section></div>'+
+     '<section class="ops-overview-screen"><p class="ops-eyebrow">On the room screen</p><h2>'+EM.esc(roomLabels[room.scene] || 'Waiting for room status')+'</h2>'+
+     (room.title ? '<p>'+EM.esc(room.title)+'</p>' : '')+
+     '<p class="ops-eyebrow">Latest phone message</p><p>'+EM.esc(pr.announce || 'No active phone message')+'</p></section></div>'+
      '<div class="ops-task-grid">'+tasks('During the event',operate)+tasks('Prepare for the next cue',prepare)+'</div></div>';
    if (operationsHost) $('desk-home').append(operationsHost);
    else $('desk-home').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');
-   RM.operations?.mount($('operations-home'), false, 'readiness');
+   EM.operations?.mount($('operations-home'), false, 'readiness');
    $('main').querySelectorAll('[data-home-tab]').forEach(button=>button.onclick=()=>select(button.dataset.homeTab,true));
    restore();
    return;
@@ -525,9 +525,9 @@ function vHome() {
    const primary=DS.calib.active ? ['calib','Check practice sheets'] : DS.clock.kind === 'final' ?
      ['final','Open Final'] : ['run','Open stations'];
    $('main').innerHTML='<div id="desk-home"><section class="role-hero"><p class="role-kicker">Scoring Desk</p><h2>'+
-     RM.esc(DS.calib.active ? 'Calibration in progress' : DS.clock.kind === 'final' ? RM.finalLabel(DS.final) :
+     EM.esc(DS.calib.active ? 'Calibration in progress' : DS.clock.kind === 'final' ? EM.finalLabel(DS.final) :
        DS.mode === 'self' ? 'Judge-paced sessions' : 'Preliminary round '+DS.clock.round)+'</h2><p>'+
-     RM.esc(current ? 'Current programme cue · '+current.title : 'Check the stations before the next team.')+
+     EM.esc(current ? 'Current programme cue · '+current.title : 'Check the stations before the next team.')+
      '</p><button type="button" class="btn" data-home-tab="'+primary[0]+'">'+primary[1]+'</button></section>'+
      '<div class="role-metrics"><div><b>'+connected+' / '+DS.stations.length+'</b><span>Judging devices checked in</span></div>'+
      '<div><b>'+submitted+' / '+assigned+'</b><span>Current sheets accepted</span></div>'+
@@ -541,10 +541,10 @@ function vHome() {
    return;
  }
  const links=[['run','Judging stations','Timers, assignments and incoming sheets'],['display','Programme & announcements','Set the current section and update the room'],['quiz','Event quiz','Send questions and review participation'],['audience','Audience questions','Send optional questions and review responses'],['participants','Participant updates','Release feedback, post news and review nominations'],['final','The Final','Finalists, stage order and result release'],['scores','Scores & review','Review submitted sheets and scoring flags']];
- $('main').innerHTML='<div id="desk-home"><section class="role-hero"><p class="role-kicker">'+(dashboard === 'scoring' ? 'Scoring Desk · Judging operations' : 'Organizer · Event operations')+'</p><h2>'+RM.esc(current?.title || 'Ready for the event')+'</h2><p>'+RM.esc(current?.line || 'Keep the programme aligned with the host. Send questions and updates when the room is ready.')+'</p><button type="button" class="btn" data-home-tab="'+(dashboard === 'scoring' ? 'run' : 'display')+'">Manage current session</button><p class="role-next">'+RM.esc(next?'Up next · '+next.time+' · '+next.title:'Follow the host for closing instructions.')+'</p></section>'+
- (pr.announce?'<section class="role-announcement"><p class="role-kicker">Current Desk announcement</p><p>'+RM.esc(pr.announce)+'</p></section>':'')+
+ $('main').innerHTML='<div id="desk-home"><section class="role-hero"><p class="role-kicker">'+(dashboard === 'scoring' ? 'Scoring Desk · Judging operations' : 'Organizer · Event operations')+'</p><h2>'+EM.esc(current?.title || 'Ready for the event')+'</h2><p>'+EM.esc(current?.line || 'Keep the programme aligned with the host. Send questions and updates when the room is ready.')+'</p><button type="button" class="btn" data-home-tab="'+(dashboard === 'scoring' ? 'run' : 'display')+'">Manage current session</button><p class="role-next">'+EM.esc(next?'Up next · '+next.time+' · '+next.title:'Follow the host for closing instructions.')+'</p></section>'+
+ (pr.announce?'<section class="role-announcement"><p class="role-kicker">Current Desk announcement</p><p>'+EM.esc(pr.announce)+'</p></section>':'')+
  '<div class="role-metrics"><div><b>'+submitted+' / '+assigned+'</b><span>Current sheets received</span></div><div><b>'+DS.stations.filter(s=>s.clock.running).length+'</b><span>Timers running</span></div><div><b>'+DS.stations.filter(s=>s.seen!=null && s.seen<8).length+' / '+DS.stations.length+'</b><span>Stations connected</span></div></div><section class="role-action-grid" aria-label="Event actions">'+links.filter(([key])=>Object.hasOwn(TABS,key)).map(([key,title,detail])=>'<button type="button" data-home-tab="'+key+'"><strong>'+title+'</strong><span>'+detail+'</span></button>').join('')+'</section></div>';
- if(operationsHost)$('desk-home').append(operationsHost);else $('desk-home').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');RM.operations?.mount($('operations-home'));
+ if(operationsHost)$('desk-home').append(operationsHost);else $('desk-home').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');EM.operations?.mount($('operations-home'));
  $('main').querySelectorAll('[data-home-tab]').forEach(button=>button.onclick=()=>select(button.dataset.homeTab,true));restore();
 }
 // ───────── Run ─────────
@@ -552,7 +552,7 @@ function sphase(c) {
   const e = c.elapsed + (c.running ? (Date.now() - recv) / 1000 : 0);
   const ph = e < 600 ? 'Pitch' : e < 780 ? 'Feedback' : e < 900 ? 'Change over' : 'Over time';
   const left = e < 600 ? 600 - e : e < 780 ? 780 - e : e < 900 ? 900 - e : e - 900;
-  return {e, ph, txt: RM.mmss(left) + (e >= 900 ? ' over' : '')};
+  return {e, ph, txt: EM.mmss(left) + (e >= 900 ? ' over' : '')};
 }
 function stxt(s) {
   const sp = sphase(s.clock), idle = !s.clock.started_any && !s.clock.running;
@@ -561,7 +561,7 @@ function stxt(s) {
 function vRun() {
   const d = DS, c = d.clock, self = d.mode === 'self';
   if (c.kind === 'final') {
-    $('main').innerHTML = '<div class="card"><h2>' + RM.esc(RM.finalLabel(d.final)) +
+    $('main').innerHTML = '<div class="card"><h2>' + EM.esc(EM.finalLabel(d.final)) +
       '</h2><p class="mut">The Final is on stage. Run its clock and collect ballots from Final.</p><button class="btn alt" id="go-final">Open Final</button></div>';
     $('go-final').onclick = () => select('final', true);
     return;
@@ -597,7 +597,7 @@ function vRun() {
       Array.from({length: rounds}, (_, i) => i + 1).map(round => '<button class="btn ghost sm" data-r="' + round +
         '" aria-pressed="' + (round === c.round) + '">' + 'Round ' + round + '</button>').join('') +
       '</div><div class="row"><button class="btn ghost sm" id="cend">End this round</button>' +
-      (RM.workspaceMode === 'rehearsal' || !RM.staff.hosted ?
+      (EM.workspaceMode === 'rehearsal' || !EM.staff.hosted ?
         '<button class="btn ghost sm" id="sk">Jump to 9:55</button><button class="btn ghost sm" id="sk2">Jump to 12:55</button>' : '') +
       '</div></details>';
   }
@@ -609,13 +609,13 @@ function vRun() {
     return '<article class="judging-station card st"><div class="row"><h3 class="grow">Station ' + s.station +
       '</h3><span class="pill ' + tone + '">' + label + '</span></div>' +
       (s.pair == null ? '<p class="mut">No team in this round.</p>' :
-        '<p class="judging-team">Team ' + s.pair + ' · ' + RM.esc(info.partner || s.scenario) + '</p><p class="small mut">' +
-        RM.esc(RM.members(info)) + '</p>') +
+        '<p class="judging-team">Team ' + s.pair + ' · ' + EM.esc(info.partner || s.scenario) + '</p><p class="small mut">' +
+        EM.esc(EM.members(info)) + '</p>') +
       (self ? '<p class="judging-station-clock">Round ' + s.clock.round + ' · <b data-sc="' + s.station + '">' + stxt(s) + '</b></p>' : '') +
-      '<p class="small mut">' + (s.judge ? RM.esc(s.judge) + ' · ' : '') +
+      '<p class="small mut">' + (s.judge ? EM.esc(s.judge) + ' · ' : '') +
       (s.seen == null ? 'No device check-in yet' : fresh ? 'Device checked in' : 'Last device check-in ' + Math.round(s.seen) + 's ago') + '</p>' +
       (s.submitted ? '<span class="small">Score ' + s.score + ' pts</span>' : '') +
-      (receipt?.exception && !s.submitted ? '<p class="small mut">' + RM.esc(receipt.exception.reason) + '</p>' : '') +
+      (receipt?.exception && !s.submitted ? '<p class="small mut">' + EM.esc(receipt.exception.reason) + '</p>' : '') +
       (self ? '<details class="section-tools station-controls" id="' + tools + '"' + open(tools) + '><summary>Station controls &amp; recovery</summary><div class="row">' +
         (s.clock.running ? '<button class="btn ghost sm" data-sa="pause">Pause</button>' :
           '<button class="btn ghost sm" data-sa="start">' + (idle ? 'Start' : 'Resume') + '</button>') +
@@ -655,17 +655,17 @@ function vScores() {
     '<details class="card judging-tools"><summary>' + outstanding.length + ' outstanding · ' +
     (pending.length - outstanding.length) + ' Desk exceptions</summary><ul>' + pending.map(r =>
       '<li>Round ' + r.round + ' · Station ' + r.station + ' · Team ' + r.pair +
-      (r.exception ? ' · ' + RM.esc(r.exception.reason) : ' · Waiting for sheet') + '</li>').join('') + '</ul></details>';
+      (r.exception ? ' · ' + EM.esc(r.exception.reason) : ' · Waiting for sheet') + '</li>').join('') + '</ul></details>';
   const scoreTitle = dashboard === 'scoring' ? 'Score review' : 'Leaderboard';
   let h = receipts + '<div class="card"><h2>' + scoreTitle + ' · ' + lb.length + ' accepted sheets</h2>' +
     '<p class="small mut">Total = ticks × 10 + AI tick × 2 + badge bonus. Equal totals break on the 1–5 overall impression and confidence rating, then Solve and Discover.</p></div>';
   h += '<div class="card table-scroll"><table><tr><th class="n">#</th><th>Team</th><th>Partner</th><th class="n">Rd</th><th class="n">St</th><th class="n">Disc</th><th class="n">solution device</th><th class="n">Solve</th><th class="n">Close</th><th class="n">Impression</th><th class="n">AI</th><th class="n">Badge</th><th class="n">Total</th><th></th></tr>' +
-    lb.map(r => '<tr><td class="n">' + r.rank + '</td><td>' + r.pair + '</td><td>' + RM.esc(r.partner) + '<div class="small mut">' + RM.esc(RM.members(r)) + '</div></td><td class="n">' + r.round + '</td><td class="n">' + r.station + '</td>' +
+    lb.map(r => '<tr><td class="n">' + r.rank + '</td><td>' + r.pair + '</td><td>' + EM.esc(r.partner) + '<div class="small mut">' + EM.esc(EM.members(r)) + '</div></td><td class="n">' + r.round + '</td><td class="n">' + r.station + '</td>' +
       r.groups.map(g => '<td class="n">' + g + '</td>').join('') + '<td class="n">' + (r.wrap_rating || '–') + ' / 5</td><td class="n">' + (r.ai ? '+2' : '') + '</td><td class="n">' + (r.badge || '') + '</td><td class="n"><b>' + r.total + '</b>' + (r.tie ? ' <span class="tie" title="Level on total, impression, Solve and Discover: the panel decides">tie</span>' : '') +
       '</td><td><button class="btn ghost sm" data-ed="' + r.sheet + '">Edit</button></td></tr>').join('') + '</table></div>';
-  if (SC.flags.length) h += '<div class="card"><h3>Checks</h3>' + SC.flags.map(f => '<div class="flag ' + f.level + '">' + RM.esc(f.text) + (f.sheet ? ' <button class="btn ghost sm" data-ed="' + f.sheet + '">Open</button>' : '') + '</div>').join('') + '</div>';
+  if (SC.flags.length) h += '<div class="card"><h3>Checks</h3>' + SC.flags.map(f => '<div class="flag ' + f.level + '">' + EM.esc(f.text) + (f.sheet ? ' <button class="btn ghost sm" data-ed="' + f.sheet + '">Open</button>' : '') + '</div>').join('') + '</div>';
   $('main').innerHTML = h + '<section class="card"><h2>Awards debrief</h2><p class="small mut">Draft a summary from the event’s aggregate rubric counts.</p>' +
-    '<div class="row"><button class="btn alt" id="sum">Draft debrief</button><span id="sums" role="status"></span></div><pre class="sum" id="sumt">' + RM.esc(summary) + '</pre></section>';
+    '<div class="row"><button class="btn alt" id="sum">Draft debrief</button><span id="sums" role="status"></span></div><pre class="sum" id="sumt">' + EM.esc(summary) + '</pre></section>';
   if(dashboard==='scoring') { const section=document.createElement('section');section.className='card';section.innerHTML='<h2>Audience score release</h2><p>Choose when preliminary scores appear on the hall display. Publish Final winners from the Final section.</p><button class="btn" data-release-public="live">Show preliminary scores</button> <button class="btn ghost" data-release-public="off">Hide preliminary scores</button>'; $('main').prepend(section);section.querySelectorAll('[data-release-public]').forEach(b=>b.onclick=()=>{if(confirm('Change audience score visibility?'))act('public',{mode:b.dataset.releasePublic},b);}); }
   document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => editSheet(+b.dataset.ed));
   $('sum').onclick = async e => {
@@ -691,10 +691,10 @@ async function editSheet(id) {
   if (!s) return;
   const T = C.rubric.flatMap(g => g.ticks);
   const ratingKey=s.kind==='final'?'final_rating':'wrap_rating', ratingLabel=s.kind==='final'?'Final score':'Overall impression and confidence';
-  $('mbody').innerHTML = '<h2 id="sheet-title">Station ' + s.station + ' · team ' + s.pair + '</h2><p class="small mut">Judge: ' + RM.esc(s.judge) + '. Changes are logged.</p>' +
-    (s.kind==='final'?'':'<div class="tg">' + T.map((t, i) => '<label title="' + RM.esc(t.short) + '"><input type="checkbox" ' + (s.ticks[i] ? 'checked' : '') + ' data-k="' + i + '"><span>' + t.id + '</span></label>').join('') + '</div><label class="chk"><input type="checkbox" id="eai" ' + (s.ai ? 'checked' : '') + '> AI bonus tick</label>') +
+  $('mbody').innerHTML = '<h2 id="sheet-title">Station ' + s.station + ' · team ' + s.pair + '</h2><p class="small mut">Judge: ' + EM.esc(s.judge) + '. Changes are logged.</p>' +
+    (s.kind==='final'?'':'<div class="tg">' + T.map((t, i) => '<label title="' + EM.esc(t.short) + '"><input type="checkbox" ' + (s.ticks[i] ? 'checked' : '') + ' data-k="' + i + '"><span>' + t.id + '</span></label>').join('') + '</div><label class="chk"><input type="checkbox" id="eai" ' + (s.ai ? 'checked' : '') + '> AI bonus tick</label>') +
     '<label class="field" for="erating">'+ratingLabel+'<select id="erating">'+[1,2,3,4,5].map(n=>'<option value="'+n+'"'+(s[ratingKey]===n?' selected':'')+'>'+n+' / 5</option>').join('')+'</select></label>' +
-    '<h3>Judge notes</h3><p class="small">' + RM.esc(s.notes || '–') + '</p><h3>Feedback</h3><p class="small">' + RM.esc(s.feedback || '–') + '</p>' +
+    '<h3>Judge notes</h3><p class="small">' + EM.esc(s.notes || '–') + '</p><h3>Feedback</h3><p class="small">' + EM.esc(s.feedback || '–') + '</p>' +
     '<label class="field">Reason for this change<input id="edit-reason" maxlength="300" required></label>' +
     '<p id="sheet-status" role="alert"></p><div class="row"><button class="btn" id="esv">Save</button><button class="btn bad" id="evd">Void sheet</button><button class="btn ghost" id="ecl">Close</button></div>';
   const dialog = $('modal');
@@ -712,34 +712,34 @@ async function editSheet(id) {
 // ───────── Final ─────────
 function vFinal() {
   if (!SC) return;
-  const f = SC.final_state, rows = SC.final || [], top = SC.leaderboard.slice(0, 3), phase = RM.finalStatus(f), prepared = !phase || ['idle','prepared'].includes(phase);
+  const f = SC.final_state, rows = SC.final || [], top = SC.leaderboard.slice(0, 3), phase = EM.finalStatus(f), prepared = !phase || ['idle','prepared'].includes(phase);
   const expected = f.expected_judges || f.panel?.length || DS.config?.judge_count || DS.stations.length;
   const active = ['ready','pitch','collecting'].includes(phase), published = phase === 'completed' || f.published;
   const currentTeam = f.pairs[f.current];
-  let h = '<section class="card"><div class="row"><h2 class="grow">Final control</h2><span class="pill" id="final-status">' + RM.esc(RM.finalLabel(f)) + '</span></div>' +
+  let h = '<section class="card"><div class="row"><h2 class="grow">Final control</h2><span class="pill" id="final-status">' + EM.esc(EM.finalLabel(f)) + '</span></div>' +
     '<ol class="final-flow" aria-label="Final workflow">' + ['Prepare teams','Start pitch','Collect sheets','Review results','Publish winners'].map((label,i)=>'<li'+([prepared,active&&phase!=='collecting',phase==='collecting',phase==='review',published][i]?' aria-current="step"':'')+'>'+label+'</li>').join('') + '</ol>' +
     '<p>Each finalist uses its original customer scenario. The Desk controls one eight-minute clock; every new finalist starts paused at 8:00.</p><p class="small mut">' + expected + ' judges are expected for each team. Wait for accepted sheets before moving on.</p>';
-  if (f.legacy_case_review_required) h += '<p class="error" role="alert">' + RM.esc(f.legacy_case_warning) + '</p>';
+  if (f.legacy_case_review_required) h += '<p class="error" role="alert">' + EM.esc(f.legacy_case_warning) + '</p>';
   if (prepared) {
     const outstanding = (DS.preliminary || []).filter(r => r.registered && !r.accepted && !r.exception).length;
     h += '<p class="small mut">' + (outstanding ? outstanding + ' preliminary sheets are outstanding. Starting the Final requires those sheets or a recorded exception.' :
       'Preliminary score sheets are accounted for.') + '</p>';
-    h += '<h3>Qualifiers from the preliminary rounds</h3>' + (top.length ? top.map(r=>'<p class="small">#' + r.rank + ' · Team ' + r.pair + ' · ' + RM.esc(r.partner) + ' · ' + r.total + ' points · impression ' + (r.wrap_rating||'–') + '/5' + (r.tie?' · Tie: panel review required':'')+'</p>').join('') : '<p class="mut">No preliminary scores yet.</p>') +
-      '<p class="small mut">The preliminary total ranks teams first; the 1–5 overall impression and confidence stars break tied totals. Exactly three teams advance.</p><label class="field" for="fp">Three finalist team numbers, in stage order</label><input type="text" id="fp" placeholder="For example: 7, 12, 21" value="' + RM.esc(finalistDraft ?? (f.pairs.length ? f.pairs.join(', ') : top.map(r=>r.pair).join(', '))) + '">' +
-      '<fieldset class="final-panel"><legend>Final judging panel</legend>' + DS.stations.map(j=>'<label class="chk"><input type="checkbox" name="final-panel" value="' + j.station + '"' + ((f.panel?.length ? f.panel : DS.config?.final_panel || DS.stations.map(s=>s.station)).includes(j.station)?' checked':'') + '> ' + RM.esc(j.judge || 'Judge '+j.station) + ' · Station ' + j.station + '</label>').join('') + '</fieldset><div class="row"><button class="btn alt" id="fset">Set finalists and panel</button><button class="btn" id="fgo"' + (!f.pairs.length?' disabled':'') + '>Open Final — ready at 8:00</button></div>';
+    h += '<h3>Qualifiers from the preliminary rounds</h3>' + (top.length ? top.map(r=>'<p class="small">#' + r.rank + ' · Team ' + r.pair + ' · ' + EM.esc(r.partner) + ' · ' + r.total + ' points · impression ' + (r.wrap_rating||'–') + '/5' + (r.tie?' · Tie: panel review required':'')+'</p>').join('') : '<p class="mut">No preliminary scores yet.</p>') +
+      '<p class="small mut">The preliminary total ranks teams first; the 1–5 overall impression and confidence stars break tied totals. Exactly three teams advance.</p><label class="field" for="fp">Three finalist team numbers, in stage order</label><input type="text" id="fp" placeholder="For example: 7, 12, 21" value="' + EM.esc(finalistDraft ?? (f.pairs.length ? f.pairs.join(', ') : top.map(r=>r.pair).join(', '))) + '">' +
+      '<fieldset class="final-panel"><legend>Final judging panel</legend>' + DS.stations.map(j=>'<label class="chk"><input type="checkbox" name="final-panel" value="' + j.station + '"' + ((f.panel?.length ? f.panel : DS.config?.final_panel || DS.stations.map(s=>s.station)).includes(j.station)?' checked':'') + '> ' + EM.esc(j.judge || 'Judge '+j.station) + ' · Station ' + j.station + '</label>').join('') + '</fieldset><div class="row"><button class="btn alt" id="fset">Set finalists and panel</button><button class="btn" id="fgo"' + (!f.pairs.length?' disabled':'') + '>Open Final — ready at 8:00</button></div>';
   } else if (active) {
-    h += '<h3>Finalist ' + (f.current + 1) + ' of ' + f.pairs.length + ' · Team ' + currentTeam + '</h3><p><strong>Original scenario:</strong> ' + RM.esc(f.case_name || f.scenario || '') + '</p>' +
+    h += '<h3>Finalist ' + (f.current + 1) + ' of ' + f.pairs.length + ' · Team ' + currentTeam + '</h3><p><strong>Original scenario:</strong> ' + EM.esc(f.case_name || f.scenario || '') + '</p>' +
       '<p class="small mut">' + (phase==='ready' ? 'Confirm the host, team and judges are ready, then Start final clock above.' : phase==='pitch' ? 'The team is pitching. At time, judges review and submit their own sheets.' : 'Collect the panel’s sheets and give the team feedback.') + '</p>';
   } else h += '<p>' + (published ? 'The confirmed winners are published on both audience displays. Judge screens are parked.' : 'Confirm all sheets and resolve any remaining ties before publishing the winners.') + '</p>';
   h += '</section>';
   if (active) {
-    h += '<section class="card"><h3>Panel receipts · ' + (f.receipts || []).filter(r=>r.submitted).length + ' / ' + expected + '</h3><div class="receipt-grid">' + (f.receipts || []).map(r=>'<div class="receipt-item"><strong>' + RM.esc(r.judge || 'Judge '+r.station) + '</strong><span class="small mut">Station ' + r.station + '</span><span class="pill ' + (r.submitted?'ok':r.waived?'warn':'gray') + '">' + (r.needs_rescore?'Needs original-case rescore':r.submitted?'Accepted':r.waived?'Exception recorded':'Waiting for sheet') + '</span><span class="small mut">' + (r.seen===null || r.seen===undefined?'Not connected':r.seen<8?'Connected':'Last seen '+Math.round(r.seen)+'s ago') + '</span></div>').join('') + '</div>' +
+    h += '<section class="card"><h3>Panel receipts · ' + (f.receipts || []).filter(r=>r.submitted).length + ' / ' + expected + '</h3><div class="receipt-grid">' + (f.receipts || []).map(r=>'<div class="receipt-item"><strong>' + EM.esc(r.judge || 'Judge '+r.station) + '</strong><span class="small mut">Station ' + r.station + '</span><span class="pill ' + (r.submitted?'ok':r.waived?'warn':'gray') + '">' + (r.needs_rescore?'Needs original-case rescore':r.submitted?'Accepted':r.waived?'Exception recorded':'Waiting for sheet') + '</span><span class="small mut">' + (r.seen===null || r.seen===undefined?'Not connected':r.seen<8?'Connected':'Last seen '+Math.round(r.seen)+'s ago') + '</span></div>').join('') + '</div>' +
       (DS.clock.running ? '<p class="small mut">Finish or pause the stage clock before advancing.</p>' : '') + '<div class="row section-tools"><button class="btn" id="fnext"' + (!f.complete || DS.clock.running || f.current + 1 >= f.pairs.length?' disabled':'') + '>Next team →</button><button class="btn alt" id="fstop"' + (!f.all_complete || DS.clock.running?' disabled':'') + '>Review results</button></div>' +
       (!f.complete ? '<p class="small mut">Waiting for ' + (f.missing || []).map(x=>'Judge '+x).join(', ') + '. Delayed sheets can be recovered without moving the stage clock.</p>' : '') +
       '<details class="section-tools"><summary>Stage navigation and exceptions</summary><p class="small mut">Returning to a team resets its stage clock to paused 8:00. Judges can use Review an earlier Final sheet for scoring corrections without changing the stage.</p><div class="row">' + f.pairs.map((p,i)=>'<button class="btn ghost sm" data-fi="'+i+'"'+(i===f.current || !f.complete?' disabled':'')+'>'+ (i+1)+'. Team '+p+'</button>').join('') + '</div>' +
       (!f.complete || !f.all_complete ? '<form id="final-override" class="section-tools"><label class="field" for="override-action">Continue with missing sheets<select id="override-action"><option value="next">Next team</option><option value="stop">Review results</option></select></label><label class="field" for="override-reason">Reason for the panel exception<textarea id="override-reason" required minlength="10" maxlength="500"></textarea></label><p class="small mut">This records an exception for missing judges. Their late sheets can still be recovered before publication. Review the consequence before continuing.</p><button class="btn bad">Record exception and continue</button></form>' : '') + '</details></section>';
   }
-  if (rows.length) h += '<section class="card table-scroll"><h3>' + (published?'Published results':'Final score review') + '</h3><p class="small mut">' + (published?'Published result snapshot.':'Each judge gives every finalist 1–5 stars. The average determines first, second and third place.') + '</p><table><thead><tr><th>Rank</th><th>Team</th><th>Company</th><th>Scores accepted</th><th>Average / 5</th></tr></thead><tbody>' + rows.map(r=>'<tr><td>'+(r.tie?'Tie':r.rank)+'</td><td>'+r.pair+'</td><td>'+RM.esc(r.partner)+'</td><td>'+r.judges+' / '+(r.expected||expected)+(r.complete?' ✓':' · Pending')+'</td><td>'+r.final_rating+(r.tie?' · Panel decision needed':'')+'</td></tr>').join('')+'</tbody></table></section>';
+  if (rows.length) h += '<section class="card table-scroll"><h3>' + (published?'Published results':'Final score review') + '</h3><p class="small mut">' + (published?'Published result snapshot.':'Each judge gives every finalist 1–5 stars. The average determines first, second and third place.') + '</p><table><thead><tr><th>Rank</th><th>Team</th><th>Company</th><th>Scores accepted</th><th>Average / 5</th></tr></thead><tbody>' + rows.map(r=>'<tr><td>'+(r.tie?'Tie':r.rank)+'</td><td>'+r.pair+'</td><td>'+EM.esc(r.partner)+'</td><td>'+r.judges+' / '+(r.expected||expected)+(r.complete?' ✓':' · Pending')+'</td><td>'+r.final_rating+(r.tie?' · Panel decision needed':'')+'</td></tr>').join('')+'</tbody></table></section>';
   if (phase === 'review') {
     h += '<section class="card"><h3>Confirm and publish</h3>' + (!f.all_complete?'<p class="error">Some teams still need accepted sheets or a recorded panel exception.</p>':'<p>All required sheets are accounted for.</p>') +
       (f.unresolved_ties?.length ? '<form id="final-ties"><p class="error">Unresolved ties: ' + f.unresolved_ties.map(g=>g.map(p=>'Team '+p).join(' / ')).join('; ') + '</p><label class="field" for="tie-order">Panel’s final ranking — all finalist team numbers<input id="tie-order" required value="' + rows.map(r=>r.pair).join(', ') + '"></label><label class="field" for="tie-reason">Panel decision and reason<textarea id="tie-reason" required minlength="10" maxlength="500"></textarea></label><button class="btn alt">Record panel decision</button></form>' : '') +
@@ -767,8 +767,8 @@ function vCalib() {
     const ids = calib.ids;
     h += '<div class="card table-scroll"><table><tr><th>Station</th><th>Judge</th>' + ids.map(i => '<th class="n">' + i + '</th>').join('') + '<th class="n">Off by</th></tr>' +
       '<tr><td colspan="2"><i>Answer key</i></td>' + calib.key.map(k => '<td class="n">' + (k ? '✓' : '·') + '</td>').join('') + '<td></td></tr>' +
-      calib.rows.map(r => '<tr><td>' + r.station + '</td><td>' + RM.esc(r.judge) + '</td>' + r.ticks.map((t, i) => '<td class="n" style="' + ((t ? 1 : 0) !== calib.key[i] ? 'background:var(--bad2);color:var(--bad);font-weight:700' : '') + '">' + (t ? '✓' : '·') + '</td>').join('') + '<td class="n"><b>' + r.off + '</b></td></tr>').join('') + '</table>' +
-      '<h3 style="margin-top:12px">Why the key says what it says</h3>' + ids.filter(i => true).map(i => '<div class="small"><b>' + i + '</b> ' + (C.mock.key[i].earned ? '✓ ' : '✗ ') + RM.esc(C.mock.key[i].why) + '</div>').join('') + '</div>';
+      calib.rows.map(r => '<tr><td>' + r.station + '</td><td>' + EM.esc(r.judge) + '</td>' + r.ticks.map((t, i) => '<td class="n" style="' + ((t ? 1 : 0) !== calib.key[i] ? 'background:var(--bad2);color:var(--bad);font-weight:700' : '') + '">' + (t ? '✓' : '·') + '</td>').join('') + '<td class="n"><b>' + r.off + '</b></td></tr>').join('') + '</table>' +
+      '<h3 style="margin-top:12px">Why the key says what it says</h3>' + ids.filter(i => true).map(i => '<div class="small"><b>' + i + '</b> ' + (C.mock.key[i].earned ? '✓ ' : '✗ ') + EM.esc(C.mock.key[i].why) + '</div>').join('') + '</div>';
   } else h += '<div class="card mut">No calibration sheets yet.</div>';
   $('main').innerHTML = h;
   $('ct').onclick = async () => { act('calib', {active: !on}, $('ct')); };
@@ -784,9 +784,9 @@ const DISPLAY_CHOICES = [
   ['pub', {live: 'Show scores', off: 'Hide scores'}],
   ['rev', {hidden: 'Keep podium hidden', top3: 'Reveal top three', winners: 'Review and publish winners'}]
 ];
-const savedPreview = localStorage.getItem('roommarshal:desk:preview');
+const savedPreview = localStorage.getItem('eventmarshal:desk:preview');
 let previewOpen = savedPreview === null ? dashboard === 'organizer' && typeof matchMedia === 'function' && matchMedia('(min-width: 1050px)').matches : savedPreview === '1';
-let presenterNamed = localStorage.getItem('roommarshal:desk:show-names') === '1';
+let presenterNamed = localStorage.getItem('eventmarshal:desk:show-names') === '1';
 
 function presenterURL(path = '/live', embed = false) {
   const url = new URL(path, location.origin);
@@ -887,16 +887,16 @@ function vDisplay() {
   if (dashboard === 'organizer') arrangeOrganizerDisplay();
   $('present-names').onchange = e => {
     presenterNamed = e.target.checked;
-    localStorage.setItem('roommarshal:desk:show-names', presenterNamed ? '1' : '0');
+    localStorage.setItem('eventmarshal:desk:show-names', presenterNamed ? '1' : '0');
     $('present-copy-status').textContent = '';
     updatePresenter();
   };
   $('present-toggle').onclick = () => {
     previewOpen = !previewOpen;
-    localStorage.setItem('roommarshal:desk:preview', previewOpen ? '1' : '0');
+    localStorage.setItem('eventmarshal:desk:preview', previewOpen ? '1' : '0');
     updatePresenter();
   };
-  $('present-copy').onclick = () => RM.copyInput($('present-link'), $('present-copy-status'));
+  $('present-copy').onclick = () => EM.copyInput($('present-link'), $('present-copy-status'));
   if ($('room-form')) bindMessageComposer();
   $('dreturn').onclick = e => sendDisplay('program', {action:'return'}, e.currentTarget);
   $('dprev').onclick = e => sendDisplay('program', {action: 'prev'}, e.currentTarget);
@@ -964,7 +964,7 @@ function updateDisplay() {
   if (list.dataset.signature !== agendaSignature) {
     list.dataset.signature = agendaSignature;
     list.innerHTML = agenda.map((item, i) => '<button type="button" class="card" data-set="' + i +
-      '"><time class="small">' + RM.esc(item.time || '') + '</time><b>' + RM.esc(item.title) +
+      '"><time class="small">' + EM.esc(item.time || '') + '</time><b>' + EM.esc(item.title) +
       '</b>' + (dashboard === 'organizer' ? '<small data-cue-label></small>' : '') + '</button>').join('');
   }
   for (const [key, value] of Object.entries({pub: DS.public, rev: DS.reveal, scene: override, set: String(program.i)})) {
