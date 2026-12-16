@@ -791,7 +791,7 @@ def assignment(station, final=None, final_pair=None):
                 "run_id": f["run_id"], "recovery": p != final_event.current_pair(f)}
     cal = kv_get("calib") or {"active": False}
     if cal.get("active"):
-        return {"kind": "calib", "pair": 0, "round": 0, "info": {"pair": 0, "partner": "Calibration: Desert Rose Travel", "p1": "", "p2": "", "badge": 0}}
+        return {"kind": "calib", "pair": 0, "round": 0, "info": {"pair": 0, "partner": "Calibration pitch", "p1": "", "p2": "", "badge": 0}}
     p = pair_for(c["round"], station)
     return {"kind": "round", "pair": p, "round": c["round"], "info": roster_row(p)}
 
@@ -2070,7 +2070,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/desk/export.csv":
                 lb = leaderboard(); out = io.StringIO(); w = csv.writer(out)
                 size=event_config.config(sys.modules[__name__])["team_size"]
-                w.writerow(["rank", "pair", "partner", *["person%d"%i for i in range(1,size+1)], "round", "station", "judge", "discover", "mac_at_work", "solve", "close", "ticks", "overall_impression_1_to_5", "ai_tick", "badge", "total", "tie_break_needed", "content_version"])
+                w.writerow(["rank", "pair", "partner", *["person%d"%i for i in range(1,size+1)], "round", "station", "judge", *[re.sub(r"[^a-z0-9]+", "_", n.lower()).strip("_") for n in STEP_NAMES], "ticks", "overall_impression_1_to_5", "ai_tick", "badge", "total", "tie_break_needed", "content_version"])
                 for r in lb:
                     names={m["id"]:m["name"] for m in r["members"]}
                     row = [r["rank"], r["pair"], r["partner"], *[names.get(i,"") for i in range(1,size+1)], r["round"], r["station"], r["judge"], *r["groups"], r["ticks"], r.get("wrap_rating",0), r["ai"], r["badge"], r["total"], "yes" if r["tie"] else "", r.get("content_version", "")]

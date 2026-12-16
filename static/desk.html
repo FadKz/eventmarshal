@@ -761,7 +761,7 @@ function vFinal() {
 
 // ───────── Calibration ─────────
 function vCalib() {
-  const on = DS.calib.active; let h = '<div class="card"><h2>Calibration with the mock pitch</h2><p class="small mut">Judges open their station page, read the Desert Rose Travel mock pitch and tick the 10 items. Use it for the 11:00 calibration on the day and for the rehearsal. Aim for within 2 items of the key.</p>' +
+  const on = DS.calib.active; let h = '<div class="card"><h2>Calibration with the mock pitch</h2><p class="small mut">Judges open their station page, read the mock pitch and tick the 10 items. Use it to calibrate judges before the first round, and in rehearsal. Aim for within 2 items of the key.</p>' +
     '<button class="btn ' + (on ? 'bad' : '') + '" id="ct">' + (on ? 'End calibration (judges return to the real round)' : 'Start calibration') + '</button></div>';
   if (calib && calib.rows.length) {
     const ids = calib.ids;
