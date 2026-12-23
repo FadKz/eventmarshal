@@ -46,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 PUBLIC_ASSETS = frozenset((
     'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
+    'event-basics.js', 'event-basics.css',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
@@ -856,7 +857,7 @@ def _desk_state_snapshot(ai):
     done = sum(1 for x in stations if x["submitted"])
     configuration = event_config.config(sys.modules[__name__])
     prelim = preliminary_review(preliminary_receipts()) if judging else []
-    return {"preliminary": prelim, "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f),
+    return {"preliminary": prelim, "modules": event_record.modules(sys.modules[__name__]), "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f),
             "configuration":configuration,"config":configuration,"rounds":CFG["rounds"],"judge_count":CFG["stations"],
             "calib": kv_get("calib") or {"active": False}, "public": public_mode(), "view_key": named_view_key(), "anonymous_view_key": anonymous_view_key(), "program": program_now(), "room": current_room(f, kv_get("reveal", "hidden"))[0], "agenda": [{"time": a.get("time"), "title": a.get("title"), "scene": a.get("scene", "info")} for a in agenda()], "versions": version_info(), "model": GATEWAY_ROLE if gateway_enabled() else "", "ai_enabled": gateway_enabled(), "ai": ai,
             "port": CFG["port"], "rehearsal": CFG.get("rehearsal", False), "pairs": CFG["pairs"],
