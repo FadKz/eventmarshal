@@ -15,6 +15,7 @@ import event_access
 import event_config
 import event_mail
 import event_quiz
+import event_record
 import final_event
 
 
@@ -156,11 +157,18 @@ def catalog():
                      'commands': [item[0] for item in COMMANDS.values()]})
 
 
+def _module_gate(s, name):
+    module = event_record.command_module(name)
+    if module and not event_record.enabled(s, module):
+        raise CommandError('module_off', event_record.off_message(module), 409, {'module': module})
+
+
 def read(s, name, args, principal):
     try:
         handler = RESOURCES[name][1]
     except KeyError:
         raise CommandError('unknown_resource', 'The requested resource does not exist.', 404) from None
+    _module_gate(s, name)
     return handler(s, args)
 
 
@@ -169,6 +177,7 @@ def execute(s, name, args, principal):
         handler = COMMANDS[name][1]
     except KeyError:
         raise CommandError('unknown_command', 'The requested command does not exist.', 404) from None
+    _module_gate(s, name)
     try:
         return handler(s, args, 'agent:' + principal['id'], principal)
     except ValueError as error:
@@ -183,6 +192,7 @@ def snapshot(s):
     dataset = event_access.active_dataset(s)
     return {
         'content': s.CONTENT,
+        'event_record': event_record.get(s),
         'quiz_revision': event_quiz.load(s)['rev'],
         'audience_revision': audience_questions.load(s)['rev'],
         'state': rows(s.DB, """
@@ -241,7 +251,7 @@ def _status(s, args):
                  if sheet['id'] not in final.get('legacy_ballot_ids', [])}
     stations = []
     preliminary = s.preliminary_review(s.preliminary_receipts())
-    for station in range(1, s.CFG['stations'] + 1):
+    for station in range(1, (s.CFG['stations'] if event_record.enabled(s, 'judging') else 0) + 1):
         station_clock = clock if in_final else s.clock_public(station)
         round_no = 0 if in_final else station_clock['round']
         if in_final:
@@ -250,7 +260,9 @@ def _status(s, args):
             pair = event_config.pair_for(s, round_no, station, read_only=True)
         stations.append({'station': station, 'pair': pair, 'clock': station_clock,
                          'submitted': (pair, station, round_no) in submitted})
-    return {'event': {key: s.CONTENT['event'].get(key) for key in ('name', 'date', 'venue')},
+    record = event_record.public(s)
+    return {'event': {'name': record['name'], 'date': record['date_text'], 'venue': record['venue'],
+                      'type': record['type'], 'modules': record['modules']},
             'workspace': event_access.active_dataset(s), 'mode': s.mode(), 'clock': clock,
             'stations': stations, 'final_status': final.get('status'),
             'preliminary_outstanding': [{'round': row['round'], 'station': row['station'], 'pair': row['pair']}
@@ -276,6 +288,32 @@ def _configure(s, args, actor, principal):
     result = event_config.update(s, args)
     s.audit(actor, 'event-configuration', json.dumps(args, sort_keys=True))
     return result
+
+
+EVENT_RECORD_FIELDS = {
+    'name': string(event_record.NAME_LENGTH, 1), 'venue': string(event_record.VENUE_LENGTH),
+    'start_date': string(10, 0, pattern='^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$'),
+    'end_date': string(10, 0, pattern='^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$'),
+    'timezone': string(64, 1), 'type': choices(*event_record.TEMPLATES),
+    'modules': obj({name: BOOL for name in event_record.MODULES}),
+}
+
+
+@resource('event.record', 'Read the event record: name, dates, venue, time zone, template and module switches, '
+          'with what blocks each switch.', 'event:read')
+def _event_record(s, args):
+    return event_record.describe(s)
+
+
+@command('event.update', 'Change the event name, dates, venue, time zone, template or module switches '
+         '(Judging, Quiz, Audience engagement). Turning a module off keeps its data.', 'event:write',
+         obj({**EVENT_RECORD_FIELDS, 'revision': integer(0, 2**31 - 1), 'starter_agenda': BOOL}, ('revision',)))
+def _event_update(s, args, actor, principal):
+    values = {k: v for k, v in args.items() if k not in ('revision', 'starter_agenda')}
+    try:
+        return event_record.save(s, values, args['revision'], actor, starter_agenda=args.get('starter_agenda') is True)
+    except event_record.Conflict as error:
+        raise CommandError(error.code, str(error), 409) from None
 
 
 @resource('rehearsal.resize_preview', 'Preview a rehearsal-only resize and identify protected data or conflicts.',
@@ -364,6 +402,7 @@ def _validate_agenda(s, items):
     ids = set()
     previous_start, previous_end = -1, 0
     pitch_count = 0
+    switches = event_record.modules(s)
     for item in items:
         if item['id'] in ids:
             raise ValueError('Agenda item IDs must be unique.')
@@ -376,6 +415,8 @@ def _validate_agenda(s, items):
         if start < previous_start or start < previous_end or end > 1440:
             raise ValueError('Agenda items must run in time order without overlap within one day.')
         previous_start, previous_end = start, end
+        if not event_record.scene_allowed(s, item['scene'], switches):
+            raise ValueError('Judging is off, so "%s" needs another scene than %s.' % (item['title'], item['scene']))
         if item['scene'] == 'pitch':
             pitch_count += 1
             if item['min'] < event_config.config(s, read_only=True)['pitch_block_minutes']:

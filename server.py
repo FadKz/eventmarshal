@@ -31,6 +31,7 @@ import event_assistant
 import event_operations
 import participant_workspace
 import event_quiz
+import event_record
 import audience_questions
 import event_push
 import registration_desk
@@ -1018,9 +1019,13 @@ def display_scene(final, reveal):
     pr = program_now(); items = agenda()
     override = pr.get("scene", "auto")
     current = items[pr["i"]] if items else {}
+    judging = event_record.enabled(sys.modules[__name__], "judging")
     scene = override if override in SCENES else current.get("scene", "info")
-    if final_event.engaged(final) and final.get("status") != "completed" and override not in SCENES:
+    if judging and final_event.engaged(final) and final.get("status") != "completed" and override not in SCENES:
         scene = "final"
+    # With Judging off, its scenes fall back to the information scene.
+    if not judging and scene in event_record.JUDGING_SCENES:
+        scene = "info"
     return scene if scene in SCENES else "info"
 
 
@@ -1035,7 +1040,7 @@ def room_view(final, reveal, quiz, audience):
         title = quiz.get("prompt") or ("Quiz champion" if quiz["kind"] == "champion" else "Quiz standings")
     else:
         source = "manual" if pr.get("scene") in SCENES else (
-            "final" if final_event.engaged(final) and final.get("status") != "completed" else "agenda")
+            "final" if scene == "final" and final_event.engaged(final) and final.get("status") != "completed" else "agenda")
         title = current.get("title", "Programme")
     return {"scene": scene, "source": source, "title": title,
             "shares_pending": bool(event_quiz.load(sys.modules[__name__])["hall"] or
@@ -1044,7 +1049,9 @@ def room_view(final, reveal, quiz, audience):
 
 def current_room(final, reveal, quiz_state=None, names=True):
     app = sys.modules[__name__]
-    quiz, audience = event_quiz.hall(app, quiz_state, names=names), audience_questions.hall(app)
+    switches = event_record.modules(app)
+    quiz = event_quiz.hall(app, quiz_state, names=names) if switches["quiz"] else None
+    audience = audience_questions.hall(app) if switches["engagement"] else None
     return room_view(final, reveal, quiz, audience), quiz, audience
 
 
@@ -1070,7 +1077,8 @@ def _public_state_snapshot(names, presenter=False):
     final = final_event.get(sys.modules[__name__])
     reveal = kv_get("reveal", "hidden")
     if reveal == "winners" and final.get("status") != "completed": reveal = "hidden"
-    base = {"now": time.time(), "event": CONTENT["event"]["name"], "versions": {"app": APP_VERSION, "content": CONTENT.get("content_version", 1)},
+    record = event_record.public(sys.modules[__name__])
+    base = {"now": time.time(), "event": record["name"], "event_record": record, "modules": record["modules"], "versions": {"app": APP_VERSION, "content": CONTENT.get("content_version", 1)},
             "pairs": CFG["pairs"], "rehearsal": CFG.get("rehearsal", False), "configuration":event_config.config(sys.modules[__name__])}
     pr = program_now(); items = agenda()
     base["program"] = {"index": pr["i"], "mode": pr.get("mode", "manual"), "since": pr.get("since"), "announce": pr.get("room_announce", pr.get("announce", "")), "total": len(items),
@@ -1093,6 +1101,10 @@ def _public_state_snapshot(names, presenter=False):
     base["bells"] = CONTENT.get("bells", [])
     base["stations"] = pitch_progress() if not final_event.engaged(final) else []
     base["mode"] = mode()
+    if not record["modules"]["judging"]:
+        # No scores, stations, podium or Final on any screen while Judging is off.
+        base.update(stations=[], podium=[], final=final_event.public_view(sys.modules[__name__], {}, names), reveal="hidden")
+        return dict(base, off=True, rows=[], scored=0)
     lb = leaderboard()
     if public_mode() != "live": return dict(base, off=True, rows=[], scored=len(lb))
     audience = [attendee_pair(row, names, ("rank", "total", "ticks", "groups", "round")) for row in lb]
@@ -1112,7 +1124,7 @@ def board_state(names=True):
     is_final=final_event.engaged(final)
     sheets = active_sheets("round")
     out = {"now": time.time(), "clock": final_clock_public(final) if is_final else c, "mode": mode(),
-           "reveal": reveal, "scene":display_scene(final,reveal), "event": CONTENT["event"]["name"], "configuration":configuration,
+           "reveal": reveal, "scene":display_scene(final,reveal), "event": event_record.get(sys.modules[__name__])["name"], "configuration":configuration,
            "timing": round_timing(), "round_done": len([x for x in sheets if x["round"] == c["round"]]),
            "stations": CFG["stations"], "all_done": len(sheets), "pairs": CFG["pairs"],
            "final": final_event.public_view(sys.modules[__name__],final,names) if is_final else None}
@@ -1772,6 +1784,18 @@ class Handler(BaseHTTPRequestHandler):
             data = re.sub(br"<body(?=[ >])", attrs, data, count=1)
         self.send(200, data, ct)
 
+    def module_off_page(self, module):
+        """A plain page for a dashboard whose module is turned off."""
+        label = html.escape(event_record.MODULE_LABELS[module])
+        data = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                '<title>%s is off | EventMarshal</title><link rel="stylesheet" href="/static/app.css"></head>'
+                '<body><main class="event-shell event-main"><h1>%s is turned off</h1>'
+                '<p>This event does not use %s. An Admin can turn it on in Event basics.</p>'
+                '<p><a href="/home">Go to your dashboards</a></p></main></body></html>'
+                % (label, label, label.lower())).encode()
+        self.send(404, data, "text/html")
+
     def registration_video(self):
         path = os.path.join(STATIC, 'registration-loop-v2.mp4')
         if not os.path.isfile(path):
@@ -1914,6 +1938,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.page(path[1:])
             if event_profiles.guard(sys.modules[__name__], self, path):
                 return
+            if event_record.guard(sys.modules[__name__], self, path):
+                return
+            module = event_record.page_module(path)
+            if module and not event_record.enabled(sys.modules[__name__], module):
+                return self.module_off_page(module)
+            if event_record.handle_get(sys.modules[__name__], self, path):
+                return
             authed = site_ok(self.headers); viewer = viewer_scope(self.headers, q)
             if event_operations.handle(sys.modules[__name__], self, path):
                 return
@@ -1986,7 +2017,7 @@ class Handler(BaseHTTPRequestHandler):
                 for st in range(1, CFG["stations"] + 1):
                     lv = LIVE.get(st, {}); seen = time.time() - lv["t"] if lv.get("t") else None
                     out.append({"station": st, "judge": lv.get("judge", "") if seen is not None and seen < 30 else "", "online": seen is not None and seen < 10})
-                return self.send(200, {"stations": out, "event": CONTENT["event"]["name"], "mode": mode()})
+                return self.send(200, {"stations": out, "event": event_record.get(sys.modules[__name__])["name"], "mode": mode()})
             if path in ("/api/public", "/api/board", "/api/info"):
                 if not viewer and not (path == "/api/info" and who(self.headers)):
                     return self.send(401, {"error": "password needed"})
@@ -1994,9 +2025,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, public_state(names=viewer == "named", presenter=q.get("presenter") == ["1"]), "application/json", {"Access-Control-Allow-Origin": "*"})
                 if path == "/api/board":
                     return self.send(200, board_state(names=viewer == "named"))
-                ev = CONTENT["event"]
-                info = {"stations": CFG["stations"], "rehearsal": CFG.get("rehearsal", False), "event": ev["name"], "headline": ev.get("headline", ""), "date": ev.get("date", ""),
-                        "time": ev.get("time", ""), "venue": ev.get("venue", ""), "port": CFG["port"], "version": version_info(), "mode": mode(),
+                ev = CONTENT["event"]; record = event_record.public(sys.modules[__name__])
+                info = {"stations": CFG["stations"], "rehearsal": CFG.get("rehearsal", False), "event": record["name"], "headline": ev.get("headline", ""), "date": record["date_text"],
+                        "time": ev.get("time", ""), "venue": record["venue"] or ev.get("venue", ""), "event_record": record, "modules": record["modules"], "port": CFG["port"], "version": version_info(), "mode": mode(),
                         "ai": gateway_ready(), "ai_enabled": gateway_enabled(), "authed": authed}
                 if WORKSPACE:
                     info["workspace"] = {"mode": WORKSPACE.mode, "context": WORKSPACE.context}
@@ -2147,6 +2178,10 @@ class Handler(BaseHTTPRequestHandler):
             if hosted() and path in ('/api/site-login', '/api/site-logout', '/api/login', '/api/role-logout'):
                 return self.send(410, {'code': 'unified_signin', 'error': 'Use the role and password sign-in page.', 'next': '/'})
             if event_roles.guard(sys.modules[__name__],self,path,b):
+                return
+            if event_record.guard(sys.modules[__name__], self, path):
+                return
+            if event_record.handle_post(sys.modules[__name__], self, path, b):
                 return
             if event_roles.handle(sys.modules[__name__],self,path,b):
                 return

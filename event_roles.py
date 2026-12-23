@@ -57,6 +57,11 @@ def grants(s,aid,assurance='password'):
         "SELECT * FROM account_grants WHERE account_id=? AND dataset IN ('global',?)",
         (aid,s.event_access.active_dataset(s)))]
     if assurance=='participant_qr': rows=[r for r in rows if r['role']=='participant']
+    # A dashboard whose module is off is not offered. The grant itself is kept,
+    # so turning the module back on restores the same people to the same places.
+    import event_record
+    switches=event_record.modules(s)
+    rows=[r for r in rows if event_record.role_enabled(s,r['role'],switches)]
     return sorted(rows,key=lambda r:ORDER.index(r['role']))
 
 
@@ -182,6 +187,8 @@ def validated(s,body):
         role=value['role']
         if role in seen:raise ValueError('Assign each role once per event dataset.')
         seen.add(role)
+        import event_record
+        if not event_record.role_enabled(s,role):raise ValueError(event_record.off_message(event_record.ROLES[role]))
         dataset=s.event_access.active_dataset(s) if role in ('participant','judge') else 'global'
         station=value.get('station',0);pair=value.get('pair',0);member=value.get('member',0)
         if any(type(v) is not int for v in (station,pair,member)):raise ValueError('Use valid assignment identifiers.')
@@ -288,7 +295,7 @@ def handle(s,h,path,body=None):
                         passkeys=db.execute("SELECT count(*) FROM account_identities WHERE account_id=? AND kind='passkey'",(a['id'],)).fetchone()[0],
                         sso=[s.oidc.describe(r) for r in db.execute("SELECT id,issuer,label,data,created,last_used FROM account_identities WHERE account_id=? AND kind='oidc' ORDER BY created",(a['id'],))],
                         invite_expires=auth_store.challenge_expiry(db,'invite',a['id'])))
-                h.send(200,{'accounts':rows,'roles':[dict(id=r,label=ROLES[r][0]) for r in ORDER],'mail':s.event_mail.configured()});return True
+                h.send(200,{'accounts':rows,'roles':[dict(id=r,label=ROLES[r][0]) for r in ORDER if s.event_record.role_enabled(s,r)],'mail':s.event_mail.configured()});return True
             aid=body.get('id');a=db.execute('SELECT * FROM person_accounts WHERE id=? AND active=1',(aid,)).fetchone()
             if not a:raise ValueError('Account not found.')
             if body.get('revision')!=a['revision']:
@@ -312,7 +319,13 @@ def handle(s,h,path,body=None):
                 if any(g['role']=='admin' for g in old) and not any(g['role']=='admin' for g in new):
                     count=db.execute("SELECT count(DISTINCT a.id) FROM person_accounts a JOIN account_grants g ON g.account_id=a.id JOIN access_credentials c ON c.account_id=a.id WHERE a.active=1 AND c.active=1 AND g.role='admin' AND a.id<>?",(aid,)).fetchone()[0]
                     if not count:raise ValueError('Keep at least one active Admin account.')
+                import event_record
+                switches=event_record.modules(s)
+                # Grants for a module that is off are not shown, so they are kept as they are.
+                kept=[dict(r) for r in db.execute("SELECT * FROM account_grants WHERE account_id=? AND dataset IN ('global',?)",(aid,s.event_access.active_dataset(s)))
+                      if not event_record.role_enabled(s,r['role'],switches)]
                 db.execute("DELETE FROM account_grants WHERE account_id=? AND dataset IN ('global',?)",(aid,s.event_access.active_dataset(s)))
+                for g in kept:db.execute('INSERT INTO account_grants VALUES(?,?,?,?,?,?,?)',(aid,g['role'],g['dataset'],g['station'],g['pair'],g['member'],g['subject']))
                 for g in new:db.execute('INSERT INTO account_grants VALUES(?,?,?,?,?,?,?)',(aid,g['role'],g['dataset'],g['station'],g['pair'],g['member'],g['subject']))
             elif body.get('action')=='link':
                 if s.event_access.active_dataset(s)=='rehearsal':raise ValueError('Switch to Live to link accounts; this retires a shared password.')

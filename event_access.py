@@ -570,8 +570,10 @@ def reconcile_participants(s, rows):
 def guide_data(s):
     p=Path(s.HERE)/'event-guide.json'
     guide=json.loads(p.read_text()) if p.exists() else {'resources':[]}
-    event=s.CONTENT['event']
-    guide.update(title=event['name'],date=event.get('date',''),venue=event.get('venue',''))
+    import event_record
+    event=s.CONTENT['event'];record=event_record.public(s)
+    guide.update(title=record['name'],date=record['date_text'],venue=record['venue'] or event.get('venue',''),
+                 modules=record['modules'],event_type=record['type'])
     guide['content_version'] = s.CONTENT.get('content_version', 1)
     guide['schedule']=[{'time':a.get('time',''),'title':a.get('title',''),'detail':a.get('line',''),
                         'min':a.get('min',0)} for a in s.agenda()]

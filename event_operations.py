@@ -48,11 +48,15 @@ def readiness(s):
     issued=auth.execute("SELECT COUNT(*) FROM access_credentials WHERE active=1 AND role='participant' AND dataset=?",(dataset,)).fetchone()[0]
     used=auth.execute("SELECT COUNT(*) FROM access_credentials WHERE active=1 AND role='participant' AND dataset=? AND last_used IS NOT NULL",(dataset,)).fetchone()[0]
     attendees=s.kv_get('attendees') or {};checkins=sum(bool(r.get('checked_in')) for r in attendees.get('participants',{}).values())
-    missing=sorted(set(range(1,c['judge_count']+1))-assigned)
+    import event_record
+    switches=event_record.modules(s)
+    judging=switches['judging']
+    missing=sorted(set(range(1,c['judge_count']+1))-assigned) if judging else []
+    if not judging:seen=set()
     warnings=s.event_config.schedule_warnings(s,c)
-    sheets=s.DB.execute("SELECT COUNT(DISTINCT pair) FROM sheets WHERE kind='round' AND voided=0").fetchone()[0]
+    sheets=s.DB.execute("SELECT COUNT(DISTINCT pair) FROM sheets WHERE kind='round' AND voided=0").fetchone()[0] if judging else 0
     return {'capacity':c['participant_count'],'participants':named,'teams':len(rows),'team_capacity':c['team_count'],
-            'checked_in':checkins,'judge_count':c['judge_count'],'missing_judge_stations':missing,
+            'checked_in':checkins,'judge_count':c['judge_count'] if judging else 0,'modules':switches,'missing_judge_stations':missing,
             'signed_in_judge_stations':len(seen),'participant_passwords':issued,'participant_access_used':used,
             'missing_judge_count':len(missing),'participant_passwords_unused':max(0,issued-used),
             'scored_teams':sheets,'running_clocks':sum(bool(json.loads(r[0]).get('running')) for r in s.DB.execute("SELECT v FROM kv WHERE k='clock' OR k LIKE 'sclock:%'")),
