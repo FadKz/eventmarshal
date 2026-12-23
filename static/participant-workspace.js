@@ -41,15 +41,21 @@ window.ParticipantWorkspace = (() => {
     return Number.isFinite(value) ? fmt.format(new Date(value * 1000)) + ' event time' : '';
   }
 
+  // My event holds the module pages; More holds the event-wide tools.
+  const tabFor = {pitch: 'myevent', results: 'myevent', resources: 'myevent', nominations: 'myevent', updates: 'more'};
+  let switches = {judging: true, quiz: true, results: true};
+
   function go(next, navigate = false) {
+    // A module page the event does not use falls back to My event.
+    if ((['pitch', 'nominations'].includes(next) && !switches.judging) || (next === 'results' && !switches.results)) next = 'myevent';
     panel = next;
     document.body.dataset.participantPanel = panel;
-    const titles = {today:'Your day, at a glance',pitch:'Make your pitch count',results:'Your team’s results',more:'Your event toolkit',agenda:'Today’s agenda',resources:'Guides & references',nominations:'Your next customers',updates:'Updates & notifications'};
+    const titles = {today:'Your day, at a glance',myevent:'My event',pitch:'Make your pitch count',results:'Your results',more:'More',agenda:'Agenda',resources:'Guides & references',nominations:'Your next customers',updates:'Updates & notifications'};
     text('participant-page-title', titles[panel] || titles.today);
     document.body.classList.toggle('pitch-focus-active', focus && panel === 'pitch');
     document.querySelectorAll('[data-team-panel]').forEach(node => { node.hidden = node.dataset.teamPanel !== panel; });
     $('team-navigation').querySelectorAll('button').forEach(button => {
-      button.setAttribute('aria-pressed', String(button.dataset.panel === (['agenda','resources','nominations','updates'].includes(panel) ? 'more' : panel)));
+      button.setAttribute('aria-pressed', String(button.dataset.panel === (tabFor[panel] || panel)));
     });
     if (navigate) {
       const heading = [...document.querySelectorAll('[data-team-panel="' + panel + '"] h2')]
@@ -418,5 +424,10 @@ window.ParticipantWorkspace = (() => {
     go('pitch', true);
   }
 
-  return {receive, connection, clear, openPrepTarget};
+  function modules(on) {
+    switches = {...switches, ...on};
+    if ((['pitch', 'nominations'].includes(panel) && !switches.judging) || (panel === 'results' && !switches.results)) go('myevent');
+  }
+
+  return {receive, connection, clear, openPrepTarget, modules};
 })();

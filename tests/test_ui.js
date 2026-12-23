@@ -167,6 +167,12 @@ async function checkHostedStaff(info) {
   check('Participant assignment and PDFs precede the pitch breakdown', /Team\s*1/.test($(participant, '#assignment-heading').textContent) &&
     /Station\s*1/.test($(participant, '#facts').textContent) &&
     Boolean($(participant, '#materials-title').compareDocumentPosition($(participant, '#steps-title')) & participant.window.Node.DOCUMENT_POSITION_FOLLOWING));
+  check('Participant tabs are Today, Agenda, My event and More', await until(() => !$(participant, '#team-navigation').hidden) &&
+    $$(participant, '#team-navigation [data-panel]').map(button => button.dataset.panel).join(',') === 'today,agenda,myevent,more');
+  click(participant, '#team-navigation [data-panel="myevent"]');
+  check('My event shows the pitch card while Judging is on', await until(() => !$(participant, '[data-team-panel="myevent"]').hidden) &&
+    !$(participant, '#my-event-cards [data-open-panel="pitch"]').hidden);
+  click(participant, '#team-navigation [data-panel="today"]');
   await checkRoleHelp(participant, '#participant-help', 'How to prepare for your pitch');
   await participant.window.close();
   await closeIssue();

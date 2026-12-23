@@ -17,20 +17,20 @@ const out=process.env.EVENTMARSHAL_SHOTS||'/tmp/pitch-582-screens';
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/participant');await page.locator('#team-navigation').waitFor({state:'visible'});
  assert.equal(await page.locator('#team-navigation button').count(),4);
- for(const panel of ['today','pitch','results','more']) {
+ for(const panel of ['today','agenda','myevent','more']) {
  await page.locator('#team-navigation [data-panel='+panel+']').click();
  await page.locator('[data-team-panel='+panel+']').waitFor({state:'visible'});
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' '+panel+' overflow');
  const nav=await page.locator('#team-navigation').boundingBox();assert(nav.y+nav.height<=height+1);
  await page.screenshot({path:out+'/'+name+'-'+panel+'.png',fullPage:true});
  }
- await page.getByRole('button',{name:'Agenda Follow'}).click();
+ await page.locator('[data-panel=agenda]').click();
  await page.locator('#agenda').waitFor({state:'visible'});
- assert.equal(await page.locator('[data-panel=more]').getAttribute('aria-pressed'),'true');
- await page.getByRole('button',{name:'All event tools'}).click();
+ assert.equal(await page.locator('[data-panel=agenda]').getAttribute('aria-pressed'),'true');
+ await page.locator('[data-panel=more]').click();
  await page.getByRole('button',{name:'Updates & notifications Desk'}).click();
  await page.locator('#notification-status').waitFor({state:'visible'});
- await page.locator('[data-panel=pitch]').click();
+ await page.locator('[data-panel=myevent]').click();await page.locator('[data-open-panel=pitch]:visible').first().click();
  await page.locator('#worksheet-speaker').fill('Alex');
  await page.locator('#worksheet-cues').fill('Ask about your customer’s priorities. Agree the next step together.');
  await page.locator('#next-pitch-step').click();
@@ -71,7 +71,7 @@ const out=process.env.EVENTMARSHAL_SHOTS||'/tmp/pitch-582-screens';
  await page.screenshot({path:out+'/phone-desk-update.png',fullPage:true});
  let quiz=await api('/api/desk/quiz');
  await api('/api/desk/quiz',{action:'settings',enabled:true,rev:quiz.rev});
- await page.locator('[data-panel=pitch]').click();
+ await page.locator('[data-panel=myevent]').click();await page.locator('[data-open-panel=pitch]:visible').first().click();
  await page.locator('#worksheet-cues').fill('Keep this draft while answering the quiz.');
  await page.locator('#worksheet-title').click(); // Prompts wait until the participant stops typing.
  await api('/api/desk/program',{action:'set',index:0});

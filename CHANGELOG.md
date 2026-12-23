@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The participant app's tabs are now Today, Agenda, My event and More. My event holds
+  the cards for what this event uses: My pitch and Customer nominations when Judging
+  is on, My results when Judging or the quiz is on, and Guides & references. More
+  holds Messages and Updates & notifications. With Judging off, Today leaves out the
+  station, round and customer brief.
 - Admin has an Event basics section: event name, dates, venue, time zone, event type
   (Pitch competition or General event) and the Judging, Quiz and Audience engagement
   switches, with the reason a switch is locked and the agenda items that would need
