@@ -14,6 +14,23 @@
   refused while Live has score sheets, a started Final or running pitch clocks. The
   General event template can replace the agenda with a starter agenda; the previous one
   stays in content history. See `docs/EVENT-SETUP.md`.
+- Desk tools, the quiz and audience question desks, Judging Operations and the judge
+  scorecard follow the same visual layer: borderless groups with rows on the secondary
+  fill, iOS segmented controls for section switchers, a green "Current cue" pill and a
+  blue current row in Run of show, one blue tint for primary buttons, and round
+  checkmarks with quieter cards for scoring criteria.
+- The web app follows Apple's Human Interface Guidelines in its dark appearance: system
+  colors (black grouped background, #1c1c1e groups, one blue tint for everything you can
+  press, green, orange and red only for status), the system font with the HIG type ramp,
+  capsule filled buttons with tinted and gray secondary styles, borderless grouped cards,
+  a translucent navigation bar and participant tab bar, iOS-style segmented controls, and
+  sentence-case section labels instead of uppercase eyebrows. Gradient hero panels are
+  now plain groups. The Live hall display keeps its own stage styling.
+- Signed-in screens now share the landing page's product look through a new component
+  layer (`static/ui.css`): compact 15px staff type, sidebars with colored icon tiles,
+  grouped inset lists with chevrons, an "On air"-style current cue pill, readiness stat
+  tiles with progress bars, a single grouped tools list on Admin, Registration and Scoring,
+  and phone screens with megaphone desk notes and list-style checklists.
 - The passkey button on the sign-in pages and the invite `/welcome` page work again.
   `passkeys.js` and `welcome.js` were missing from the server's list of public files, so
   they returned 404. A test now checks that every `/static/` file a page or script loads

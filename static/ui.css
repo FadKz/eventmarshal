@@ -1,0 +1,205 @@
+/* EventMarshal component layer, loaded after every page stylesheet.
+   It gives signed-in screens the look of the landing page's product vignettes:
+   compact type, a sidebar with colored icon tiles, grouped inset lists, stat tiles
+   and status pills. Colors come from the HIG tokens in app.css. */
+
+/* Type and density for staff workspaces: Body 15, Title 28, Headline 17. */
+.workspace { font-size: 15px; line-height: 1.38; }
+.workspace .page-heading { margin-bottom: 22px; }
+.workspace .page-heading h1 { font-size: 1.75rem; letter-spacing: .007em; }
+.workspace .page-heading p { font-size: .9375rem; }
+.workspace .card { border-radius: var(--radius-sheet); padding: 18px 20px; }
+.workspace .card h2, .workspace .ops-task-group h2 { font-size: 1.0625rem; font-weight: 600; letter-spacing: -.02em; }
+.workspace .btn { font-size: .9375rem; min-height: 38px; padding: 8px 16px; }
+.workspace .btn.sm { min-height: 34px; padding: 5px 14px; font-size: .875rem; }
+.workspace input[type=text], .workspace input[type=password], .workspace input[type=number], .workspace input[type=search],
+.workspace input[type=email], .workspace textarea, .workspace select { padding: 9px 12px; }
+.workspace summary { color: var(--ink); font-weight: 500; }
+.workspace summary::marker { color: #636366; }
+
+/* Sidebar: grouped sections, colored icon tiles, blue selection. */
+.admin-sidebar, [data-workspace="organizer"] .desk-top { background: #0f0f10; border-right: 1px solid #1f1f22; }
+.workspace .workspace-nav button.has-tile { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 10px; border-radius: 10px; font-size: .9375rem; font-weight: 500; color: var(--ink); }
+.workspace .workspace-nav button.has-tile:hover { background: #ffffff12; }
+.workspace .workspace-nav button.has-tile.on { background: var(--accent-fill); color: #fff; }
+.nav-tile { flex: none; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: #fff; background: var(--tile, #8e8e93); }
+.workspace-nav button.on .nav-tile { background: #ffffff38; }
+[data-workspace="organizer"] #nav button.has-tile { border-left-width: 0; }
+[data-workspace="organizer"] #nav button.has-tile strong { font-weight: 500; }
+[data-workspace="organizer"] #nav button.has-tile small { display: none; }
+@media (min-width: 1050px) {
+  [data-workspace="organizer"] #nav { gap: .7rem; }
+  [data-workspace="organizer"] .ops-nav-group p { margin: 0 10px 4px; color: #8e8e93; font-size: .8125rem; font-weight: 600; }
+  [data-workspace="organizer"] .ops-nav-title { font-size: .8125rem; color: #8e8e93; margin: 0 10px 2px; }
+}
+.desk-workspace .desk-top { background: #0f0f10; }
+
+/* Status pills, including the live "On air" state. */
+.ui-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 980px; font-size: .8125rem; font-weight: 600; background: var(--blue2); color: var(--blue); }
+.ui-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ui-pill.ok { background: var(--teal2); color: var(--teal); }
+.ui-pill.warn { background: var(--warn2); color: var(--warn); }
+.ops-overview-current .ops-eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 980px; font-size: .8125rem !important; font-weight: 600; background: var(--teal2); color: var(--teal) !important; margin: 0 0 .6rem !important; }
+.ops-overview-current .ops-eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ops-overview-current h2 { font-size: clamp(1.5rem, 2.4vw, 1.875rem) !important; letter-spacing: 0; margin-bottom: .5rem; }
+.ops-overview-current, .ops-overview-screen, .ops-task-group { border: 0 !important; padding: 20px !important; }
+.ops-overview-screen .ops-eyebrow { font-size: .8125rem; color: #8e8e93; }
+.ops-overview-screen h2 { font-size: 1.0625rem; }
+
+/* Grouped inset lists: rows on the secondary fill, hairline separators inside. */
+.ops-task-list, .readiness-list { background: var(--fill); border-radius: 12px; padding: 0 14px; margin-top: 10px; }
+.ops-task-list button { border-bottom: 0 !important; box-shadow: inset 0 -1px 0 #3a3a3c; padding: 10px 0 !important; min-height: 52px !important; font-size: .9375rem; }
+.ops-task-list button:last-child { box-shadow: none; }
+.ops-task-list button strong { font-weight: 500; }
+.ops-task-list span { font-size: .8125rem !important; color: #8e8e93 !important; }
+.ops-task-list button:hover { background: transparent !important; color: var(--blue); }
+.readiness-list li { padding: 12px 0; border-bottom: 0; box-shadow: inset 0 -1px 0 #3a3a3c; }
+.readiness-list li:last-child { box-shadow: none; }
+.readiness-list.setup-list { padding-inline-start: 34px; }
+.readiness-list .pill { border-radius: 980px; font-size: .75rem; font-weight: 600; }
+
+/* Stat tiles with a progress bar. */
+.ui-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 10px; margin: 4px 0 14px; }
+.ui-stat { background: var(--fill); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.ui-stat > span { display: block; color: var(--mut); font-size: .8125rem; }
+.ui-stat > b { display: block; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ui-stat > b small { font-size: .9375rem; font-weight: 500; color: #8e8e93; }
+.ui-bar { height: 4px; border-radius: 2px; background: #3a3a3c; margin-top: 8px; overflow: hidden; }
+.ui-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--bar, var(--teal)); }
+.workspace .stat-grid > .card { background: var(--card); padding: 14px 16px; }
+.workspace .metric { font-size: 1.5rem; }
+
+/* Help requests and notes read as list rows. */
+.operations-request, .operations-note, .operations-preview { border: 0 !important; background: var(--fill); border-radius: 12px !important; padding: 12px 14px !important; }
+.operations-guidance, .event-operations details { border-top: 1px solid #2c2c2e; padding-top: 4px; }
+.event-operations .btn.alt { width: auto; }
+
+/* Tables sit on the card fill with quiet headers. */
+.workspace table { border-collapse: collapse; }
+.workspace .table-scroll th { background: transparent; color: #8e8e93; font-size: .8125rem; font-weight: 600; text-align: left; border-bottom: 1px solid var(--line); }
+.workspace .table-scroll td { border-bottom: 1px solid #2c2c2e; }
+
+@media (max-width: 560px) {
+  .workspace .page-heading h1 { font-size: 1.75rem; }
+  .workspace .btn, .workspace .btn.sm { min-height: 44px; }
+  .workspace .workspace-nav button.has-tile { min-height: 44px; }
+}
+
+/* Admin Today: a compact header card and the tools as one grouped list with icon tiles. */
+.admin-workspace .role-hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; padding: 18px 20px; }
+.admin-workspace .role-hero > :not(.btn) { grid-column: 1; }
+.admin-workspace .role-hero > .btn { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+.admin-workspace .role-hero h2 { font-size: 1.375rem; margin: 2px 0 4px; }
+.admin-workspace .role-hero p { margin: 0; font-size: .9375rem; }
+.admin-workspace .role-kicker { font-size: .8125rem !important; color: #8e8e93 !important; }
+.role-action-grid { display: block; background: var(--card); border-radius: var(--radius-sheet); padding: 4px 0; margin: 0 0 16px; }
+.role-action-grid button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 18px; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 #2c2c2e; }
+.role-action-grid button:last-child { box-shadow: none; }
+.role-action-grid button::after { content: '›'; color: #636366; font-size: 1.4em; margin-left: auto; }
+.role-action-grid button:hover { background: #ffffff0a; }
+.role-action-grid .nav-tile { width: 30px; height: 30px; border-radius: 8px; }
+.role-action-text { flex: 1; min-width: 0; }
+.role-action-grid strong { color: var(--ink); display: block; font-size: .9375rem; font-weight: 500; margin: 0; }
+.role-action-grid button span:not(.nav-tile) { font-size: .8125rem; color: #8e8e93; line-height: 1.35; }
+@media (max-width: 700px) {
+  .admin-workspace .role-hero { display: block; }
+  .admin-workspace .role-hero > .btn { margin-top: 12px; }
+}
+
+/* Phone screens (participant and judge): Large Title, compact cards, list-like sections. */
+.participant-page, .role-shell { font-size: 16px; line-height: 1.38; }
+.participant-page .event-section h2, .role-shell .role-card h2 { font-size: 1.25rem; letter-spacing: -.01em; }
+.participant-page .card, .role-shell .role-card, .role-shell .role-hero { border-radius: var(--radius-sheet); padding: 18px; }
+.participant-page .btn, .role-shell .btn { font-size: 1rem; min-height: 44px; }
+.participant-page .participant-now h2 { font-size: clamp(1.625rem, 4vw, 2.125rem); letter-spacing: -.01em; margin: 8px 0 6px; }
+.participant-page .participant-now p { color: var(--mut); }
+.participant-page .participant-now .event-kicker { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 980px; font-size: .8125rem; background: var(--teal2); color: var(--teal); margin: 0; }
+.participant-page .participant-now .event-kicker::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.participant-page .participant-phase { font-size: .8125rem; color: #8e8e93; margin-bottom: 10px; }
+.participant-page .participant-next { border-top: 0; background: var(--fill); border-radius: 12px; padding: 10px 12px; margin-top: 14px; }
+.participant-page .event-kicker { font-size: .8125rem; color: #8e8e93; }
+.participant-page .event-list { background: var(--fill); border-radius: 12px; }
+
+/* "From the desk" notes get an orange megaphone tile instead of a colored edge. */
+.role-shell .role-announcement { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; align-items: start; box-shadow: none; border-radius: 14px; padding: 12px 16px; }
+.role-shell .role-announcement::before { content: ''; grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 8px; background: #ff9f0a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l15-6v14L3 13zM7 13v5h3'/%3E%3C/svg%3E") center / 17px no-repeat; }
+.role-shell .role-announcement .role-kicker { grid-column: 2; grid-row: 2; font-size: .8125rem !important; color: #8e8e93 !important; margin: 4px 0 0 !important; }
+.role-shell .role-announcement p:not(.role-kicker) { grid-column: 2; grid-row: 1; }
+.role-shell .role-heading h1 { font-size: 2.125rem; letter-spacing: .01em; margin: 2px 0 4px; }
+.role-shell .role-heading .role-kicker, .role-shell .role-kicker { font-size: .8125rem !important; color: #8e8e93 !important; }
+.role-shell .role-hero h2 { font-size: 1.75rem; }
+.role-shell .role-hero .btn { width: 100%; }
+.role-shell .role-checklist { background: var(--fill); border-radius: 12px; padding: 4px 14px 4px 34px; color: var(--ink); font-size: .9375rem; line-height: 1.4; }
+.role-shell .role-checklist li { padding: 10px 0; box-shadow: inset 0 -1px 0 #3a3a3c; }
+.role-shell .role-checklist li:last-child { box-shadow: none; }
+.role-action-grid .nav-tile { display: grid; color: #fff; }
+.event-operations form > .btn { justify-self: start; }
+.role-action-grid button:not(:has(.role-action-text)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+.role-action-grid button:not(:has(.role-action-text))::after { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+.role-action-grid button:not(:has(.role-action-text)) > * { grid-column: 1; }
+.role-metrics > div { border-radius: 12px; padding: 12px 16px; }
+.role-metrics b { font-size: 1.5rem; }
+
+/* Pass 2: desk tools, quiz, audience questions, judging operations and the judge scorecard.
+   Groups are borderless; nested rows sit on the secondary fill; colored stripes become pills. */
+.quiz-desk-head, .quiz-panel, .quiz-receipt, .quiz-standby, .judging-board-head,
+.judge-wrap-section, .audience-desk-toolbar, .final-panel, .receipt-item { border: 0 !important; }
+.quiz-question, .quiz-invite, .quiz-editor, .quiz-bank-row, .quiz-kpis div, .quiz-release-item, .quiz-award,
+.quiz-response-card, .quiz-retime-preview, .quiz-sheet .quiz-history li { border: 0 !important; background: var(--fill) !important; }
+.quiz-choice { border-color: transparent !important; background: var(--fill); }
+.quiz-desk .quiz-status-pill, .quiz-console-status span, .quiz-position, .quiz-point-value { border: 0 !important; font-weight: 600; }
+.quiz-desk .quiz-status-pill[data-tone=good] { background: var(--teal2); color: var(--teal); }
+.quiz-desk .quiz-status-pill[data-tone=warm] { background: var(--warn2); color: var(--warn); }
+[data-workspace="organizer"] :is(.quiz-desk-head, .audience-desk-toolbar) { border-top: 0 !important; }
+[data-workspace="organizer"] :is(.quiz-focus-card, .audience-card[data-pack-stage="live"]) { border-left: 0 !important; box-shadow: none; }
+.quiz-desk-head .event-kicker, .quiz-desk-head p:first-child { color: #8e8e93 !important; font-size: .8125rem; }
+
+/* Segmented controls: quiz desk sections, audience filters, desk sub-sections and final steps. */
+.quiz-desk-tabs, .ops-subnav, .audience-desk-filter {
+  display: flex !important; flex-wrap: nowrap; gap: 2px; padding: 2px; margin: 0 0 14px;
+  background: #7676803d; border: 0 !important; border-radius: 10px; overflow-x: auto; width: fit-content; max-width: 100%;
+}
+.quiz-desk-tabs > *, .ops-subnav > *, .audience-desk-filter > * {
+  flex: 1 0 auto; min-height: 32px !important; padding: 4px 16px !important; border: 0 !important; border-radius: 8px !important;
+  background: transparent !important; color: var(--ink) !important; font-size: .875rem; font-weight: 500; box-shadow: none !important;
+}
+.quiz-desk-tabs [aria-selected=true], .ops-subnav [aria-pressed=true], .ops-subnav .on, .audience-desk-filter [aria-pressed=true],
+[data-workspace="organizer"] .quiz-desk-tabs button[aria-selected="true"], [data-workspace="organizer"] .audience-desk-filter button[aria-pressed="true"],
+[data-workspace="organizer"] .ops-subnav button[aria-pressed="true"] {
+  background: #636366 !important; color: #fff !important; font-weight: 600; box-shadow: 0 3px 8px #0000001f !important;
+}
+.final-flow li { border: 0; background: var(--fill); border-radius: 980px; padding: 5px 12px; }
+.final-flow li[aria-current=step] { background: var(--accent-fill); color: #fff; }
+
+/* Run of show: the current cue reads like the On air row of the mockup. */
+.ops-cue-now, [data-workspace="organizer"] .ops-cue-now { background: var(--fill) !important; }
+.ops-cue-now .ops-eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 980px; background: var(--teal2); color: var(--teal) !important; font-size: .8125rem !important; }
+.ops-cue-now .ops-eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+[data-workspace="organizer"] .ops-programme .card.on { background: var(--accent-fill) !important; color: #fff; border-color: transparent; }
+[data-workspace="organizer"] .ops-programme .card.on * { color: inherit; }
+[data-workspace="organizer"] .ops-compose-card { border-top: 0 !important; }
+[data-workspace="organizer"] .ops-compose-card header h2 { color: var(--ink); }
+[data-workspace="organizer"] .ops-compose-card header h2::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--channel); margin-right: 8px; vertical-align: middle; }
+.ops-message-status { background: var(--fill); }
+
+/* Judging operations: station cards with a status stripe drawn as a top pill bar. */
+.judging-station.card { border: 0; }
+.desk-workspace .st { box-shadow: inset 0 3px 0 #3a3a3c; }
+.judging-receipt-total strong { color: var(--ink); }
+.judging-clock-tools > div { border: 0; box-shadow: 0 12px 32px #00000080; }
+
+/* Judge scorecard (phone first). */
+.cardx { border-radius: var(--radius-sheet); padding: 16px; }
+.stephead h2 { font-size: 1.375rem; }
+#steps { gap: 2px; padding: 2px; background: #7676803d; border-radius: 12px; }
+#steps button { border: 0 !important; background: transparent; border-radius: 10px; color: var(--mut); font-weight: 600; }
+#steps button.now:not(.sel) { color: var(--blue); }
+.tick { border: 1.5px solid transparent !important; background: var(--card); border-radius: 14px; min-height: 64px; }
+.tick .box { border-radius: 50%; width: 28px; height: 28px; border-color: #636366; }
+.tick .lab { font-size: 1rem; font-weight: 500; }
+.tick.on { border-color: transparent !important; background: var(--card); }
+.tick.on .lab { color: var(--ink); }
+.tick.sug:not(.on) { border: 1.5px dashed var(--blue) !important; }
+.row2, .wcard { border-color: transparent !important; }
+.wcard.todo { background: var(--warn2); }
+[data-workspace="organizer"] .ops-compose-card .btn:not(.ghost) { background: var(--accent-fill) !important; color: #fff !important; }

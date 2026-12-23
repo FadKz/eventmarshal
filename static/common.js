@@ -702,3 +702,60 @@ document.addEventListener('click',async event=>{
   status.textContent='Downloading…';
   try{await EM.download(link.dataset.resource ? '/api/resources/'+encodeURIComponent(link.dataset.resource) : link.getAttribute('href'));status.textContent='Downloaded.';}catch(error){if(status.isConnected)status.textContent=error.message;}
 });
+
+// Sidebar icon tiles: a colored rounded square with a stroke glyph beside each section, as on the landing page.
+EM.icons = {
+  today: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  show: 'M4 6h16M4 12h16M4 18h10',
+  msg: 'M4 5h16v11H8l-4 4z',
+  quiz: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5h.01',
+  qa: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM8 12h.01M12 12h.01M16 12h.01',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16.5h.01',
+  people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 11a3 3 0 1 0 0-6M3 20c0-3 2.7-5 6-5s6 2 6 5M15 15c3 0 6 2 6 5',
+  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  cal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  chart: 'M4 20V13h4v7M10 20V4h4v16M16 20V9h4v11',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M9 2h6',
+  star: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19l1-5.8L3.5 9.2l5.9-.9z',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 21h8M9 17h6',
+  sliders: 'M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4',
+  tv: 'M3 5h18v12H3zM8 21h8M12 17v4',
+  dot: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'
+};
+EM.navTiles = {
+  overview: ['today', '#0a84ff'], home: ['today', '#0a84ff'], people: ['people', '#30d158'], profiles: ['eye', '#5e5ce6'],
+  agenda: ['cal', '#ff453a'], content: ['doc', '#ff9f0a'], reports: ['chart', '#30b0c7'], notifications: ['bell', '#ff375f'],
+  activity: ['globe', '#0a84ff'], system: ['gear', '#8e8e93'], run: ['timer', '#ff9f0a'], scores: ['star', '#ffd60a'],
+  quiz: ['quiz', '#ff9f0a'], audience: ['qa', '#bf5af2'], participants: ['people', '#30d158'], display: ['show', '#5e5ce6'],
+  final: ['trophy', '#ffd60a'], calib: ['sliders', '#30b0c7'], messages: ['msg', '#30b0c7'], attendees: ['help', '#ff453a']
+};
+EM.iconSvg = function (name, size = 16) {
+  return '<svg aria-hidden="true" focusable="false" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + (EM.icons[name] || EM.icons.dot) + '"></path></svg>';
+};
+EM.decorateNav = function (nav) {
+  for (const button of nav.querySelectorAll('button[data-t]')) {
+    if (button.querySelector(':scope > .nav-tile')) continue;
+    const [icon, color] = EM.navTiles[button.dataset.t] || ['dot', '#8e8e93'];
+    const tile = document.createElement('span');
+    tile.className = 'nav-tile';
+    tile.setAttribute('aria-hidden', 'true');
+    tile.style.setProperty('--tile', color);
+    tile.innerHTML = EM.iconSvg(icon);
+    button.prepend(tile);
+    button.classList.add('has-tile');
+  }
+};
+(function watchNavs() {
+  const start = () => {
+    for (const nav of document.querySelectorAll('.workspace-nav')) {
+      EM.decorateNav(nav);
+      new MutationObserver(() => EM.decorateNav(nav)).observe(nav, {childList: true, subtree: true});
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
