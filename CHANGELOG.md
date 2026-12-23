@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Sign-in and guest pages match the rest of the app: full-width passkey and email
+  buttons, a plain "Sign in" link in the navigation bar, a green "Live programme" pill
+  and a megaphone tile for desk notes on the guest page.
 - Desk tools, the quiz and audience question desks, Judging Operations and the judge
   scorecard follow the same visual layer: borderless groups with rows on the secondary
   fill, iOS segmented controls for section switchers, a green "Current cue" pill and a
