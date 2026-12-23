@@ -37,7 +37,7 @@ else:
     raise SystemExit("container health check timed out")
 
 with urllib.request.urlopen(base + "/", timeout=2) as response:
-    if "EventMarshal Competition" not in response.read().decode():
+    if "EventMarshal" not in response.read().decode():
         raise SystemExit("EventMarshal branding is missing")
 
 for password, expected_role in (

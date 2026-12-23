@@ -38,7 +38,9 @@ class Operations(unittest.TestCase):
         reg=self.issue('registration');cookie=self.login('registration',reg['password'])
         snap,_=self.call('GET','/api/event-operations',cookie=cookie,dashboard='registration')
         self.call('POST','/api/event-operations',{'action':'handover','revision':snap['revision'],'note':'Two teams need partners.'},cookie,'registration')
-        self.call('POST','/api/event-operations',{'action':'handover','revision':snap['revision'],'note':'Stale update'},cookie,'registration',status=409)
+        # Notes are append-only: a colleague's note never blocks this one.
+        saved,_=self.call('POST','/api/event-operations',{'action':'handover','revision':snap['revision'],'note':'Second note'},cookie,'registration')
+        self.assertEqual([n['note'] for n in saved['notes'][-2:]],['Two teams need partners.','Second note'])
         self.call('POST','/api/event-operations',{'action':'preview_phase','index':1},cookie,'registration',status=403)
         judge=self.issue('judge',station=1);jc=self.login('judge',judge['password'])
         self.call('GET','/api/event-operations',cookie=jc,dashboard='judge',status=403)
@@ -82,12 +84,31 @@ class Operations(unittest.TestCase):
         self.assertIsNone(A.factual_answer(S,'organizer',prompt))
         self.assertFalse(A.read_only_question(prompt))
 
-    def test_reassigned_slot_does_not_inherit_request(self):
+    def test_renamed_slot_keeps_request_in_staff_queue(self):
         one=self.participant()
         self.call('POST','/api/participant/help',{'action':'request_help','category':'arrival','message':'Original person request','request_id':'12345678-1234-4234-8234-123456789abc'},one,'participant')
         S.DB.execute("UPDATE roster_members SET name='Replacement Person' WHERE pair=1 AND member=1");S.DB.commit()
         import event_operations as O
-        self.assertEqual(O.snapshot(S,{'role':'organizer'})['requests'],[])
+        # Staff still see the request, flagged, so nobody who asked is dropped.
+        item,=O.snapshot(S,{'role':'organizer'})['requests']
+        self.assertTrue(item['roster_changed'])
+
+    def test_help_requests_version_independently(self):
+        one=self.participant();two=self.participant(member=2)
+        for cookie,rid in ((one,'12345678-1234-4234-8234-123456789abc'),(two,'12345678-1234-4234-8234-123456789abd')):
+            self.call('POST','/api/participant/help',{'action':'request_help','category':'arrival','message':'Where do I go?','request_id':rid},cookie,'participant')
+        reg=self.issue('registration');cookie=self.login('registration',reg['password'])
+        snap,_=self.call('GET','/api/event-operations',cookie=cookie,dashboard='registration')
+        first,second=snap['requests']
+        self.assertEqual((first['version'],second['version']),(0,0))
+        self.assertIsInstance(first['created'],float)
+        claimed,_=self.call('POST','/api/event-operations',{'action':'help_update','version':0,'id':first['id'],'status':'claimed'},cookie,'registration')
+        mine=next(r for r in claimed['requests'] if r['id']==first['id'])
+        self.assertEqual((mine['version'],mine['claimed_by'] != ''),(1,True))
+        # A colleague working from the same older view can still answer the other request ...
+        self.call('POST','/api/event-operations',{'action':'help_update','version':0,'id':second['id'],'status':'resolved','reply':'Table 4.'},cookie,'registration')
+        # ... but not overwrite the request that changed under them.
+        self.call('POST','/api/event-operations',{'action':'help_update','version':0,'id':first['id'],'status':'resolved'},cookie,'registration',status=409)
 
     def test_operations_digest_tracks_help_and_api_scope_excludes_private_reader(self):
         import agent_api,event_commands
