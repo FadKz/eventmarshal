@@ -52,6 +52,13 @@ class LiveTransition(unittest.TestCase):
         code, _, _ = self.fixture.request('GET','/api/admin/workspace',cookie=self.fixture.admin)
         self.assertEqual(code,401)
 
+    def test_event_record_survives_going_live(self):
+        import event_record
+        event_record.save(S, {'name': 'Synthetic Workshop', 'modules': {'quiz': False}}, 0, 'test-admin')
+        self.assertTrue(self.apply()['applied'])
+        record = event_record.get(S)
+        self.assertEqual((record['name'], record['modules']['quiz'], record['saved']), ('Synthetic Workshop', False, True))
+
     def test_inactive_live_change_stales_preview(self):
         plan = transition.preview(S)
         with S.AUTH_DB:

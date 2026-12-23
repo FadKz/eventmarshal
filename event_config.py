@@ -8,7 +8,8 @@ import math
 
 
 KEY = 'event_configuration'
-LIMITS = {'participant_count': (1, 1000), 'team_size': (1, 10), 'judge_count': (1, 32)}
+LIMITS = {'participant_count': (1, 1000), 'team_size': (1, 10), 'judge_count': (0, 32)}
+# Zero judges is allowed only while the Judging module is off.
 
 
 def migrate(db):
@@ -23,7 +24,8 @@ def migrate(db):
 def _derive(values):
     result = {key: values[key] for key in LIMITS}
     result['team_count'] = math.ceil(result['participant_count'] / result['team_size'])
-    result['rounds'] = math.ceil(result['team_count'] / result['judge_count'])
+    judges = result['judge_count']
+    result['rounds'] = math.ceil(result['team_count'] / judges) if judges else 0
     result['round_count'] = result['rounds']
     result['pitch_block_minutes'] = result['rounds'] * 15
     result['incomplete_team_size'] = result['participant_count'] % result['team_size']
@@ -32,11 +34,18 @@ def _derive(values):
     return result
 
 
-def _validate(values):
+def _validate(values, judging=None):
     for key, (low, high) in LIMITS.items():
         if type(values.get(key)) is not int or not low <= values[key] <= high:
             raise ValueError('%s must be a whole number from %d to %d.' % (key.replace('_', ' ').capitalize(), low, high))
+    if judging and values['judge_count'] < 1:
+        raise ValueError('Judge count must be at least 1 while Judging is on.')
     return _derive(values)
+
+
+def validate_for(s, values):
+    import event_record
+    return _validate(values, judging=event_record.enabled(s, 'judging'))
 
 
 def _defaults(s):
@@ -79,12 +88,13 @@ def initialize_db(s, db, values=None):
     c = existing or _validate(values or _defaults(s))
     if existing:
         count = db.execute('SELECT count(*) FROM team_assignments WHERE pair BETWEEN 1 AND ?', (c['team_count'],)).fetchone()[0]
-        if count == c['team_count']:
+        if count == c['team_count'] or not c['judge_count']:
             return c
     with s.LOCK, db:
         if not existing:
             _put(db, c)
-        for pair in range(1, c['team_count'] + 1):
+        # With no judges there are no stations or rounds to assign.
+        for pair in range(1, c['team_count'] + 1 if c['judge_count'] else 1):
             db.execute('INSERT OR IGNORE INTO team_assignments(pair,station,round_no,scenario) VALUES(?,?,?,?)',
                        (pair, (pair - 1) % c['judge_count'] + 1, (pair - 1) // c['judge_count'] + 1,
                         _default_scenario(s, pair, c['judge_count'])))
@@ -116,6 +126,11 @@ def assignment_for(s, pair, read_only=False):
     c = config(s, read_only=read_only)
     if type(pair) is not int or not 1 <= pair <= c['team_count']:
         return None
+    if not c['judge_count']:
+        # Judging is off: a team has no station or round. Older assignment
+        # rows are ignored rather than shown as a stale station.
+        scenarios = s.CONTENT.get('scenarios', [])
+        return {'pair': pair, 'station': 0, 'round': 0, 'scenario': scenarios[0]['id'] if scenarios else ''}
     with s.LOCK:
         row = s.DB.execute('SELECT pair,station,round_no AS round,scenario FROM team_assignments WHERE pair=?', (pair,)).fetchone()
     if row is None and read_only:
@@ -234,8 +249,16 @@ def status(s):
 
 
 def schedule_warnings(s, c=None):
+    import event_record
     c = c or config(s, read_only=True)
     warnings = []
+    switches = event_record.modules(s)
+    if not switches['judging']:
+        # Teams only matter to Judging and the team quiz; no pitch block to size.
+        conflicts = event_record.agenda_conflicts(s, switches)
+        if conflicts:
+            warnings.append('Judging is off, but %d agenda item(s) still use a judging scene and show as information on the room screen.' % len(conflicts))
+        return warnings
     if c['incomplete_team_size']:
         warnings.append('The last team has %d of %d member slots.' % (c['incomplete_team_size'], c['team_size']))
     pitch = next((a for a in s.CONTENT.get('agenda', []) if a.get('scene') == 'pitch'), None)
@@ -247,7 +270,7 @@ def schedule_warnings(s, c=None):
 
 def update(s, values):
     current = config(s)
-    candidate = _validate(values)
+    candidate = validate_for(s, values)
     if all(candidate[key] == current[key] for key in LIMITS):
         return status(s)
     with s.LOCK:
@@ -267,7 +290,7 @@ def update(s, values):
             s.DB.execute("DELETE FROM kv WHERE k LIKE 'sclock:%'")
             s.DB.execute("INSERT INTO kv(k,v) VALUES('clock',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
                          (json.dumps(s._fresh_clock()),))
-            for pair in range(1, candidate['team_count'] + 1):
+            for pair in range(1, candidate['team_count'] + 1 if candidate['judge_count'] else 1):
                 old = s.DB.execute('SELECT scenario FROM team_assignments WHERE pair=?', (pair,)).fetchone()
                 scenario = old['scenario'] if old else _default_scenario(s, pair, candidate['judge_count'])
                 s.DB.execute('INSERT INTO team_assignments(pair,station,round_no,scenario) VALUES(?,?,?,?) '
@@ -382,7 +405,7 @@ def handle_post(s, h, path, body):
     import rehearsal_reconcile
 
     try:
-        values = _validate(body)
+        values = validate_for(s, body)
         if path.endswith('/preview'):
             result = rehearsal_reconcile.preview(s, values)
             h.send(200, result)

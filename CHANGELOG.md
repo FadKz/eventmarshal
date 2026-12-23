@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Events now have an event record: name, start and end dates, venue, time zone, a
+  template (Pitch competition or General event) and three module switches: Judging,
+  Quiz and Audience engagement. Admins read and save it at `/api/admin/event`; agents
+  use `event.record` and `event.update`. Installs that never saved one read as a Pitch
+  competition with every module on, so nothing changes until an Admin edits it.
+  A module that is off refuses its routes and agent commands, its dashboards are not
+  offered (grants are kept), and it drops out of the room screen: with Judging off
+  there are no scores, stations, podium or Final, judging scenes show as information,
+  zero judges is allowed and readiness stops asking for judges. Turning Judging off is
+  refused while Live has score sheets, a started Final or running pitch clocks. The
+  General event template can replace the agenda with a starter agenda; the previous one
+  stays in content history. See `docs/EVENT-SETUP.md`.
 - Sign-in and guest pages match the rest of the app: full-width passkey and email
   buttons, a plain "Sign in" link in the navigation bar, a green "Live programme" pill
   and a megaphone tile for desk notes on the guest page.
