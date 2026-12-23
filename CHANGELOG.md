@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The passkey button on the sign-in pages and the invite `/welcome` page work again.
+  `passkeys.js` and `welcome.js` were missing from the server's list of public files, so
+  they returned 404. A test now checks that every `/static/` file a page or script loads
+  is served.
 - KevenOS is now EventMarshal (briefly RoomMarshal), everywhere. Every page, email, notification, API and MCP
   title, document, logo and the website use the new name, with a new E signal mark and
   regenerated PNG exports and app icon. The website moves to `eventmarshal.hostme.fyi`.

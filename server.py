@@ -48,6 +48,7 @@ PUBLIC_ASSETS = frozenset((
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
+    'passkeys.js', 'welcome.js',
 ))
 DATA = os.environ.get("EVENTMARSHAL_DATA") or os.path.join(HERE, "data")    # EVENTMARSHAL_DATA: a mounted volume when run in a container
 ROUND_SECONDS = 900          # 10 pitch + 3 feedback + 2 change over
@@ -790,7 +791,7 @@ def assignment(station, final=None, final_pair=None):
                 "run_id": f["run_id"], "recovery": p != final_event.current_pair(f)}
     cal = kv_get("calib") or {"active": False}
     if cal.get("active"):
-        return {"kind": "calib", "pair": 0, "round": 0, "info": {"pair": 0, "partner": "Calibration: Desert Rose Travel", "p1": "", "p2": "", "badge": 0}}
+        return {"kind": "calib", "pair": 0, "round": 0, "info": {"pair": 0, "partner": "Calibration pitch", "p1": "", "p2": "", "badge": 0}}
     p = pair_for(c["round"], station)
     return {"kind": "round", "pair": p, "round": c["round"], "info": roster_row(p)}
 
@@ -956,11 +957,41 @@ def clear_room_shares():
     clear_audience_room()
 
 
+SCREEN_STATES = ("live", "blank", "holding")
+
+
+def _program_item_id(index):
+    import event_commands
+    items = event_commands._agenda_items(CONTENT)
+    return items[index]["id"] if items and 0 <= index < len(items) else None
+
+
 def select_program(index):
+    """Move to a cue. Returning straight back to the cue that was just left
+    (an accidental Next, then Previous) restores its timer instead of
+    restarting it, so the room still sees the real elapsed time."""
     pr = program_now()
-    pr.update(i=index, since=time.time(), mode="manual", scene="auto")
+    now = time.time()
+    current_id, target_id = _program_item_id(pr["i"]), _program_item_id(index)
+    previous = pr.get("previous") or {}
+    since = now
+    if index == pr["i"] and pr.get("mode", "manual") == "manual" and pr.get("since"):
+        since = pr["since"]
+    elif target_id and previous.get("id") == target_id and previous.get("since"):
+        since = previous["since"]
+    if index != pr["i"]:
+        pr["previous"] = {"id": current_id, "since": pr.get("since")}
+    pr.update(i=index, since=since, mode="manual", scene="auto")
     kv_set("program", pr)
     clear_room_shares()
+
+
+def program_screen(state):
+    """Blank or hold the room screen. This sits above every scene, share and
+    the Final, and stays until an operator resumes the screen."""
+    if state not in SCREEN_STATES:
+        raise ValueError(state)
+    kv_set("program", dict(program_now(), screen=state))
 
 
 def program_scene(scene):
@@ -1052,6 +1083,8 @@ def _public_state_snapshot(names, presenter=False):
         base["quiz_leaderboard"] = event_quiz.room_standings(quiz_state, names)
     base["room"], base["quiz"], base["audience"] = current_room(final, reveal, quiz_state, names=names)
     base["scene"] = display_scene(final,reveal); base["scene_override"] = pr.get("scene", "auto")
+    base["screen"] = pr.get("screen", "live") if pr.get("screen") in SCREEN_STATES else "live"
+    base["timing"] = round_timing()
     base["clock"] = final_clock_public(final) if final_event.engaged(final) else clock_public()
     base["final"] = final_event.public_view(sys.modules[__name__],final,names)
     base["reveal"] = reveal
@@ -1066,6 +1099,11 @@ def _public_state_snapshot(names, presenter=False):
     return dict(base, off=False, rows=audience, scored=len(lb))
 
 
+def round_timing():
+    """Round phase boundaries for screens that draw their own countdowns."""
+    return {"pitch_end": PITCH_END, "feedback_end": FEEDBACK_END, "round": ROUND_SECONDS, "final": FINAL_SECONDS}
+
+
 def board_state(names=True):
     configuration=event_config.config(sys.modules[__name__])
     c = clock_public(); final = final_event.get(sys.modules[__name__])
@@ -1075,7 +1113,7 @@ def board_state(names=True):
     sheets = active_sheets("round")
     out = {"now": time.time(), "clock": final_clock_public(final) if is_final else c, "mode": mode(),
            "reveal": reveal, "scene":display_scene(final,reveal), "event": CONTENT["event"]["name"], "configuration":configuration,
-           "round_done": len([x for x in sheets if x["round"] == c["round"]]),
+           "timing": round_timing(), "round_done": len([x for x in sheets if x["round"] == c["round"]]),
            "stations": CFG["stations"], "all_done": len(sheets), "pairs": CFG["pairs"],
            "final": final_event.public_view(sys.modules[__name__],final,names) if is_final else None}
     if mode() == "self" and not is_final:
@@ -2032,7 +2070,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/desk/export.csv":
                 lb = leaderboard(); out = io.StringIO(); w = csv.writer(out)
                 size=event_config.config(sys.modules[__name__])["team_size"]
-                w.writerow(["rank", "pair", "partner", *["person%d"%i for i in range(1,size+1)], "round", "station", "judge", "discover", "mac_at_work", "solve", "close", "ticks", "overall_impression_1_to_5", "ai_tick", "badge", "total", "tie_break_needed", "content_version"])
+                w.writerow(["rank", "pair", "partner", *["person%d"%i for i in range(1,size+1)], "round", "station", "judge", *[re.sub(r"[^a-z0-9]+", "_", n.lower()).strip("_") for n in STEP_NAMES], "ticks", "overall_impression_1_to_5", "ai_tick", "badge", "total", "tie_break_needed", "content_version"])
                 for r in lb:
                     names={m["id"]:m["name"] for m in r["members"]}
                     row = [r["rank"], r["pair"], r["partner"], *[names.get(i,"") for i in range(1,size+1)], r["round"], r["station"], r["judge"], *r["groups"], r["ticks"], r.get("wrap_rating",0), r["ai"], r["badge"], r["total"], "yes" if r["tie"] else "", r.get("content_version", "")]
@@ -2294,10 +2332,12 @@ class Handler(BaseHTTPRequestHandler):
                     program_scene("auto")
                 elif action == "scene" and (b.get("scene") in SCENES or b.get("scene") == "auto"):
                     program_scene(b["scene"])
+                elif action == "screen" and b.get("screen") in SCREEN_STATES:
+                    program_screen(b["screen"])
                 else:
                     return self.send(400, {"error": "Choose a programme or room action."})
                 pr = program_now()
-                audit("desk", "program-" + action, str(pr.get("i")) if action in ("set", "next", "prev") else "")
+                audit("desk", "program-" + action, str(pr.get("i")) if action in ("set", "next", "prev") else b.get("screen", "") if action == "screen" else "")
                 return self.send(200, {"program": pr})
             if path == "/api/desk/public":
                 m = b.get("mode")

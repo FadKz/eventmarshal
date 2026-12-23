@@ -20,7 +20,7 @@
 <main class="event-shell event-main">
 <header class="event-heading">
 <h1 id="participant-page-title">Your day, at a glance</h1>
-<p id="event-meta">EventMarshal Competition</p>
+<p id="event-meta"></p>
 </header>
 <section aria-labelledby="status-heading" class="card event-section event-status" id="status-box">
 <h2 id="status-heading">Loading your day</h2>
@@ -469,7 +469,7 @@
       participantState = guideState = liveState = guideVersion = null; assignmentKey = changeKey = ''; lastSuccess = lastReceived = 0;
       $('guide').hidden = $('participant-help').hidden = true; EM.closeHelp(); EM.nav.render();
       for (const id of ['name','assignment-heading','assignment-note','facts','scenario-title','scenario-summary','documents','participant-final','now-title','now-instruction','now-detail','now-clock','next-title','result-label','result-score','announcement-text','announcement-time','live-changes','steps','checklist','scoring','reading','agenda','last-updated']) setText(id,'');
-      setText('event-meta','EventMarshal Competition');
+      setText('event-meta','');
     }
 
     function showAccess(status) {
