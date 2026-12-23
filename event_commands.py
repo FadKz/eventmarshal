@@ -913,6 +913,8 @@ def _program_mode(s, args, actor, principal):
 @command('program.scene', 'Set the audience screen scene or follow the current program automatically.', 'event:write',
          obj({'scene': choices('auto', *SCENES)}, ('scene',)))
 def _program_scene(s, args, actor, principal):
+    if not event_record.scene_allowed(s, args['scene']):
+        raise CommandError('module_off', event_record.off_message('judging'), 409, {'module': 'judging'})
     s.program_scene(args['scene'])
     s.audit(actor, 'program-scene', args['scene'])
     return _program(s, {})

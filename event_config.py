@@ -126,6 +126,11 @@ def assignment_for(s, pair, read_only=False):
     c = config(s, read_only=read_only)
     if type(pair) is not int or not 1 <= pair <= c['team_count']:
         return None
+    if not c['judge_count']:
+        # Judging is off: a team has no station or round. Older assignment
+        # rows are ignored rather than shown as a stale station.
+        scenarios = s.CONTENT.get('scenarios', [])
+        return {'pair': pair, 'station': 0, 'round': 0, 'scenario': scenarios[0]['id'] if scenarios else ''}
     with s.LOCK:
         row = s.DB.execute('SELECT pair,station,round_no AS round,scenario FROM team_assignments WHERE pair=?', (pair,)).fetchone()
     if row is None and read_only:

@@ -98,7 +98,7 @@ def score_source(row, sheet):
 
 
 def preliminary(s, row, record):
-    if not record['preliminary']:
+    if not record['preliminary'] or not s.event_record.enabled(s, 'judging'):
         return None
     saved = json.loads(record['preliminary'])
     active = s.DB.execute("SELECT * FROM sheets WHERE kind='round' AND pair=? AND voided=0", (row['pair'],)).fetchall()
@@ -214,6 +214,8 @@ def desk_data(s, roster):
 def desk_write(s, roster, body, actor):
     action = body.get('action')
     if action == 'release':
+        if not s.event_record.enabled(s, 'judging'):
+            raise Conflict(s.event_record.off_message('judging'))
         proof = review(s, roster)
         if body.get('digest') != proof['digest']:
             raise Conflict('Scores changed. Review the latest scores before releasing.')
@@ -277,6 +279,8 @@ def handle(s, h, path, body=None):
             else:
                 roster = [row for row in s.event_config.list_roster(s) if any(member['name'].strip() for member in row['members'])]
                 data = desk_data(s, roster) if body is None else desk_write(s, roster, body, role)
+                if body is None and not s.event_record.enabled(s, 'judging'):
+                    data.pop('review', None)
                 if body is None and access and access.get('dashboard')=='organizer':
                     data.pop('review',None)
                 if body is None and access and access.get('dashboard')=='scoring':

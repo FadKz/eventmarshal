@@ -10,6 +10,7 @@ Modules are switches. A module that is off hides its dashboards, refuses its
 API routes and agent commands, and drops out of the room screen. Turning a
 module off never deletes its data; turning it back on brings everything back.
 """
+import hashlib
 import json
 import re
 import time
@@ -72,7 +73,7 @@ PAGES = {'judging': ('/judge', '/judge/', '/board', '/scoring')}
 # Agent commands and resources owned by each module, by name or 'prefix.'.
 COMMANDS = {
     'judging': ('final.', 'scoring.', 'calibration.', 'assignments.', 'event.clock', 'event.mode',
-                'display.reveal'),
+                'display.reveal', 'display.mode'),
     'quiz': ('quiz.',),
     'engagement': ('audience.',),
 }
@@ -98,8 +99,9 @@ def _db(s):
 
 
 def _server_zone():
-    name = time.tzname[0] if time.tzname else ''
-    return name if ZONE.match(name or '') and '/' in name else 'UTC'
+    import os
+    name = os.environ.get('TZ', '').lstrip(':')
+    return name if ZONE.match(name) and '/' in name else 'UTC'
 
 
 def _default(s):
@@ -296,11 +298,28 @@ def agenda_conflicts(s, chosen):
             for item in agenda if item.get('scene') in JUDGING_SCENES]
 
 
+def _judge_counts(s):
+    """Judge counts in every dataset the switch applies to (Live and Rehearsal)."""
+    workspace = getattr(s, 'WORKSPACE', None)
+    dbs = [_db(s), getattr(workspace, 'rehearsal', None), s.DB]
+    counts = []
+    for db in dbs:
+        if db is None or any(db is seen for seen, _ in counts):
+            continue
+        row = db.execute("SELECT v FROM kv WHERE k='event_configuration'").fetchone()
+        if row:
+            counts.append((db, json.loads(row['v'] if hasattr(row, 'keys') else row[0]).get('judge_count', 1)))
+    return [count for _, count in counts]
+
+
 def save(s, values, revision, actor, starter_agenda=False):
     if type(revision) is not int:
         raise ValueError('Reload the event details before saving.')
     db = _db(s)
-    with s.LOCK:
+    # One process at a time (LOCK), one instance at a time (named lock on a
+    # shared database): the revision check, the module locks and the write
+    # happen together.
+    with s.LOCK, database.named_lock(db, 'event-record'):
         current = get(s)
         if revision != current['revision']:
             raise Conflict('event_changed', 'The event details changed since you opened them. Reload and try again.')
@@ -311,9 +330,8 @@ def save(s, values, revision, actor, starter_agenda=False):
                 if reason:
                     raise Conflict('module_locked', reason)
         if record['modules']['judging'] and not current['modules']['judging']:
-            import event_config
-            if event_config.config(s, read_only=True)['judge_count'] < 1:
-                raise ValueError('Set the number of judges to at least 1 in Event size before turning Judging on.')
+            if any(count < 1 for count in _judge_counts(s)):
+                raise ValueError('Set the number of judges to at least 1 in Event size, in Live and Rehearsal, before turning Judging on.')
         template = TEMPLATES[record['type']]
         if starter_agenda and not template.get('agenda'):
             raise ValueError('This template has no starter agenda.')
@@ -322,6 +340,9 @@ def save(s, values, revision, actor, starter_agenda=False):
             raise ValueError('Judging is off, so these agenda items need another scene: %s. '
                              'Change them in the agenda, or start from the template agenda.'
                              % ', '.join('%s %s' % (c['time'], c['title']) for c in conflicts[:5]))
+        if starter_agenda:
+            # The agenda goes first: if it cannot be saved, the record is unchanged.
+            apply_starter_agenda(s, record['type'], actor)
         stored = dict(record, revision=current['revision'] + 1, updated=time.time())
         with db:
             db.execute('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v',
@@ -329,8 +350,6 @@ def save(s, values, revision, actor, starter_agenda=False):
         changed = {key: [current[key], record[key]] for key in record if current[key] != record[key]}
         s.audit(actor, 'event-record', json.dumps({'revision': stored['revision'], 'changed': changed,
                                                   'starter_agenda': bool(starter_agenda)}, sort_keys=True))
-    if starter_agenda:
-        apply_starter_agenda(s, record['type'], actor)
     if hasattr(s, 'LIVE'):
         s.LIVE.clear()
     return describe(s)
@@ -343,7 +362,9 @@ def apply_starter_agenda(s, kind, actor):
     template = TEMPLATES[kind]
     items = []
     for index, item in enumerate(template['agenda'], 1):
-        items.append(dict(deepcopy(item), id='%s-%02d' % (kind, index)))
+        # Agenda IDs are 32 hex characters, like every other agenda item.
+        key = hashlib.sha256(('starter:%s:%d' % (kind, index)).encode()).hexdigest()[:32]
+        items.append(dict(deepcopy(item), id=key))
     program = s.program_now()
     if program.get('mode') == 'clock':
         program['mode'] = 'manual'
@@ -393,6 +414,8 @@ def guard(s, h, path):
 
 
 def role_enabled(s, role, current=None):
+    """Whether a dashboard role belongs to a module that is on. Pass the
+    switches read once per request so every check sees the same answer."""
     module = ROLES.get(role)
     return not module or (current or modules(s)).get(module, True)
 

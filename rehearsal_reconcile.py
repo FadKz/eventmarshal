@@ -293,7 +293,8 @@ def _plan(s, target):
             available.remove(slot)
 
     remaining = iter(slot for slot in open_slots if slot in available)
-    for pair in range(1, max_slots + 1):
+    # With no judges (Judging off) there are no stations or rounds to assign.
+    for pair in range(1, max_slots + 1 if target['judge_count'] else 1):
         if pair in result_assignments:
             continue
         round_no, station = next(remaining)

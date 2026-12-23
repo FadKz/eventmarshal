@@ -840,7 +840,9 @@ def _desk_state_snapshot(ai):
     allsheets = active_sheets("round")
     legacy_sheets = final_event.legacy_ballots(sys.modules[__name__],f) if is_final else []
     finalsheets = [row for row in final_event.sheets(sys.modules[__name__],f) if row["id"] not in f.get("legacy_ballot_ids",[])] if is_final else []
-    for st in range(1, CFG["stations"] + 1):
+    judging = event_record.enabled(sys.modules[__name__], "judging")
+    # With Judging off the desk shows no stations, scores or review.
+    for st in range(1, (CFG["stations"] if judging else 0) + 1):
         sc = c if is_final else clock_public(st)
         p = final_event.current_pair(f) if is_final and st in f["panel"] else None if is_final else pair_for(sc["round"], st)
         lv = LIVE.get(st, {})
@@ -853,7 +855,7 @@ def _desk_state_snapshot(ai):
                          "seen": round(time.time() - lv["t"], 1) if lv.get("t") else None})
     done = sum(1 for x in stations if x["submitted"])
     configuration = event_config.config(sys.modules[__name__])
-    prelim = preliminary_review(preliminary_receipts())
+    prelim = preliminary_review(preliminary_receipts()) if judging else []
     return {"preliminary": prelim, "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f),
             "configuration":configuration,"config":configuration,"rounds":CFG["rounds"],"judge_count":CFG["stations"],
             "calib": kv_get("calib") or {"active": False}, "public": public_mode(), "view_key": named_view_key(), "anonymous_view_key": anonymous_view_key(), "program": program_now(), "room": current_room(f, kv_get("reveal", "hidden"))[0], "agenda": [{"time": a.get("time"), "title": a.get("title"), "scene": a.get("scene", "info")} for a in agenda()], "versions": version_info(), "model": GATEWAY_ROLE if gateway_enabled() else "", "ai_enabled": gateway_enabled(), "ai": ai,
@@ -1084,7 +1086,7 @@ def _public_state_snapshot(names, presenter=False):
     base["program"] = {"index": pr["i"], "mode": pr.get("mode", "manual"), "since": pr.get("since"), "announce": pr.get("room_announce", pr.get("announce", "")), "total": len(items),
                        "items": [{"time": a.get("time"), "title": a.get("title"), "line": a.get("line", ""), "do": a.get("do", []), "min": a.get("min", 0), "who": a.get("who", "")} for a in items]}
     quiz_state = None
-    if presenter:
+    if presenter and record["modules"]["quiz"]:
         app = sys.modules[__name__]
         quiz_state = event_quiz.load(app)
         event_quiz.expire(quiz_state, event_quiz.now(app))
@@ -2145,7 +2147,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeError):
             return self.send(400, {"error": "Invalid request body."})
         path = urlparse(self.path).path
-        guard = (WORKSPACE.write() if path in ("/api/admin/live-transition","/api/admin/workspace","/api/admin/configuration","/api/assistant/confirm", "/api/admin/agenda") else WORKSPACE.read()) if WORKSPACE else nullcontext()
+        guard = (WORKSPACE.write() if path in ("/api/admin/live-transition","/api/admin/workspace","/api/admin/configuration","/api/assistant/confirm", "/api/admin/agenda", "/api/admin/event") else WORKSPACE.read()) if WORKSPACE else nullcontext()
         with guard:
             refresh_content()
             if not event_access.same_origin(self):
@@ -2365,6 +2367,8 @@ class Handler(BaseHTTPRequestHandler):
                     program_announcement(str(b.get("text", ""))[:200], channel, b.get("important", False))
                 elif action == "return":
                     program_scene("auto")
+                elif action == "scene" and b.get("scene") in event_record.JUDGING_SCENES and not event_record.enabled(sys.modules[__name__], "judging"):
+                    return self.send(409, {"code": "module_off", "module": "judging", "error": event_record.off_message("judging")})
                 elif action == "scene" and (b.get("scene") in SCENES or b.get("scene") == "auto"):
                     program_scene(b["scene"])
                 elif action == "screen" and b.get("screen") in SCREEN_STATES:
@@ -2464,7 +2468,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     for t in ("sheets", "audit"):
                         DB.execute("DELETE FROM " + t)
-                    DB.execute("DELETE FROM kv WHERE k NOT IN ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration')")
+                    DB.execute("DELETE FROM kv WHERE k NOT IN ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration', 'event_record')")
                     DB.commit()
                 LIVE.clear(); audit("desk", "reset"); return self.send(200, {"ok": True})
             return self.send(404, {"error": "not found"})

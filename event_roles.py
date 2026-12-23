@@ -69,7 +69,7 @@ def enrich(s,out,c):
     db=s.event_access.auth_db(s)
     if c is None:
         out.update(account_id='owner-recovery',account_label='Owner',account_revision=1,
-          grants=[dict(role=r,dataset='global',station=0,pair=0,member=0) for r in ('admin','organizer','scoring','registration')])
+          grants=[dict(role=r,dataset='global',station=0,pair=0,member=0) for r in ('admin','organizer','scoring','registration') if s.event_record.role_enabled(s,r)])
         # The owner password has no passkey of its own. Once an Admin has one, the
         # Admin passkey requirement covers the owner password too (outside the demo).
         import admin_setup  # imported here: admin_setup's imports lead back to this module
@@ -178,7 +178,9 @@ def desk_projection(s,ident,data):
     return safe
 
 
-def validated(s,body):
+def validated(s,body,switches=None):
+    import event_record
+    switches=switches or event_record.modules(s)
     values=body.get('grants')
     if not isinstance(values,list) or len(values)>len(ROLES):raise ValueError('Choose valid role assignments.')
     out=[];seen=set()
@@ -187,8 +189,7 @@ def validated(s,body):
         role=value['role']
         if role in seen:raise ValueError('Assign each role once per event dataset.')
         seen.add(role)
-        import event_record
-        if not event_record.role_enabled(s,role):raise ValueError(event_record.off_message(event_record.ROLES[role]))
+        if not event_record.role_enabled(s,role,switches):raise ValueError(event_record.off_message(event_record.ROLES[role]))
         dataset=s.event_access.active_dataset(s) if role in ('participant','judge') else 'global'
         station=value.get('station',0);pair=value.get('pair',0);member=value.get('member',0)
         if any(type(v) is not int for v in (station,pair,member)):raise ValueError('Use valid assignment identifiers.')
@@ -306,7 +307,9 @@ def handle(s,h,path,body=None):
             was_staff=account_type(s,aid)=='staff'
             shared_confirmation_required=False
             if body.get('action')=='roles':
-                new=validated(s,body)
+                import event_record
+                switches=event_record.modules(s)
+                new=validated(s,body,switches)
                 for g in new:validate_unique(s,g,aid)
                 if s.event_access.active_dataset(s)=='rehearsal':
                     before=[{k:g[k] for k in ('role','dataset','station','pair','member','subject')} for g in old if g['dataset']=='global']
@@ -319,8 +322,6 @@ def handle(s,h,path,body=None):
                 if any(g['role']=='admin' for g in old) and not any(g['role']=='admin' for g in new):
                     count=db.execute("SELECT count(DISTINCT a.id) FROM person_accounts a JOIN account_grants g ON g.account_id=a.id JOIN access_credentials c ON c.account_id=a.id WHERE a.active=1 AND c.active=1 AND g.role='admin' AND a.id<>?",(aid,)).fetchone()[0]
                     if not count:raise ValueError('Keep at least one active Admin account.')
-                import event_record
-                switches=event_record.modules(s)
                 # Grants for a module that is off are not shown, so they are kept as they are.
                 kept=[dict(r) for r in db.execute("SELECT * FROM account_grants WHERE account_id=? AND dataset IN ('global',?)",(aid,s.event_access.active_dataset(s)))
                       if not event_record.role_enabled(s,r['role'],switches)]

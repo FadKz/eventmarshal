@@ -170,7 +170,7 @@ def guard(s, h, path, write=False):
     if write and profile and profile['mode'] == 'preview' and path not in (
             '/api/access/impersonate', '/api/access/impersonate/end', '/api/access/logout',
             '/api/assistant/message', '/api/assistant/cancel', '/api/assistant/reset'):
-        if path == '/api/sync' and ident['role'] == 'judge':
+        if path == '/api/sync' and ident['role'] == 'judge' and s.event_record.enabled(s, 'judging'):
             h.send(200, s.judge_state(ident['station']))
         else:
             h.send(403, {'code': 'preview_read_only', 'error': 'This profile is a read-only preview. Enable support mode to make changes.'})

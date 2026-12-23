@@ -221,6 +221,7 @@ def operate(s, principal, action, body, request_id):
             raise APIError('workspace_forbidden','Live preparation requires access to both Live and Rehearsal.',403)
         return 200,_result(s,event_commands.read(s,entry['name'],body['arguments'],principal),request_id)
     entry = _entry(principal,body['command'],'commands')
+    event_commands._module_gate(s,entry['name'])
     _validate(entry['input_schema'],body['arguments'])
     if entry['name'] == 'workspace.switch' and body['arguments'].get('mode') not in principal['workspaces']:
         raise APIError('workspace_forbidden','This agent cannot select the requested workspace.',403)

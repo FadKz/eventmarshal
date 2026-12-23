@@ -72,11 +72,8 @@ class EventRecord(day.EventDayRehearsal):
         # Agenda edits cannot bring a judging scene back while Judging is off.
         items = self.read('schedule.items')['items']
         items[1] = dict(items[1], scene='pitch')
-        code, result = self.f.req('prepare', {'command': 'schedule.replace', 'arguments': {
-            'items': [{k: v for k, v in item.items()} for item in items], 'note': 'try pitch'}})
-        if code == 200:
-            code, result = self.f.req('execute', result['data'] if 'data' in result else result)
-        self.assertNotEqual(code, 200)
+        result = self.execute('schedule.replace', expected=400, items=items, note='try pitch')
+        self.assertIn('needs another scene', result['error']['message'])
         # Turning a module back on brings its routes back.
         self.update(modules={'quiz': True})
         self.browser('/api/desk/quiz', cookie=self.admin)
@@ -98,6 +95,32 @@ class EventRecord(day.EventDayRehearsal):
         self.assertEqual(event_config.config(S)['rounds'], 0)
         refused = self.update(expected=400, modules={'judging': True})
         self.assertIn('at least 1', refused['error']['message'])
+
+    def test_zero_judges_with_more_teams_than_assignment_rows(self):
+        self.update(type='general', starter_agenda=True)
+        self.execute('event.configure', participant_count=6, team_size=1, judge_count=0)
+        self.execute('event.configure', participant_count=900, team_size=1, judge_count=0)
+        self.assertEqual(event_config.assignment_for(S, 850)['station'], 0)
+        self.assertEqual(event_config.assignment_for(S, 850, read_only=True)['round'], 0)
+        self.execute('roster.replace', rows=[{'pair': 850, 'partner': '', 'members': [
+            {'id': 1, 'name': 'Synthetic Attendee', 'coach': False}]}])
+        participant = self.account('participant', pair=850, member=1)
+        self.assertTrue(participant)
+        preview = self.browser('/api/admin/configuration/preview', {'participant_count': 10, 'team_size': 1,
+                               'judge_count': 0}, cookie=self.admin)
+        self.assertIn('plan_digest', preview)
+
+    def test_desk_and_display_controls_hide_judging(self):
+        self.update(type='general', starter_agenda=True)
+        state = self.browser('/api/desk/state', cookie=self.admin)
+        self.assertEqual((state['stations'], state['preliminary']), ([], []))
+        status = self.f.status()
+        envelope = {'context': status['context'], 'revision': status['revision']}
+        code, result = self.f.req('prepare', {'command': 'display.mode', 'arguments': {'mode': 'live'}, **envelope})
+        self.assertEqual((code, result['error']['code']), (409, 'module_off'))
+        result = self.execute('program.scene', expected=409, scene='final')
+        self.assertEqual(result['error']['code'], 'module_off')
+        self.assertNotIn('quiz_leaderboard', self.browser('/api/public?presenter=1', headers=self.viewer))
 
     def test_judge_grants_are_kept_but_not_offered_while_judging_is_off(self):
         self.execute('event.configure', participant_count=6, team_size=2, judge_count=2)
@@ -129,7 +152,7 @@ class Dates(unittest.TestCase):
         self.assertIsNone(event_record.route_module('/api/desk/program'))
         self.assertEqual(event_record.command_module('final.start'), 'judging')
         self.assertEqual(event_record.command_module('display.reveal'), 'judging')
-        self.assertIsNone(event_record.command_module('display.mode'))
+        self.assertIsNone(event_record.command_module('display.scene'))
         self.assertEqual(event_record.page_module('/judge/3'), 'judging')
 
 
