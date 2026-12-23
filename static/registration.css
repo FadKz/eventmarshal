@@ -38,7 +38,7 @@
 .arrival-status.present{color:var(--ok);border-color:var(--ok)}
 .registration-receipt{border:1px solid var(--ok);border-left:5px solid var(--ok);border-radius:14px;padding:20px;margin:18px 0;background:var(--card)}
 .registration-receipt h3{font-size:1.3rem;margin:5px 0}.registration-receipt p{margin:6px 0 12px}.registration-receipt .row{flex-wrap:wrap;margin-bottom:12px}
-.registration-eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:750}
+.registration-eyebrow{font-size:.9375rem;font-weight:600;letter-spacing:-.01em;text-transform:none;color:var(--mut)}
 .registration-empty{text-align:center;padding:40px 16px;color:var(--mut)}.registration-empty h3{color:var(--ink)}
 #registration-detail{width:min(560px,calc(100% - 28px));max-height:calc(100dvh - 32px);overflow:auto;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px}
 .registration-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -65,19 +65,19 @@ body.registration-report-active > :not(#registration-report) { display:none !imp
 .registration-report-toolbar { flex-wrap:wrap; gap:8px; margin-bottom:14px; }
 .registration-report-toolbar p { flex-basis:100%; margin:0; }
 #registration-report-content {
-  padding:clamp(12px,3vw,34px); border-radius:14px; color:#172642; background:#fff;
+  padding:clamp(12px,3vw,34px); border-radius:14px; color:#ffffff; background:#fff;
   font: .92rem/1.42 system-ui,sans-serif;
 }
 #registration-report-content h1 { margin:0 0 5px; font-size:1.9em; line-height:1.16; }
 #registration-report-content h2 { margin:1em 0 .45em; font-size:1.3em; }
-#registration-report-content .report-meta { color:#415571; margin:0 0 .7em; }
-#registration-report-content .report-totals { border-block-start:2px solid #136362; margin:1em 0 0; padding-top:.7em; }
+#registration-report-content .report-meta { color:#8e8e93; margin:0 0 .7em; }
+#registration-report-content .report-totals { border-block-start:2px solid #0a84ff80; margin:1em 0 0; padding-top:.7em; }
 #registration-report-content table { width:100%; table-layout:fixed; border-collapse:collapse; overflow-wrap:anywhere; }
 #registration-report-content th,#registration-report-content td {
-  vertical-align:top; padding:.42em .46em; border-bottom:1px solid #c8d2df; text-align:start; font:inherit; color:inherit;
+  vertical-align:top; padding:.42em .46em; border-bottom:1px solid #8e8e93; text-align:start; font:inherit; color:inherit;
 }
-#registration-report-content th { font-weight:650; }
-#registration-report-content thead th { border-bottom-color:#526981; }
+#registration-report-content th { font-weight:600; }
+#registration-report-content thead th { border-bottom-color:#48484a; }
 #registration-report-content ul { margin:0; padding-inline-start:1.25em; }
 #registration-report-content .report-check-in th:first-child { width:31%; }
 #registration-report-content .report-check-in th:nth-child(2) { width:26%; }

@@ -9,9 +9,9 @@
   justify-content: space-between;
   gap: 18px;
   padding: clamp(16px, 3vw, 26px);
-  border: 1px solid #467b7e;
+  border: 1px solid #48484a;
   border-radius: 20px;
-  background: radial-gradient(ellipse at top right, #285b66, transparent 80%), #123340;
+  background:var(--card);
 }
 .agenda-hero h2, .agenda-hero p, .agenda-status { margin: 0; }
 .agenda-hero h2 { margin-block: 5px; overflow-wrap: anywhere; }
@@ -31,7 +31,7 @@
 }
 .agenda-timeline > .agenda-active { background: var(--teal2); border-radius: 10px; }
 .agenda-time { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
-.agenda-time time { color: var(--blue); font-weight: 750; }
+.agenda-time time { color: var(--blue); font-weight:700; }
 .agenda-section h3 { margin: 0 0 4px; font-size: 1rem; overflow-wrap: anywhere; }
 .agenda-section p { margin-bottom: 0; overflow-wrap: anywhere; }
 .agenda-section .pill { margin-right: 4px; }

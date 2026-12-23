@@ -81,10 +81,12 @@ EM.operations = (() => {
       details.querySelector('[data-disarm-device]').onclick=()=>update({action:'disarm'});
     }
     function readiness(f, checks, expanded) {
-      return '<div class="operations-facts"><p><strong>'+f.checked_in+' / '+f.participants+
-        '</strong> checked in · '+f.capacity+' places</p><p><strong>'+f.participant_access_used+' / '+f.participant_passwords+
-        '</strong> issued participant passwords used</p><p>Judge stations without an assignment: <strong>'+
-        esc(f.missing_judge_stations.join(', ') || 'none')+'</strong></p></div>'+
+      const pct=(a,b)=>b?Math.max(0,Math.min(100,Math.round(100*a/b))):0;
+      const stat=(label,value,of,bar,color)=>'<div class="ui-stat"><span>'+label+'</span><b>'+value+' <small>'+of+'</small></b><div class="ui-bar"><i style="width:'+bar+'%;--bar:'+color+'"></i></div></div>';
+      const missing=f.missing_judge_stations;
+      return '<div class="operations-facts ui-stats">'+stat('Checked in',f.checked_in,'/ '+f.participants+' · '+f.capacity+' places',pct(f.checked_in,f.participants),'var(--teal)')+
+        stat('Participant passwords used',f.participant_access_used,'/ '+f.participant_passwords+' issued',pct(f.participant_access_used,f.participant_passwords),'#0a84ff')+
+        '<div class="ui-stat"><span>Judge stations without an assignment</span><b>'+(missing.length?'<span class="ui-pill warn">'+esc(missing.join(', '))+'</span>':'<span class="ui-pill ok">none</span>')+'</b></div></div>'+
         (f.schedule_warnings.length?'<p class="operations-alert">Agenda has timing warnings. Review them before changing section.</p>':'')+
         '<details class="operations-guidance" data-venue'+(expanded?' open':'')+'><summary>Venue checklist</summary>'+
         Object.entries(checks).map(([key,c])=>'<label class="operations-check"><input type="checkbox" data-check="'+key+'" '+
