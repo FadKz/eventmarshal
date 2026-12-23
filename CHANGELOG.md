@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Desk tools, the quiz and audience question desks, Judging Operations and the judge
+  scorecard follow the same visual layer: borderless groups with rows on the secondary
+  fill, iOS segmented controls for section switchers, a green "Current cue" pill and a
+  blue current row in Run of show, one blue tint for primary buttons, and round
+  checkmarks with quieter cards for scoring criteria.
 - The web app follows Apple's Human Interface Guidelines in its dark appearance: system
   colors (black grouped background, #1c1c1e groups, one blue tint for everything you can
   press, green, orange and red only for status), the system font with the HIG type ramp,

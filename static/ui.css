@@ -139,3 +139,67 @@
 .role-action-grid button:not(:has(.role-action-text)) > * { grid-column: 1; }
 .role-metrics > div { border-radius: 12px; padding: 12px 16px; }
 .role-metrics b { font-size: 1.5rem; }
+
+/* Pass 2: desk tools, quiz, audience questions, judging operations and the judge scorecard.
+   Groups are borderless; nested rows sit on the secondary fill; colored stripes become pills. */
+.quiz-desk-head, .quiz-panel, .quiz-receipt, .quiz-standby, .judging-board-head,
+.judge-wrap-section, .audience-desk-toolbar, .final-panel, .receipt-item { border: 0 !important; }
+.quiz-question, .quiz-invite, .quiz-editor, .quiz-bank-row, .quiz-kpis div, .quiz-release-item, .quiz-award,
+.quiz-response-card, .quiz-retime-preview, .quiz-sheet .quiz-history li { border: 0 !important; background: var(--fill) !important; }
+.quiz-choice { border-color: transparent !important; background: var(--fill); }
+.quiz-desk .quiz-status-pill, .quiz-console-status span, .quiz-position, .quiz-point-value { border: 0 !important; font-weight: 600; }
+.quiz-desk .quiz-status-pill[data-tone=good] { background: var(--teal2); color: var(--teal); }
+.quiz-desk .quiz-status-pill[data-tone=warm] { background: var(--warn2); color: var(--warn); }
+[data-workspace="organizer"] :is(.quiz-desk-head, .audience-desk-toolbar) { border-top: 0 !important; }
+[data-workspace="organizer"] :is(.quiz-focus-card, .audience-card[data-pack-stage="live"]) { border-left: 0 !important; box-shadow: none; }
+.quiz-desk-head .event-kicker, .quiz-desk-head p:first-child { color: #8e8e93 !important; font-size: .8125rem; }
+
+/* Segmented controls: quiz desk sections, audience filters, desk sub-sections and final steps. */
+.quiz-desk-tabs, .ops-subnav, .audience-desk-filter {
+  display: flex !important; flex-wrap: nowrap; gap: 2px; padding: 2px; margin: 0 0 14px;
+  background: #7676803d; border: 0 !important; border-radius: 10px; overflow-x: auto; width: fit-content; max-width: 100%;
+}
+.quiz-desk-tabs > *, .ops-subnav > *, .audience-desk-filter > * {
+  flex: 1 0 auto; min-height: 32px !important; padding: 4px 16px !important; border: 0 !important; border-radius: 8px !important;
+  background: transparent !important; color: var(--ink) !important; font-size: .875rem; font-weight: 500; box-shadow: none !important;
+}
+.quiz-desk-tabs [aria-selected=true], .ops-subnav [aria-pressed=true], .ops-subnav .on, .audience-desk-filter [aria-pressed=true],
+[data-workspace="organizer"] .quiz-desk-tabs button[aria-selected="true"], [data-workspace="organizer"] .audience-desk-filter button[aria-pressed="true"],
+[data-workspace="organizer"] .ops-subnav button[aria-pressed="true"] {
+  background: #636366 !important; color: #fff !important; font-weight: 600; box-shadow: 0 3px 8px #0000001f !important;
+}
+.final-flow li { border: 0; background: var(--fill); border-radius: 980px; padding: 5px 12px; }
+.final-flow li[aria-current=step] { background: var(--accent-fill); color: #fff; }
+
+/* Run of show: the current cue reads like the On air row of the mockup. */
+.ops-cue-now, [data-workspace="organizer"] .ops-cue-now { background: var(--fill) !important; }
+.ops-cue-now .ops-eyebrow { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 980px; background: var(--teal2); color: var(--teal) !important; font-size: .8125rem !important; }
+.ops-cue-now .ops-eyebrow::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+[data-workspace="organizer"] .ops-programme .card.on { background: var(--accent-fill) !important; color: #fff; border-color: transparent; }
+[data-workspace="organizer"] .ops-programme .card.on * { color: inherit; }
+[data-workspace="organizer"] .ops-compose-card { border-top: 0 !important; }
+[data-workspace="organizer"] .ops-compose-card header h2 { color: var(--ink); }
+[data-workspace="organizer"] .ops-compose-card header h2::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--channel); margin-right: 8px; vertical-align: middle; }
+.ops-message-status { background: var(--fill); }
+
+/* Judging operations: station cards with a status stripe drawn as a top pill bar. */
+.judging-station.card { border: 0; }
+.desk-workspace .st { box-shadow: inset 0 3px 0 #3a3a3c; }
+.judging-receipt-total strong { color: var(--ink); }
+.judging-clock-tools > div { border: 0; box-shadow: 0 12px 32px #00000080; }
+
+/* Judge scorecard (phone first). */
+.cardx { border-radius: var(--radius-sheet); padding: 16px; }
+.stephead h2 { font-size: 1.375rem; }
+#steps { gap: 2px; padding: 2px; background: #7676803d; border-radius: 12px; }
+#steps button { border: 0 !important; background: transparent; border-radius: 10px; color: var(--mut); font-weight: 600; }
+#steps button.now:not(.sel) { color: var(--blue); }
+.tick { border: 1.5px solid transparent !important; background: var(--card); border-radius: 14px; min-height: 64px; }
+.tick .box { border-radius: 50%; width: 28px; height: 28px; border-color: #636366; }
+.tick .lab { font-size: 1rem; font-weight: 500; }
+.tick.on { border-color: transparent !important; background: var(--card); }
+.tick.on .lab { color: var(--ink); }
+.tick.sug:not(.on) { border: 1.5px dashed var(--blue) !important; }
+.row2, .wcard { border-color: transparent !important; }
+.wcard.todo { background: var(--warn2); }
+[data-workspace="organizer"] .ops-compose-card .btn:not(.ghost) { background: var(--accent-fill) !important; color: #fff !important; }
