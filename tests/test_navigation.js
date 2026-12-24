@@ -82,6 +82,7 @@ async function withPage(url, identity, verify, {mode = 'rehearsal', child = fals
   await withPage('/home', role('home',{dashboard:'home',dashboards:assigned,account_id:'alex',account_revision:2}), ({doc,find,calls})=>{
     assert.deepEqual([...doc.querySelectorAll('#home-dashboards a')].map(a=>a.getAttribute('href')),['/judge/3','/registration']);
     assert.match(doc.getElementById('home-title').textContent,/Welcome, Example identity/);
+    assert.equal(doc.querySelectorAll('#home-dashboards a > .nav-tile svg').length,2);
     assert.equal(find('.eventmarshal-nav-brand a').getAttribute('aria-current'),'page');
     assert.equal(calls.find(call=>call.pathname==='/api/access/me').options.headers['X-Dashboard'],'home');
   },{file:'home.html'});

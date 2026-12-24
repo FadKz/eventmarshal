@@ -35,6 +35,23 @@ async function test(name,run){try{await run();console.log('PASS '+name);}catch(e
     const page=await load('index.html',{identity:{authenticated:false,context:'anonymous'}});
     try {assert.equal(page.$('signin').querySelector('select'),null);assert.equal(page.dom.window.document.querySelectorAll('input[type="password"]').length,1);assert(!page.$('pin'));}finally{page.close();}
   });
+  await test('sign-in names the event, skips sample details and can show the password',async()=>{
+    const signup=event=>url=>url==='/api/access/signup'?{data:event}:null;
+    let page=await load('index.html',{identity:{authenticated:false,context:'anonymous'},override:signup({event:'Harbour Makers Day',date:'14 March',venue:'Sample venue'})});
+    try{
+      assert.equal(page.$('event-title').textContent,'Harbour Makers Day');assert.equal(page.$('event-when').textContent,'14 March');
+      page.$('password-show').click();assert.equal(page.$('password').type,'text');page.$('password-show').click();assert.equal(page.$('password').type,'password');
+    }finally{page.close();}
+    page=await load('index.html',{identity:{authenticated:false,context:'anonymous'},override:signup({event:'EventMarshal',date:'Sample date'})});
+    try{assert.equal(page.$('event-title').textContent,'Welcome to the event');assert(page.$('event-when').hidden);}finally{page.close();}
+  });
+  await test('a welcome link that cannot be opened offers sign-in',async()=>{
+    const script=fs.readFileSync(path.join(root,'static/welcome.js'),'utf8');
+    for(const [status,title] of [[410,'This link does not work'],[429,'Welcome']]){
+      const page=await load('welcome.html',{url:'/welcome#invite='+'a'.repeat(43),override:url=>url==='/api/access/invite/peek'?{status,data:{error:'Ask for a new one.'}}:null});
+      try{page.eval(script);await sleep();assert.equal(page.$('welcome-title').textContent,title);assert.equal(page.$('welcome-error').textContent,'Ask for a new one.');assert(!page.$('welcome-signin').hidden);assert(page.$('welcome-invite').hidden);}finally{page.close();}
+    }
+  });
   await test('login sends the exact password without selecting a dashboard',async()=>{
     const page=await load('index.html',{identity:{authenticated:false,context:'anonymous'},override:(url)=>url==='/api/access/login'?{data:{next:'/home'},context:'admin-login'}:null});
     try{page.$('password').value=' Exact Password ';page.$('signin').requestSubmit();await sleep();const call=page.calls.find(call=>call.url==='/api/access/login');assert.deepEqual(JSON.parse(call.opts.body),{password:' Exact Password '});assert.equal(call.opts.headers['X-Profile-Token'],undefined);assert.equal(call.opts.headers['X-Dashboard'],undefined);assert.equal(page.calls.find(call=>call.url==='/api/access/me').opts.headers['X-Dashboard'],'home');assert.equal(page.$('password').value,'');}finally{page.close();}
