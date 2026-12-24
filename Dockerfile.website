@@ -2,6 +2,7 @@ FROM nginx:1.31.8-alpine@sha256:fed7e14be83cbd2661a75cdc5b872d936cf155d46c327084
 COPY website/index.html /usr/share/nginx/html/index.html
 COPY website/styles.css /usr/share/nginx/html/styles.css
 COPY website/responsive.css /usr/share/nginx/html/responsive.css
+COPY website/screens/ /usr/share/nginx/html/screens/
 COPY brand/logo-mark.svg /usr/share/nginx/html/logo-mark.svg
 COPY brand/social-card.png /usr/share/nginx/html/social-card.png
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
