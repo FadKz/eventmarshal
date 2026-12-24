@@ -8,7 +8,7 @@
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/>
-<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
+<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/><link href="/static/event-basics.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
 <body class="role-home-page">
 <main class="login" hidden="" id="login">
 <h1>Event Admin</h1>
@@ -61,12 +61,14 @@
 <script src="/static/assistant.js"></script>
 <script src="/static/accounts.js"></script>
 <script src="/static/agenda.js"></script>
+<script src="/static/event-basics.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const get = path => EM.api(path, null, EM.staff.token);
 const post = (path, body = {}) => EM.api(path, {body}, EM.staff.token);
 const TABS = {
   overview: ['Today', 'Check event readiness and open the tools you need.'],
+  event: ['Event basics', 'Name, dates, venue, event type and the modules this event uses.'],
   people: ['People & access', 'Manage role assignments, the team roster and passwords.'],
   profiles: ['View as a person', 'Preview an interface or help someone using their assigned access.'],
   agenda: ['Agenda', 'Plan sections, schedule breaks and review timing changes before publishing.'],
@@ -118,7 +120,7 @@ async function canChangeProfile() {
   if (EM.agenda?.unresolved) { setStatus('Check the agenda update outcome before changing profiles.', true); return false; }
   if (issuing || notificationBusy || issueMailBusy || EM.accounts?.busy || EM.agenda?.busy) { setStatus('Wait for the current request to finish.', true); return false; }
   if ($('issue-dialog').open && !confirm('Close the password window and change profile?')) return false;
-  if ((contentDirty || staffDirty || RDIRTY || EM.accounts?.dirty || EM.agenda?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
+  if ((contentDirty || staffDirty || RDIRTY || EM.accounts?.dirty || EM.agenda?.dirty || EM.eventBasics?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
   return true;
 }
 
@@ -216,7 +218,8 @@ async function select(key, focus) {
     return;
   }
   if (tab === 'agenda' && !moving && EM.agenda?.dirty) return;
-  if (moving && (staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || EM.accounts?.dirty || EM.agenda?.dirty)) {
+  if (tab === 'event' && moving && EM.eventBasics?.busy) { setStatus('Wait for the event details to save.', true); return; }
+  if (moving && ((tab === 'event' && EM.eventBasics?.dirty) || staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || EM.accounts?.dirty || EM.agenda?.dirty)) {
     if (!confirm('Discard unsaved changes?')) {
       if (!focus) history.replaceState(null, '', '#' + (tab === 'people' ? people : tab));
       return;
@@ -225,6 +228,7 @@ async function select(key, focus) {
     else { ROWS = null; RDIRTY = false; }
   }
   if (tab === 'agenda') EM.agenda?.unmount();
+  if (tab === 'event') EM.eventBasics?.unmount();
   staffDirty = false;
   tab = nextTab;
   people = nextPeople;
@@ -247,9 +251,17 @@ async function select(key, focus) {
     if (EM.staff.hosted) post('/api/activity', {action: 'navigation', page: '/admin', section: tab === 'people' ? people : tab}).catch(() => {});
   }
   try {
-    await ({overview: vOverview, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, system: vSystem,
+    await ({overview: vOverview, event: vEvent, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, system: vSystem,
       people: {accounts: vAccounts, credentials: vCredentials, roster: vRoster, access: vAccess}[people]})[tab]();
   } catch (error) { fail(error, generation); }
+}
+
+function vEvent() {
+  if (EM.profile.identity?.impersonation) {
+    $('main').textContent = 'Return to your Admin profile to change the event.';
+    return;
+  }
+  return EM.eventBasics.mount($('main'), {get, post, onSaved: () => { EM.nav?.render?.(); }});
 }
 
 function vAgenda() {
@@ -280,9 +292,9 @@ async function vOverview() {
   const operationsHost=$('operations-home');
   $('main').innerHTML =
     '<section class="role-hero"><p class="role-kicker">Admin · Event readiness</p><h2>Set the team up for a great day</h2><p>Manage people, access, content and event settings.</p>' + (EM.staff.hosted ? '<button type="button" class="btn" data-jump="profiles">Preview a dashboard or help someone</button>' : '') + '</section>' +
-    '<section class="role-action-grid" aria-label="Admin actions">'+[[EM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords','people'],['agenda','Agenda','Edit the schedule and plan breaks','agenda'],['content','Event content','Keep judging materials and presentation content up to date','content'],['system','Event settings','Capacity, teams and rehearsal controls','system'],['reports','Reports & backup','Review results and save event records','reports']].map(([key,title,detail,tile])=>'<button type="button" data-jump="'+key+'"><span class="nav-tile" aria-hidden="true" style="--tile:'+EM.navTiles[tile][1]+'">'+EM.iconSvg(EM.navTiles[tile][0],17)+'</span><span class="role-action-text"><strong>'+title+'</strong><span>'+detail+'</span></span></button>').join('')+'</section>' +
+    '<section class="role-action-grid" aria-label="Admin actions">'+[['event','Event basics','Name, dates, venue, event type and modules','event'],[EM.staff.hosted?'accounts':'roster','People & access','Manage role assignments, the roster and passwords','people'],['agenda','Agenda','Edit the schedule and plan breaks','agenda'],['content','Event content','Keep judging materials and presentation content up to date','content'],['system','Event settings','Capacity, teams and rehearsal controls','system'],['reports','Reports & backup','Review results and save event records','reports']].map(([key,title,detail,tile])=>'<button type="button" data-jump="'+key+'"><span class="nav-tile" aria-hidden="true" style="--tile:'+EM.navTiles[tile][1]+'">'+EM.iconSvg(EM.navTiles[tile][0],17)+'</span><span class="role-action-text"><strong>'+title+'</strong><span>'+detail+'</span></span></button>').join('')+'</section>' +
     readiness(workspace.summary) +
-    metrics([['Round sheets', workspace.summary.round_sheets], ['Current assignments submitted', complete + ' / ' + DS.stations.filter(s => s.pair).length], ['Calibration sheets', DS.counts.calib]]);
+    (DS.modules?.judging === false ? '' : metrics([['Round sheets', workspace.summary.round_sheets], ['Current assignments submitted', complete + ' / ' + DS.stations.filter(s => s.pair).length], ['Calibration sheets', DS.counts.calib]]));
   if(operationsHost)$('main').append(operationsHost);else $('main').insertAdjacentHTML('beforeend','<div id="operations-home"></div>');
   EM.operations?.mount($('operations-home'));
   $('overview-refresh').onclick = async e => {
@@ -294,7 +306,9 @@ async function vOverview() {
 }
 
 function readiness(summary) {
+  const judging = DS.modules?.judging !== false;
   const checks = [
+    ['Event basics', 'Name, dates, venue, event type and modules', null, '<button class="btn ghost sm" data-jump="event">Edit event basics</button>'],
     ['Team roster', 'Registered teams ' + summary.registered_pairs + ' / ' + summary.expected_pairs + ' · Named participants ' + summary.participants + ' / ' + summary.expected_participants,
       summary.registered_pairs >= summary.expected_pairs && summary.participants >= summary.expected_participants,
       '<button class="btn ghost sm" data-jump="roster">Edit team roster</button>']
@@ -302,15 +316,15 @@ function readiness(summary) {
   if (EM.staff.hosted) checks.push(
     ['Passwords', summary.issued_participants + ' / ' + summary.participants + ' participant passwords issued', summary.participants > 0 && summary.issued_participants >= summary.participants,
       '<button class="btn ghost sm" data-jump="credentials">Manage passwords</button>'],
-    ['Judge access', summary.judge_sessions + ' / ' + summary.expected_judges + ' stations signed in',
-      summary.judge_sessions >= summary.expected_judges, '<button class="btn ghost sm" data-jump="access">Manage Staff passwords</button>']
+    ...(judging ? [['Judge access', summary.judge_sessions + ' / ' + summary.expected_judges + ' stations signed in',
+      summary.judge_sessions >= summary.expected_judges, '<button class="btn ghost sm" data-jump="access">Manage Staff passwords</button>']] : [])
   );
   if (EM.staff.hosted) checks.push(['Preview and Support', 'Choose a dashboard to preview or help someone with their role.', null, '<button class="btn alt sm" data-jump="profiles">View as a person</button>']);
-  if (!EM.staff.hosted || EM.nav.dashboards(EM.profile.identity).some(view=>view.role==='scoring')) {
+  if (judging && (!EM.staff.hosted || EM.nav.dashboards(EM.profile.identity).some(view=>view.role==='scoring'))) {
     checks.push(['Run judging', DS.mode === 'self' ? 'Judge-paced sessions' : 'Shared Desk clock', null, '<a class="btn alt sm" href="' + (EM.staff.hosted?'/scoring':'/desk') + '">Open Scoring Desk</a>']);
   }
   const optional = [
-    ['Audience display', DS.public === 'live' ? 'Scores visible' : 'Scores hidden', null, '<a class="btn ghost sm" href="/live" target="_blank" rel="noopener">Open Live View</a>'],
+    ['Audience display', !judging ? 'Room screen' : DS.public === 'live' ? 'Scores visible' : 'Scores hidden', null, '<a class="btn ghost sm" href="/live" target="_blank" rel="noopener">Open Live View</a>'],
     ['Event backup', 'Manual download', null, '<button class="btn ghost sm" data-export="backup">Download backup</button>']
   ];
   const listItems = rows => rows.map(([label, value, ready, action]) => '<li><div class="readiness-item row"><div class="grow"><strong>' + EM.esc(label) +

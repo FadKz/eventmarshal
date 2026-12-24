@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- The participant app's tabs are now Today, Agenda, My event and More. My event holds
+  the cards for what this event uses: My pitch and Customer nominations when Judging
+  is on, My results when Judging or the quiz is on, and Guides & references. More
+  holds Messages and Updates & notifications. With Judging off, Today leaves out the
+  station, round and customer brief.
+- Admin has an Event basics section: event name, dates, venue, time zone, event type
+  (Pitch competition or General event) and the Judging, Quiz and Audience engagement
+  switches, with the reason a switch is locked and the agenda items that would need
+  another scene. Admin Today starts with Event basics and leaves out judge access,
+  scoring and round sheets when Judging is off.
 - Events now have an event record: name, start and end dates, venue, time zone, a
   template (Pitch competition or General event) and three module switches: Judging,
   Quiz and Audience engagement. Admins read and save it at `/api/admin/event`; agents

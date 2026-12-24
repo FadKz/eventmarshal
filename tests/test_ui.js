@@ -25,7 +25,7 @@ async function hosted(method, pathname, body, jar, extra = {}) {
 async function load(file, urlPath, tokens, jar, fetchOverride) {
   const response = await (jar ? hosted('GET', urlPath, undefined, jar) : bridge('GET', urlPath));
   let html = Buffer.from(response.bytes, 'base64').toString('utf8');
-  html = html.replace(/<script src="\/static\/(common\.js|passkeys\.js|accounts\.js|agenda\.js|participant-workspace\.js)"><\/script>/g,
+  html = html.replace(/<script src="\/static\/(common\.js|passkeys\.js|accounts\.js|agenda\.js|event-basics\.js|participant-workspace\.js)"><\/script>/g,
     (_, script) => '<script>' + fs.readFileSync(path.join(ROOT, 'static', script), 'utf8') + '</script>');
   if (urlPath === '/organizer') html = html.replace(/<script src="\/static\/(event-operations\.js|participant-desk\.js)"><\/script>/g,
     (_, script) => '<script>' + fs.readFileSync(path.join(ROOT, 'static', script), 'utf8') + '</script>');
@@ -110,15 +110,18 @@ async function checkHostedStaff(info) {
   check('hosted Admin signs in through the access cookie', adminLogin.code === 200 && adminLogin.body.role === 'admin' && !adminLogin.body.token);
   await hosted('POST', '/api/desk/roster', {rows: [{pair: 1, partner: 'Example Company', p1: 'Alex Example', p2: 'Sam Example'}]}, adminJar);
   const admin = await load('admin.html', '/admin', {}, adminJar);
-  check('hosted Admin exposes the management sidebar', await until(() => $$(admin, '#nav button').map(b => b.dataset.t).join(',') === 'overview,people,profiles,agenda,content,reports,notifications,activity,system'));
+  check('hosted Admin exposes the management sidebar', await until(() => $$(admin, '#nav button').map(b => b.dataset.t).join(',') === 'overview,event,people,profiles,agenda,content,reports,notifications,activity,system'));
   check('Admin starts with roster, passwords, Judge access, Preview and Scoring in sequence', await until(() => $(admin, '.setup-list')) &&
-    $$(admin, '.setup-list [data-jump], .setup-list a[href="/scoring"]').map(el => el.dataset.jump || 'scoring').join(',') === 'roster,credentials,access,profiles,scoring');
+    $$(admin, '.setup-list [data-jump], .setup-list a[href="/scoring"]').map(el => el.dataset.jump || 'scoring').join(',') === 'event,roster,credentials,access,profiles,scoring');
   await checkRoleHelp(admin, '#admin-help', 'How to set up the event');
   const deskAsAdmin = await load('desk.html', '/scoring', {}, adminJar);
   await until(() => !$(deskAsAdmin, '#app').hidden);
   await checkRoleHelp(deskAsAdmin, '#desk-help', 'How to run Judging Operations');
   await deskAsAdmin.window.close();
   snap(admin, 'admin-overview');
+  click(admin, '#nav [data-t="event"]');
+  check('Event basics offers both templates and the three modules', await until(() => $$(admin, '#event-basics [name="type"]').length === 2 &&
+    $$(admin, '#event-basics [name="module"]').map(input => input.value).join(',') === 'judging,quiz,engagement'));
   click(admin, '#nav [data-t="people"]');
   await until(() => !!$(admin, '#main [data-account-index]'));
   click(admin, '#people-nav [data-person="credentials"]');
@@ -164,6 +167,12 @@ async function checkHostedStaff(info) {
   check('Participant assignment and PDFs precede the pitch breakdown', /Team\s*1/.test($(participant, '#assignment-heading').textContent) &&
     /Station\s*1/.test($(participant, '#facts').textContent) &&
     Boolean($(participant, '#materials-title').compareDocumentPosition($(participant, '#steps-title')) & participant.window.Node.DOCUMENT_POSITION_FOLLOWING));
+  check('Participant tabs are Today, Agenda, My event and More', await until(() => !$(participant, '#team-navigation').hidden) &&
+    $$(participant, '#team-navigation [data-panel]').map(button => button.dataset.panel).join(',') === 'today,agenda,myevent,more');
+  click(participant, '#team-navigation [data-panel="myevent"]');
+  check('My event shows the pitch card while Judging is on', await until(() => !$(participant, '[data-team-panel="myevent"]').hidden) &&
+    !$(participant, '#my-event-cards [data-open-panel="pitch"]').hidden);
+  click(participant, '#team-navigation [data-panel="today"]');
   await checkRoleHelp(participant, '#participant-help', 'How to prepare for your pitch');
   await participant.window.close();
   await closeIssue();

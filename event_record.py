@@ -186,7 +186,8 @@ def describe(s):
             'modules': [{'id': name, 'label': MODULE_LABELS[name], 'enabled': record['modules'][name],
                          'locked': lock_reason(s, name) if record['modules'][name] else ''}
                         for name in MODULES],
-            'agenda_conflicts': agenda_conflicts(s, record['modules'])}
+            # Items that would need another scene if Judging were (or stays) off.
+            'agenda_conflicts': agenda_conflicts(s, {'judging': False})}
 
 
 def _text(value, label, limit, required=False):

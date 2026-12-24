@@ -43,7 +43,7 @@
 <span id="last-updated"></span>
 <button class="btn ghost" hidden="" id="retry-updates" type="button">Retry updates</button>
 </div>
-<nav aria-label="Participant sections" class="participant-tabs" hidden="" id="team-navigation"><button aria-pressed="true" data-panel="today" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>Today</span></button><button aria-pressed="false" data-panel="pitch" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><path d="M4 4h12v16H4zM8 8h4M8 12h4M19 5v14"></path></svg><span>My Pitch</span></button><button aria-pressed="false" data-panel="results" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><path d="M4 20V13h4v7M10 20V4h4v16M16 20V9h4v11"></path></svg><span>Results</span></button><button aria-pressed="false" data-panel="more" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg><span>More</span></button></nav>
+<nav aria-label="Participant sections" class="participant-tabs" hidden="" id="team-navigation"><button aria-pressed="true" data-panel="today" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>Today</span></button><button aria-pressed="false" data-panel="agenda" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4M8 3v4M3 10h18"></path></svg><span>Agenda</span></button><button aria-pressed="false" data-panel="myevent" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg><span>My event</span></button><button aria-pressed="false" data-panel="more" type="button"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewbox="0 0 24 24"><circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle></svg><span>More</span></button></nav>
 <div class="participant-message-bar"><button class="btn ghost" type="button" id="participant-messages-button" aria-haspopup="dialog">Messages</button></div>
 <div id="participant-message-stash" hidden><div id="event-quiz-player"></div><div id="audience-questions-player" hidden></div></div>
 <dialog class="participant-message-sheet" id="participant-message-sheet" aria-labelledby="participant-message-title">
@@ -107,14 +107,14 @@
 <ol class="timeline-items" id="agenda-current"></ol>
 </section>
 </div>
-<div data-team-panel="agenda" hidden=""><button class="participant-back" data-open-panel="more" type="button">‹ All event tools</button>
+<div data-team-panel="agenda" hidden="">
 <section aria-labelledby="full-agenda-title" class="card event-section participant-timeline">
 <div class="participant-card-heading"><h2 id="full-agenda-title">Today’s agenda</h2><span class="small mut">event time</span></div>
 <p>Times are planned. The Desk marks what is happening now.</p>
 <ol class="timeline-items timeline-full" id="agenda"></ol>
 </section>
 </div>
-<div data-team-panel="pitch" hidden="">
+<div data-team-panel="pitch" hidden=""><button class="participant-back" data-open-panel="myevent" type="button">‹ My event</button>
 <section aria-label="Pitch Mode" class="card event-section" hidden="" id="pitch-focus">
 <div class="participant-focus-head"><div><p class="event-kicker">Pitch Mode</p><h2 id="focus-phase">Waiting for the judge</h2></div><p id="focus-clock">–:––</p></div>
 <p id="focus-status" role="status"></p>
@@ -140,7 +140,7 @@
 <div class="participant-step-controls"><button class="btn ghost" id="previous-pitch-step" type="button">‹ Previous</button><button class="btn ghost" id="next-pitch-step" type="button">Next step ›</button></div><div class="participant-mode-switch"><button aria-pressed="false" class="btn ghost" id="toggle-pitch-focus" type="button">Open Pitch Mode</button></div>
 </section>
 </div>
-<div data-team-panel="results">
+<div data-team-panel="results" hidden=""><button class="participant-back" data-open-panel="myevent" type="button">‹ My event</button>
 <section aria-labelledby="preliminary-title" class="card event-section" hidden="" id="private-preliminary">
 <h2 id="preliminary-title">Preliminary score and feedback</h2>
 <div id="private-preliminary-body"></div>
@@ -152,7 +152,7 @@
 <div id="event-quiz-results"></div>
 <div id="audience-question-results"></div>
 </div>
-<div data-team-panel="resources"><button class="participant-back" data-open-panel="more" type="button">‹ All event tools</button>
+<div data-team-panel="resources" hidden=""><button class="participant-back" data-open-panel="myevent" type="button">‹ My event</button>
 <section aria-labelledby="materials-title" class="card event-section participant-materials">
 <h2 id="materials-title">Your customer brief</h2>
 <p id="scenario-title"></p><p id="scenario-summary"></p>
@@ -196,8 +196,8 @@
 </aside>
 </div>
 </div>
-<p class="participant-support">Need a hand? Ask a coach or visit the event desk.</p>
-<div data-team-panel="more" hidden=""><section aria-label="Event tools" class="participant-more-menu"><button data-open-panel="agenda" type="button"><span>01</span><strong>Agenda<small>Follow the programme and session details</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="resources" type="button"><span>02</span><strong>Guides &amp; references<small>Your scenario, pitch tips and reading</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="nominations" type="button"><span>03</span><strong>Customer nominations<small>Three companies, one team submission</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="updates" type="button"><span>04</span><strong>Updates &amp; notifications<small>Desk news and notification settings</small></strong><b aria-hidden="true">›</b></button></section><details class="card event-section event-disclosure participant-quickstart" id="quickstart">
+<p class="participant-support">Need a hand? Visit the event desk.</p>
+<div data-team-panel="myevent" hidden=""><section aria-label="My event" class="participant-more-menu" id="my-event-cards"><button data-open-panel="pitch" type="button" data-module="judging"><strong>My pitch<small>Your scenario, speaking cues and Pitch Mode</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="results" type="button" data-module="results"><strong>My results<small>Your private score, feedback and quiz results</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="resources" type="button"><strong>Guides &amp; references<small>Event guides and reading</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="nominations" type="button" data-module="judging"><strong>Customer nominations<small>Three companies, one team submission</small></strong><b aria-hidden="true">›</b></button></section></div><div data-team-panel="more" hidden=""><section aria-label="Event tools" class="participant-more-menu"><button data-open-messages type="button"><strong>Messages<small>Desk messages and replies to your help requests</small></strong><b aria-hidden="true">›</b></button><button data-open-panel="updates" type="button"><strong>Updates &amp; notifications<small>Desk news and notification settings</small></strong><b aria-hidden="true">›</b></button></section><details class="card event-section event-disclosure participant-quickstart" data-module="judging" id="quickstart">
 <summary>Start here · No preparation needed</summary>
 <p>A judge plays your customer. Your team asks about their needs, explains how solution device and implementation partner can help, and agrees a next step.</p>
 <ol class="participant-day-guide">
@@ -207,7 +207,7 @@
 <li><strong>Review and nominate.</strong> Look for your private feedback in Results. Three finalists pitch their original scenario again in 8 minutes. Before you leave, nominate three companies as a team.</li>
 </ol>
 <button class="btn ghost sm" data-open-panel="resources" type="button">Open your customer brief</button>
-</details></div><div data-team-panel="nominations" hidden=""><button class="participant-back" data-open-panel="more" type="button">‹ All event tools</button><p class="participant-empty" id="nomination-availability">Customer nominations open when the Desk releases them. Choose three companies together and explain why you would pitch to each.</p><section class="card event-section" hidden="" id="team-nomination">
+</details></div><div data-team-panel="nominations" hidden=""><button class="participant-back" data-open-panel="myevent" type="button">‹ My event</button><p class="participant-empty" id="nomination-availability">Customer nominations open when the Desk releases them. Choose three companies together and explain why you would pitch to each.</p><section class="card event-section" hidden="" id="team-nomination">
 <p class="event-kicker">Before you leave</p><h2>Nominate three customers</h2>
 <p>Enter a company name and tell us in your own words who the customer is and why you’d pitch to them. Your team and event organizers can see your submission.</p>
 <form id="team-nomination-form">
@@ -216,7 +216,7 @@
 <p id="nomination-status" role="status"></p>
 <button class="btn ghost" hidden="" id="nomination-reload" type="button">Load your team’s saved version</button>
 </form>
-</section></div><div data-team-panel="updates" hidden=""><button class="participant-back" data-open-panel="more" type="button">‹ All event tools</button><section class="card event-section"><h2>Stay in the loop</h2><p>Receive device alerts for new questions and Desk messages. During Rehearsal, use Send test alert to check this device.</p></section><section aria-labelledby="notification-heading" class="card event-section">
+</section></div><div data-team-panel="updates" hidden=""><button class="participant-back" data-open-panel="more" type="button">‹ More</button><section class="card event-section"><h2>Stay in the loop</h2><p>Receive device alerts for new questions and Desk messages. During Rehearsal, use Send test alert to check this device.</p></section><section aria-labelledby="notification-heading" class="card event-section">
 <h2 id="notification-heading">Event notifications</h2>
 <p id="notification-status">Get quiz, results, agenda and Event Desk alerts on this device.</p>
 <button class="btn ghost" hidden="" id="enable-notifications" type="button">Enable notifications</button>
@@ -279,8 +279,10 @@
       setText('assignment-heading', person?.pair ? 'Team ' + person.pair : 'Your assignment is pending');
       setText('today-team', person?.pair ? 'Team ' + person.pair : '');
       $('today-team').hidden = !person?.pair;
-      setText('assignment-note', scenario?.title || person?.scenario?.title || 'Ask the event desk about your assignment.');
-      setHTML('facts', [['Station',person?.station],['Round',person?.round]].filter(([,value])=>value)
+      const judging = guideState?.modules?.judging !== false;
+      // Stations, rounds and customer briefs only exist when the event is judged.
+      setText('assignment-note', judging ? scenario?.title || person?.scenario?.title || 'Ask the event desk about your assignment.' : '');
+      setHTML('facts', (judging ? [['Station',person?.station],['Round',person?.round]] : []).filter(([,value])=>value)
         .map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+esc(value)+'</dd></div>').join(''));
       setHTML('team-members',facts.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join(''));
       setText('scenario-title', scenario?.title || person?.scenario?.title || 'Your customer brief');
@@ -316,7 +318,22 @@
       setHTML('checklist',(guideState.essentials || []).filter(item=>item.title !== 'Before the event').map(detail).join(''));
       setHTML('scoring',(guideState.scoring || []).map(detail).join(''));
       setHTML('reading',reading(guideState.reading || []));
+      applyModules(guideState.modules);
     }
+
+    // Modules the event uses decide which cards My event shows. Results appear
+    // when Judging or the quiz is on. Older servers send no modules: show all.
+    function applyModules(modules) {
+      const on = {judging: modules?.judging !== false, quiz: modules?.quiz !== false, engagement: modules?.engagement !== false};
+      on.results = on.judging || on.quiz;
+      document.body.dataset.modules = Object.keys(on).filter(key => on[key]).join(' ');
+      for (const node of document.querySelectorAll('[data-module]')) node.hidden = !on[node.dataset.module];
+      window.ParticipantWorkspace?.modules?.(on);
+    }
+
+    document.addEventListener('click', event => {
+      if (event.target.closest('[data-open-messages]')) $('participant-messages-button').click();
+    });
 
     function renderTimeline(program) {
       const items = program?.items || guideState?.schedule || [];
