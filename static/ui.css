@@ -216,3 +216,43 @@
 .guest-home-page .role-announcement .role-kicker { grid-column: 2; grid-row: 2; font-size: .8125rem !important; color: #8e8e93 !important; margin: 4px 0 0 !important; }
 .guest-home-page .role-announcement p:not(.role-kicker) { grid-column: 2; grid-row: 1; margin: 0; color: var(--ink); }
 .guest-home-page #now-heading { font-size: clamp(1.625rem, 4vw, 2.125rem); letter-spacing: -.01em; }
+
+/* Pass 4: participant phone (Today, Agenda, My event, More) after the tab regrouping.
+   Menus become one grouped list with colored icon tiles, as in the approved mockup. */
+.participant-page .participant-more-menu { display: block !important; background: var(--card); border-radius: var(--radius-sheet); padding: 2px 0; overflow: hidden; }
+.participant-page .participant-more-menu > :is(button, details, a) { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; border: 0 !important; border-radius: 0 !important; background: transparent; box-shadow: inset 0 -1px 0 #2c2c2e; margin: 0; }
+.participant-page .participant-more-menu > :last-child { box-shadow: none; }
+.participant-page .participant-more-menu strong { font-size: 1rem; font-weight: 500; }
+.participant-page .participant-more-menu small { font-size: .8125rem; color: #8e8e93; margin-top: 2px; }
+.participant-page .participant-more-menu b { color: #636366; font-weight: 400; font-size: 1.3rem; }
+.participant-page .participant-more-menu > button::before { content: ''; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--tile, #8e8e93) var(--glyph) center / 17px no-repeat; }
+.participant-page .participant-more-menu > [hidden] { display: none !important; }
+
+.participant-page .participant-more-menu > [data-open-panel="pitch"] { --tile: #5e5ce6; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l15-6v14L3 13zM7 13v5h3'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="results"] { --tile: #ffd60a; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20V13h4v7M10 20V4h4v16M16 20V9h4v11'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="resources"] { --tile: #ff9f0a; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="nominations"] { --tile: #30d158; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19l1-5.8L3.5 9.2l5.9-.9z'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="updates"] { --tile: #ff375f; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 21h4'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="agenda"] { --tile: #ff453a; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v5M16 3v5'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="myevent"] { --tile: #0a84ff; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="more"] { --tile: #8e8e93; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h.01M12 12h.01M19 12h.01'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-panel="messages"] { --tile: #30b0c7; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H8l-4 4z'/%3E%3C/svg%3E"); }
+.participant-page .participant-more-menu > [data-open-messages] { --tile: #30b0c7; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H8l-4 4z'/%3E%3C/svg%3E"); }
+.participant-page .participant-message-bar .btn { min-height: 34px; padding: 5px 14px; font-size: .9375rem; }
+.participant-page .participant-announcement { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; border-left: 0 !important; box-shadow: none !important; border-radius: 14px; padding: 12px 16px; }
+.participant-page .participant-announcement::before { content: ''; grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 8px; background: #ff9f0a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 11l15-6v14L3 13zM7 13v5h3'/%3E%3C/svg%3E") center / 17px no-repeat; }
+.participant-page .participant-announcement > * { grid-column: 2; }
+.participant-page .participant-announcement h2 { font-size: .8125rem !important; color: #8e8e93; font-weight: 600; margin: 0; }
+.participant-page .participant-announcement .participant-card-heading { order: 2; margin-top: 4px; }
+.participant-page .participant-announcement p { order: 1; margin: 0; font-size: 1rem; }
+.participant-page .participant-announcement { display: grid; }
+.participant-page .participant-announcement time { font-size: .75rem; color: #8e8e93; }
+/* Agenda rows: neutral times and titles, blue only for the current row. */
+.participant-page .timeline-items li { border-inline-start: 0; box-shadow: inset 0 -1px 0 #2c2c2e; }
+.participant-page .timeline-items li:last-child { box-shadow: none; }
+.participant-page .timeline-items time { color: #8e8e93; font-weight: 500; }
+.participant-page .timeline-items :is(summary, .timeline-summary) { color: var(--ink); font-weight: 500; }
+.participant-page .timeline-items li[aria-current] { background: var(--accent-fill); border-radius: 10px; }
+.participant-page .timeline-items li[aria-current] :is(time, span, summary, .timeline-summary) { color: #fff; }
+.participant-page .timeline-items span { color: var(--blue); font-weight: 600; }
+
