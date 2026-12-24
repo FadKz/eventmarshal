@@ -19,7 +19,7 @@
     $('register-status').textContent = '';
     if (data.intro) { $('register-intro').textContent = data.intro; $('register-intro').hidden = false; }
     $('register-questions').innerHTML = (data.fields || []).map(field => '<label class="event-field">' + esc(field.label) +
-      (field.required ? '' : ' (optional)') + '<input data-question="' + esc(field.id) + '" maxlength="200"' + (field.required ? ' required' : '') + '></label>').join('');
+      (field.required ? '' : ' (optional)') + '<input type="text" data-question="' + esc(field.id) + '" maxlength="200"' + (field.required ? ' required' : '') + '></label>').join('');
     if (data.consent) { $('register-consent').textContent = data.consent; $('register-consent-field').hidden = false; $('register-form').elements.consent.required = true; }
     $('register-form').hidden = false;
   }).catch(error => { $('register-status').textContent = error.status === 404 ? 'Registration is not available for this event.' : error.message; });

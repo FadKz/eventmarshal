@@ -20,7 +20,7 @@ EM.signupAdmin = {
         '<label class="field">Introduction (optional)<textarea name="intro" rows="2" maxlength="500">' + esc(s.intro) + '</textarea></label>' +
         '<label class="field">Consent text (optional; people must tick it to register)<textarea name="consent" rows="3" maxlength="1000" placeholder="For example: I agree that the organisers keep my details for this event.">' + esc(s.consent) + '</textarea></label>' +
         '<h3>Questions</h3><p class="small mut">Up to 5 short questions, answered in up to 200 characters. Name, email and organisation are always asked.</p>' +
-        '<div id="signup-fields">' + fields.map((f, i) => '<div class="row" data-field="' + i + '"><input class="grow" maxlength="80" aria-label="Question ' + (i + 1) + '" data-k="label" value="' + esc(f.label) + '" placeholder="Question">' +
+        '<div id="signup-fields">' + fields.map((f, i) => '<div class="row" data-field="' + i + '"><input class="grow" type="text" maxlength="80" aria-label="Question ' + (i + 1) + '" data-k="label" value="' + esc(f.label) + '" placeholder="Question">' +
           '<label><input type="checkbox" data-k="required"' + (f.required ? ' checked' : '') + '> Required</label><button type="button" class="btn ghost sm" data-remove="' + i + '">Remove</button></div>').join('') + '</div>' +
         '<div class="row"><button type="button" class="btn ghost sm" id="signup-add"' + (fields.length >= 5 ? ' disabled' : '') + '>Add a question</button></div>' +
         '<div class="row"><button class="btn" type="submit" id="signup-save">Save registration settings</button><a class="btn ghost" href="/api/admin/signup.csv" download>Download registrations</a></div>' +

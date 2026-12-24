@@ -18,20 +18,20 @@
       <p id="register-intro" hidden></p>
       <form id="register-form" hidden novalidate>
         <label class="event-field" for="register-name">Your name
-          <input id="register-name" name="name" autocomplete="name" maxlength="80" required>
+          <input id="register-name" type="text" name="name" autocomplete="name" maxlength="80" required>
         </label>
         <label class="event-field" for="register-email">Email address
           <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
         </label>
         <label class="event-field" for="register-organisation">Organisation (optional)
-          <input id="register-organisation" name="organisation" autocomplete="organization" maxlength="80">
+          <input id="register-organisation" type="text" name="organisation" autocomplete="organization" maxlength="80">
         </label>
         <div id="register-questions"></div>
         <label class="register-website" aria-hidden="true" style="position:absolute;left:-10000px">Leave this empty
           <input name="website" tabindex="-1" autocomplete="off">
         </label>
-        <label id="register-consent-field" hidden><input type="checkbox" name="consent"> <span id="register-consent"></span></label>
-        <button class="btn" id="register-submit" type="submit">Register</button>
+        <p id="register-consent-field" hidden><label><input type="checkbox" name="consent"> <span id="register-consent"></span></label></p>
+        <p><button class="btn" id="register-submit" type="submit">Register</button></p>
         <p class="small mut">We email you a link to confirm. Your place is saved when you open it.</p>
       </form>
       <p id="register-error" class="event-form-error" role="alert"></p>

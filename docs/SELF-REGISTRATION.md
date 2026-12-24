@@ -1,0 +1,45 @@
+# Self-registration
+
+People can sign themselves up for the event on a public page, `/register`. Admin sets
+it up in **Admin › People & access › Self-registration**.
+
+## What Admin sets
+
+- **Registration is open.** It can be opened only on a hosted event with its address set
+  (`EVENTMARSHAL_PUBLIC_URL`) and mail configured, and while Live data is active.
+  Rehearsal sends no email.
+- **Limit.** The most self-registrations to accept. 0 means no limit beyond the event's
+  places.
+- **Introduction** shown above the form (optional).
+- **Consent text** (optional). People must tick it to register. If Admin changes it,
+  links sent earlier stop working and those people fill in the form again.
+- **Up to five questions** with short text answers, each optional or required. Name,
+  email and organisation are always asked.
+- **Download registrations** gives a CSV of self-registered people and their answers.
+  It leaves out anyone whose place was since given to someone else.
+
+## What the person does
+
+1. They fill in the form. Nothing is created yet. They always see the same answer,
+   "Check your email", whether or not the address is already known.
+2. They get an email with a one-time link that works for 3 days. A known address gets
+   a sign-in email instead of a second place.
+3. They open the link and press **Continue**, as with staff invites. This takes their
+   place on the roster, creates their participant access with their email address, and
+   signs them in. Later they sign in with their email address (code or link).
+
+## Places
+
+- With Judging off, a registration takes the next free place, and the event grows when
+  every place is taken (see EVENT-SETUP.md, People and teams).
+- With Judging on, only open places can be taken. When there are none, the form says
+  registration is full.
+
+## Protection
+
+- The form has rate limits per address and per network address, and a hidden field
+  that only robots fill in.
+- Links are single-use and stored only as digests. They wait for a button press, so
+  mail scanners that open links use nothing.
+
+Not included yet: ticket types, a waitlist and an approval queue.
