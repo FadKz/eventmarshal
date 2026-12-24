@@ -57,6 +57,7 @@ PAYLOAD_FIELDS = {
     'copy_legacy_pack': ({'pack_id','source_digest'}, {'pack_id','source_digest'}),
     'open_session_rating': ({'agenda_item_id','audiences','minutes'}, {'agenda_item_id'}),
     'copy_quiz_bank': (set(), set()),
+    'share_leaderboard': ({'show','prize'}, {'show'}),
 }
 
 
@@ -417,6 +418,7 @@ def share_hall(state, run_id, share, *, expected_revision):
     if share:
         for item in state['runs']:
             item['hall_shared'] = False
+        state['board'] = None
     run['hall_shared'] = share
     state['revision'] += 1
     return deepcopy(run)
@@ -642,6 +644,137 @@ def player_score(state, principal, audience):
     return {'earned':earned, 'available':available} if available else None
 
 
+# ── quiz leaderboard ───────────────────────────────────────────────────
+# As in the previous quiz: participants (never guests) who answered a quiz
+# question are ranked by points from revealed questions, ties share a rank and
+# are listed by name, and the hall shows first name and last initial only.
+BOARD_KINDS = ('standings', 'champion')
+BOARD_ROWS = 5
+
+
+def quiz_totals(state, now=None):
+    """Points per participant from revealed quiz questions, by principal."""
+    now = time.time() if now is None else now
+    totals, available = {}, 0
+    for run in state['runs']:
+        snapshot = run['snapshot']
+        if snapshot['kind'] != 'quiz' or 'participant' not in snapshot.get('audiences', ['participant']):
+            continue
+        deliveries = [*run.get('deliveries', []), *([run['delivery']] if run.get('delivery') else [])]
+        responses = run.get('responses', {})
+        for question in snapshot['questions']:
+            ids = [item['id'] for item in deliveries if item.get('question_id') == question['id']]
+            released = any(_delivery_status(item, now) == 'revealed' for item in deliveries
+                           if item.get('question_id') == question['id'])
+            points = question.get('points', 1)
+            seen = set()
+            for delivery_id in ids:
+                for principal, response in responses.get(delivery_id, {}).items():
+                    if principal.startswith('guest:') or principal in seen:
+                        continue
+                    seen.add(principal)
+                    row = totals.setdefault(principal, {'earned': 0, 'available': 0})
+                    if released:
+                        selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
+                        row['earned'] += points if selected == question.get('correct') else 0
+            available += points if released else 0
+    for row in totals.values():
+        row['available'] = available
+    return totals
+
+
+def standings(state, names):
+    """Ranked rows. names maps a principal to the person's current name, or
+    None when that place no longer has a person; those are left out."""
+    rows = []
+    for principal, total in quiz_totals(state).items():
+        name = names(principal)
+        if name:
+            rows.append({'principal': principal, 'name': name, **total})
+    rows.sort(key=lambda row: (-row['earned'], row['name'].casefold()))
+    last = rank = None
+    for index, row in enumerate(rows, 1):
+        if row['earned'] != last:
+            rank = index
+        row['rank'], last = rank, row['earned']
+    return rows
+
+
+def masked(name):
+    """First name and last initial, as the previous quiz shows on the hall."""
+    parts = name.split()
+    return 'Participant' if not parts else parts[0] + (f' {parts[-1][0]}.' if len(parts) > 1 else '')
+
+
+def _participant_names(service, state):
+    import event_config
+    players = state.get('players', {})
+    rows = {}
+
+    def name(principal):
+        place = players.get(principal)
+        if not place:
+            return None
+        if place['pair'] not in rows:
+            rows[place['pair']] = event_config.roster_row(service, place['pair'])
+        row = rows[place['pair']]
+        if not row or not 1 <= place['member'] <= len(row['members']):
+            return None
+        return row['members'][place['member'] - 1]['name'].strip() or None
+    return name
+
+
+def leaderboard_rows(service, state):
+    """The full standings for staff: names as on the roster, and the team
+    only when the event uses teams."""
+    import event_people
+    players = state.get('players', {})
+    rows = standings(state, _participant_names(service, state))
+    return [{'rank': row['rank'], 'name': row['name'], 'earned': row['earned'], 'available': row['available'],
+             'label': event_people.label(service, players[row['principal']]['pair'], row['name'])}
+            for row in rows]
+
+
+def champion_blocked_reason(state, now=None):
+    now = time.time() if now is None else now
+    for run in state['runs']:
+        if run['snapshot']['kind'] != 'quiz' or run['status'] != 'open' or not run.get('delivery'):
+            continue
+        status = _delivery_status(run['delivery'], now)
+        if status in {'open', 'paused'}:
+            return 'Close open quiz questions before announcing the champion.'
+        if status == 'closed':
+            return 'Reveal or finish closed quiz questions before announcing the champion.'
+    return None
+
+
+def share_leaderboard(state, show, rows, *, prize=None, expected_revision):
+    _revision(state, expected_revision)
+    if show not in (*BOARD_KINDS, 'off'):
+        raise ValueError('Choose standings, champion or off.')
+    if prize is not None and (show != 'champion' or not isinstance(prize, str) or len(prize) > 200):
+        raise ValueError('A prize line of up to 200 characters goes with the champion only.')
+    if show == 'off':
+        state['board'] = None
+    else:
+        if not any(row['earned'] > 0 for row in rows):
+            raise Conflict('Reveal a scored quiz answer before showing the leaderboard.')
+        if show == 'champion':
+            reason = champion_blocked_reason(state)
+            if reason:
+                raise Conflict(reason)
+        view = {'kind': show, 'rows': [{'rank': row['rank'], 'earned': row['earned'], 'name': masked(row['name'])}
+                                       for row in rows[:BOARD_ROWS]]}
+        if show == 'champion':
+            view['tied'] = sum(row['rank'] == 1 for row in rows) > 1
+            view['prize'] = (prize or '').strip()
+        state['board'] = view
+        for item in state['runs']:
+            item['hall_shared'] = False
+    state['revision'] += 1
+    return deepcopy(state.get('board'))
+
+
 # ── surveys and session ratings ────────────────────────────────────────
 # A survey is self-paced: while its run is open, an attendee sees every
 # question and sends all answers at once. A session rating is a survey linked
@@ -839,7 +972,7 @@ def survey_csv(state, workspace, run_id):
 
 def desk_view(state):
     """Project aggregate results without returning individual responses."""
-    result = deepcopy({key:value for key,value in state.items() if key not in {'runs','qa','qa_request_aliases','quiz_enabled'}})
+    result = deepcopy({key:value for key,value in state.items() if key not in {'runs','qa','qa_request_aliases','quiz_enabled','players'}})
     result['runs'] = [deepcopy({key:value for key,value in run.items() if key not in {'responses', 'survey_responses'}})
                       for run in state.get('runs', [])]
     for run in result['runs']:
@@ -908,12 +1041,14 @@ def operator_view(state):
         run['respondents'] = len(respondents)
         runs.append(run)
     return {'revision':state['revision'], 'now':time.time(),
-            'activities':activities, 'runs':runs}
+            'activities':activities, 'runs':runs, 'board':deepcopy(state.get('board'))}
 
 
 def hall_view(state):
     """Return only explicitly shared, currently released information."""
     run = next((item for item in state['runs'] if item.get('hall_shared') and item.get('status') == 'open'), None)
+    if (not run or not run.get('delivery')) and state.get('board'):
+        return deepcopy(state['board'])
     if not run or not run.get('delivery'):
         return None
     player = player_view(run)
@@ -940,6 +1075,8 @@ def hall_quiz(service):
     if os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') != '1':
         return None
     view = hall_view(_read(service.DB, KEY, empty()))
+    if view and view['kind'] in BOARD_KINDS:
+        return view if _module_on(service, 'quiz') else None
     if not view or not _module_on(service, view['kind']):
         return None
     options = [{'key': chr(ord('A') + index), 'text': text} for index, text in enumerate(view.get('options', []))]
@@ -981,6 +1118,9 @@ def _apply(state, action, payload, expected_revision, db=None):
     if action == 'resend_question':
         return resend_question(state, payload.get('run_id'), expected_revision=expected_revision, duration=payload.get('duration', 15),
                                auto_reveal=payload.get('auto_reveal', False))
+    if action == 'share_leaderboard':
+        return share_leaderboard(state, payload.get('show'), payload.get('rows', []), prize=payload.get('prize'),
+                                 expected_revision=expected_revision)
     if action == 'share_hall':
         return share_hall(state, payload.get('run_id'), payload.get('share'), expected_revision=expected_revision)
     if action == 'configure_questions':
@@ -1258,7 +1398,7 @@ def _action_kind(state, action, payload):
     """The activity kind an action works on, or None when it touches no activity."""
     if action in {'configure_questions', 'moderate_question', 'merge_question', 'open_session_rating'}:
         return 'survey' if action == 'open_session_rating' else 'poll'
-    if action == 'copy_quiz_bank':
+    if action in {'copy_quiz_bank', 'share_leaderboard'}:
         return 'quiz'
     if action == 'save':
         return payload.get('kind') if payload.get('kind') in KINDS else None
@@ -1302,7 +1442,7 @@ def persist(service, action, payload, *, expected_revision):
 
 OPERATOR_ACTIONS = frozenset({'open_run', 'finish_run', 'open_question', 'close_question',
     'pause_question', 'resume_question', 'extend_question', 'resend_question',
-    'reveal_question', 'share_hall'})
+    'reveal_question', 'share_hall', 'share_leaderboard'})
 
 
 def execute(service, action, payload, *, expected_revision, request_id, identity):
@@ -1336,11 +1476,14 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
         if action in {'open_question','resend_question'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
             raise Conflict('Close the existing quiz or audience question before starting an Engagement Hub question.')
         kind = _action_kind(state, action, payload)
-        if kind and action not in WIND_DOWN and not (action == 'share_hall' and payload.get('share') is False):
+        if kind and action not in WIND_DOWN and not (action == 'share_hall' and payload.get('share') is False) \
+                and not (action == 'share_leaderboard' and payload.get('show') == 'off'):
             _require_module(service, kind)
         applied = payload
         if action == 'open_session_rating':
             applied = {**payload, 'agenda_item': _agenda_item(service, payload.get('agenda_item_id'))}
+        if action == 'share_leaderboard' and payload.get('show') != 'off':
+            applied = {**payload, 'rows': standings(state, _participant_names(service, state))}
         result = _apply(state, action, applied, expected_revision, db)
         _write(db, KEY, state)
         _write(db, receipt_key, {'fingerprint': fingerprint, 'result': result})
@@ -1396,6 +1539,9 @@ def answer(service, run_id, delivery_id, choice, *, identity, survey=False):
                 _require_module(service, run['snapshot']['kind'])
                 receipt = (submit_survey(state, run_id, principal, choice) if survey
                            else submit_survey_guard(run) or submit_answer(state, run_id, delivery_id, principal, choice))
+                if audience == 'participant' and run['snapshot']['kind'] == 'quiz' and identity.get('pair'):
+                    # Where this person sits on the roster, so the leaderboard can name them.
+                    state.setdefault('players', {})[principal] = {'pair': identity['pair'], 'member': identity.get('member') or 1}
                 raw = _write_shared(db, state)
         except BaseException:
             # The shared copy may hold a change that was never saved.
@@ -1590,6 +1736,8 @@ def handle(service, handler, path, body=None):
         with service.LOCK:
             state = _read_shared(service.DB)
             view = operator_view(state) if role == 'operator' else desk_view(state)
+            if role != 'operator':
+                view['leaderboard'] = leaderboard_rows(service, state)
         view.update(availability(service))
         if role != 'operator':
             import event_commands

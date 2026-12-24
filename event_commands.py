@@ -1204,6 +1204,8 @@ ENGAGEMENT_CONTROL = actions(
                            'audiences':array(choices('participant','guest'),2,1,uniqueItems=True),
                            'minutes':integer(1,10080)},('agenda_item_id',))}, ('revision','payload')),
     copy_quiz_bank=({'revision':ENGAGEMENT_REV,'payload':obj({},())}, ('revision','payload')),
+    share_leaderboard=({'revision':ENGAGEMENT_REV,'payload':obj({'show':choices('standings','champion','off'),
+                           'prize':string(200)},('show',))}, ('revision','payload')),
 )
 
 
@@ -1212,12 +1214,15 @@ def _engagement_enabled():
         raise CommandError('feature_disabled','Engagement Hub is not enabled in this deployment.',409)
 
 
-@resource('engagement.state', 'Read a page of engagement activities, runs, moderated audience questions or session ratings. Individual answers are excluded.',
-          'engagement:read', obj({'collection':choices('activities','runs','questions','session_ratings'), **PAGE}))
+@resource('engagement.state', 'Read a page of engagement activities, runs, moderated audience questions, session ratings or the quiz leaderboard. Individual answers are excluded.',
+          'engagement:read', obj({'collection':choices('activities','runs','questions','session_ratings','leaderboard'), **PAGE}))
 def _engagement_state(s, args):
     _engagement_enabled()
-    state = engagement_catalog.desk_view(s.kv_get(engagement_catalog.KEY) or engagement_catalog.empty())
+    raw = s.kv_get(engagement_catalog.KEY) or engagement_catalog.empty()
+    state = engagement_catalog.desk_view(raw)
     collection = args.get('collection','activities')
+    if collection == 'leaderboard':
+        state['leaderboard'] = engagement_catalog.leaderboard_rows(s, raw)
     values = state.get('qa', []) if collection == 'questions' else state[collection]
     return {'revision':state['revision'], 'collection':collection, **engagement_catalog.availability(s), 'question_settings':state.get('qa_settings', {}),
             **_page(values, {'limit':20, **args}, collection)}

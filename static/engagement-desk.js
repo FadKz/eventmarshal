@@ -272,6 +272,34 @@
     if (!(state.sessions || []).length) list.append(element('p', 'Add sessions to the agenda first.'));
     section.append(list);
   }
+  function drawLeaderboard(section) {
+    section.append(element('h3', 'Quiz leaderboard'));
+    section.append(element('p', 'Participants who answered a quiz question, ranked by points from revealed questions. Guests are not ranked. The hall shows the top five with first name and last initial.'));
+    const rows = state.leaderboard || [];
+    if (!rows.length) section.append(element('p', 'No one has answered a quiz question yet.'));
+    else {
+      const table = element('table', null, 'engagement-leaderboard');
+      const head = element('tr'); ['Rank', 'Name', 'Points'].forEach(label => head.append(element('th', label)));
+      table.append(head);
+      rows.forEach(row => {
+        const line = element('tr');
+        line.append(element('td', String(row.rank)), element('td', row.label || row.name), element('td', `${row.earned} of ${row.available}`));
+        table.append(line);
+      });
+      section.append(table);
+    }
+    const shown = state.board?.kind;
+    if (shown) section.append(element('p', shown === 'champion' ? 'The hall shows the champion.' : 'The hall shows the standings.', 'small mut'));
+    const actions = element('div', null, 'engagement-actions');
+    actions.append(button('Show standings on the hall', () => command('share_leaderboard', {show:'standings'}), !rows.some(row => row.earned > 0)));
+    actions.append(button('Announce champion', () => {
+      const prize = prompt('Announce the quiz champion on the hall. Add a prize line, or leave it empty.', '');
+      if (prize === null) return;
+      command('share_leaderboard', prize.trim() ? {show:'champion', prize:prize.trim().slice(0, 200)} : {show:'champion'});
+    }, !rows.some(row => row.earned > 0)));
+    if (shown) actions.append(button('Hide from the hall', () => command('share_leaderboard', {show:'off'})));
+    section.append(actions);
+  }
   function draw() {
     if (!root) return;
     root.replaceChildren();
@@ -536,6 +564,7 @@
     };
     updateRuns();
     root.append(runs);
+    if (state.modules?.quiz !== false) { const board = element('section', null, 'engagement-desk-card'); drawLeaderboard(board); root.append(board); }
     const sessions = element('section', null, 'engagement-desk-card'); drawSessions(sessions); root.append(sessions);
     const qa = element('section', null, 'engagement-desk-card'); qa.append(element('h3', 'Audience questions'));
     qa.append(element('p', 'Choose who may submit. Questions stay private until you approve them.'));
