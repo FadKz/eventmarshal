@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 import uuid
 from unittest.mock import patch
@@ -30,6 +31,12 @@ import test_assistant  # noqa: E402
 import event_assistant  # noqa: E402
 
 SERVER = test_assistant.S
+
+def longer_first_section(change, minutes):
+    first = event_assistant.event_commands.read(SERVER, 'schedule.items', {}, {})
+    first = (first.get('items') if isinstance(first, dict) else first)[0]
+    return change.get('id') == first['id'] and change.get('duration_minutes') == first['min'] + minutes and 'start_time' not in change
+
 
 # (role, question, expected command or None, check on the proposed arguments)
 QUESTIONS = [
@@ -45,9 +52,25 @@ QUESTIONS = [
     ('admin', 'Draft an audience poll called Room pulse with one 1 to 5 rating question about confidence', 'audience.control',
      lambda a: a.get('action') == 'save' and a['pack']['questions'][0]['type'] == 'rating'),
     ('admin', 'Make the first agenda section five minutes longer and move the later sections too', 'schedule.retime',
-     lambda a: a.get('shift_following') is True or (a.get('change') or {}).get('shift_following') is True),
+     lambda a: a['shift_following'] is True and longer_first_section(a['change'], 5)),
     ('admin', 'In two sentences, what is a good way to welcome guests who arrive late?', None, None),
 ]
+# Written before any model saw them, to check that fixes made after the first round also help elsewhere.
+FRESH = [
+    ('admin', 'Send this to phones only: Please return your badges at the desk', 'program.announce',
+     lambda a: a.get('channel') == 'phones' and 'badges' in a.get('text', '').lower()),
+    ('admin', 'Take down the current announcement please', 'program.announce', lambda a: a.get('text') == ''),
+    ('admin', 'Show the scores scene on the audience screen', 'program.scene', lambda a: a.get('scene') == 'scores'),
+    ('admin', 'Let the audience screen follow the programme automatically', 'program.scene', lambda a: a.get('scene') == 'auto'),
+    ('admin', 'Turn the live leaderboard scores back on', 'display.mode', lambda a: a.get('mode') == 'live'),
+    ('admin', 'I want to control the programme by hand from now on', 'program.mode', lambda a: a.get('mode') == 'manual'),
+    ('admin', 'Create a draft feedback pack titled Closing thoughts with one open text question asking what to improve', 'audience.control',
+     lambda a: a.get('action') == 'save' and a['pack']['questions'][0]['type'] == 'text'),
+    ('admin', 'Make the first agenda section ten minutes longer and push the later sections back too', 'schedule.retime',
+     lambda a: a['shift_following'] is True and longer_first_section(a['change'], 10)),
+    ('admin', 'Give me one tip for keeping a speaker on time. Do not change anything.', None, None),
+]
+SETS = {'first': QUESTIONS, 'fresh': FRESH, 'all': QUESTIONS + FRESH}
 NOTES = 'gd opening - named the customer problem. [Solve 6:12] demo froze, stayed calm. forgot price!! both spoke. asked nothing abt budget'
 
 
@@ -81,6 +104,8 @@ def summary(results):
             'valid_json': '%d/%d' % (sum(bool(r['valid_json']) for r in rows), len(rows)),
             'usable_proposals': '%d/%d' % (sum(r['card'] for r in changes), len(changes)),
             'correct_proposals': '%d/%d' % (sum(r['correct'] for r in changes), len(changes)),
+            'wrong_cards': [r['question'] for r in rows if r['card'] and not r['correct']],
+            'fresh_correct': '%d/%d' % (sum(r['correct'] for r in changes if r['fresh']), sum(r['fresh'] for r in changes)),
             'feedback_seconds': [r['seconds'] for r in results['feedback']], 'tidy_seconds': results['tidy']['seconds'],
             'peak_memory_gb': results['peak_memory_gb']}
 
@@ -103,7 +128,7 @@ class Bench(test_assistant.Assistant):
             self.assertTrue(SERVER.gateway_ready())
             results['feedback'] = [self.timed(lambda: SERVER.ai_feedback(sheet)) for sheet in self.sheets()]
             results['tidy'] = self.timed(lambda: SERVER.ai_tidy(NOTES))
-            for question in QUESTIONS:
+            for question in SETS[options.questions]:
                 results['assistant'].append(self.ask(link, *question))
         results['calls'] = [{k: v for k, v in call.items() if k != 'text'} for call in link.calls]
 
@@ -141,7 +166,7 @@ class Bench(test_assistant.Assistant):
                 correct = bool(check(card['arguments']))
             except (KeyError, IndexError, TypeError):
                 correct = False
-        return {'question': question, 'seconds': seconds, 'status': message['status'], 'expected': expected,
+        return {'question': question, 'fresh': any(question == row[1] for row in FRESH), 'seconds': seconds, 'status': message['status'], 'expected': expected,
                 'command': card.get('command'), 'arguments': card.get('arguments'), 'card': bool(card),
                 'correct': correct, 'valid_json': bool(calls) and calls[-1].get('valid_json', False), 'answer': message['text'],
                 'raw': [call['text'] for call in calls]}
@@ -157,6 +182,8 @@ def wait_ready(port, process, minutes):
             request = urllib.request.Request('http://127.0.0.1:%d/v1/chat/completions' % port, body, {'Content-Type': 'application/json'})
             urllib.request.urlopen(request, timeout=300).read()
             return
+        except urllib.error.HTTPError as error:
+            raise SystemExit('The model server refused the first request: %s' % error.read()[:300])
         except OSError:
             time.sleep(2)
     raise SystemExit('The model server was not ready in time.')
@@ -166,6 +193,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--backend', choices=('mlx', 'apple'), default='mlx')
     parser.add_argument('--model', help='required for the mlx backend')
+    parser.add_argument('--questions', choices=sorted(SETS), default='all')
     parser.add_argument('--two-step', action='store_true', help='send command schemas only when needed')
     parser.add_argument('--port', type=int, default=8099)
     parser.add_argument('--out', default='results.json')
