@@ -212,14 +212,16 @@
     root.replaceChildren(...list.map(survey => {
       const card = node('section', null, 'card event-section engagement-survey');
       card.setAttribute('aria-labelledby', `survey-title-${survey.id}`);
-      card.append(node('p', survey.agenda_item_id ? 'SESSION RATING' : 'SURVEY', 'engagement-eyebrow'));
+      card.append(node('p', survey.test === 'warmup' ? 'WARM-UP' : survey.test === 'post' ? 'POST-TEST' : survey.agenda_item_id ? 'SESSION RATING' : 'SURVEY', 'engagement-eyebrow'));
       const title = node('h2', survey.title); title.id = `survey-title-${survey.id}`; title.tabIndex = -1; card.append(title);
       if (survey.description) card.append(node('p', survey.description));
       if (survey.closes_at && !survey.submitted) {
         const until = new Date(survey.closes_at * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
         card.append(node('p', `Open until ${until}.`, 'small mut'));
       }
-      const status = node('p', survey.submitted ? 'Thank you. Your answers were sent.' : 'Your answers are anonymous to the event team.', 'small mut');
+      const intro = survey.test === 'warmup' ? 'A warm-up: it does not score. Answer what you can; the same questions come back later.'
+        : survey.test === 'post' ? 'Your answers score points for the quiz leaderboard.' : 'Your answers are anonymous to the event team.';
+      const status = node('p', survey.submitted ? 'Thank you. Your answers were sent.' : intro, 'small mut');
       status.setAttribute('role', 'status');
       const form = node('form', null, 'engagement-survey-form');
       survey.questions.forEach((question, index) => form.append(surveyField(survey, question, index)));

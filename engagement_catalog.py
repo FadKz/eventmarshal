@@ -41,7 +41,7 @@ PAYLOAD_FIELDS = {
     'save': ({'id','title','kind','questions','audiences','description','agenda_item_id'}, {'title','kind','questions'}),
     'publish': ({'activity_id'}, {'activity_id'}),
     'archive_draft': ({'activity_id','archive'}, {'activity_id','archive'}),
-    'open_run': ({'activity_id','version','minutes'}, {'activity_id','version'}),
+    'open_run': ({'activity_id','version','minutes','test'}, {'activity_id','version'}),
     'finish_run': ({'run_id'}, {'run_id'}),
     'open_question': ({'run_id','question_id','duration','auto_reveal'}, {'run_id','question_id'}),
     'close_question': ({'run_id'}, {'run_id'}),
@@ -214,7 +214,7 @@ def archive_draft(state, activity_id, archive, *, expected_revision):
     return {'id':activity_id, 'archived':archive}
 
 
-def open_run(state, activity_id, version_number, *, expected_revision, minutes=None):
+def open_run(state, activity_id, version_number, *, expected_revision, minutes=None, test=None):
     _revision(state, expected_revision)
     if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 10080):
         raise ValueError('Choose 1 to 10080 minutes, or leave the survey open until you close it.')
@@ -222,10 +222,20 @@ def open_run(state, activity_id, version_number, *, expected_revision, minutes=N
     version = next((v for v in activity['versions'] if type(version_number) is int and v['version'] == version_number), None)
     if version is None:
         raise Conflict('Choose a published activity version.')
-    if minutes is not None and version['snapshot']['kind'] != 'survey':
-        raise ValueError('Only a survey closes on its own; close live questions from the run.')
+    if test is not None:
+        if test not in TESTS or version['snapshot']['kind'] != 'quiz':
+            raise ValueError('Only a quiz runs as a warm-up or post-test set.')
+        if any(run['activity_id'] == activity_id and run.get('test') and run['status'] == 'open' for run in state['runs']):
+            raise Conflict('Finish the open warm-up or post-test of this quiz first.')
+        if test == 'post' and not any(run['activity_id'] == activity_id and run.get('test') == 'warmup'
+                                      and run['status'] != 'open' for run in state['runs']):
+            raise Conflict('Run and finish the warm-up of this quiz before the post-test.')
+    if minutes is not None and version['snapshot']['kind'] != 'survey' and test is None:
+        raise ValueError('Only a survey or a quiz set closes on its own; close live questions from the run.')
     run = {'id': uuid4().hex, 'activity_id': activity_id, 'version': version_number,
            'status': 'open', 'snapshot': deepcopy(version['snapshot'])}
+    if test is not None:
+        run['test'] = test
     if minutes is not None:
         run['closes_at'] = time.time() + minutes * 60
     state['runs'].append(run)
@@ -287,6 +297,8 @@ def _timing(duration, auto_reveal):
 def _live_paced(run):
     if run['snapshot']['kind'] == 'survey':
         raise Conflict('Surveys are self-paced: attendees answer every question while the survey is open.')
+    if run.get('test'):
+        raise Conflict('A warm-up or post-test is self-paced: attendees answer every question while it is open.')
 
 
 def open_question(state, run_id, question_id, *, expected_revision, duration=15, auto_reveal=False):
@@ -645,6 +657,11 @@ def player_score(state, principal, audience):
             if response:
                 selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
                 earned += points if selected == question['correct'] else 0
+    for run in state['runs']:
+        if run.get('test') and audience in run['snapshot'].get('audiences', ['participant']):
+            points, scores = set_scores(run)
+            available += points
+            earned += scores.get(principal, 0)
     return {'earned':earned, 'available':available} if available else None
 
 
@@ -653,6 +670,56 @@ def player_score(state, principal, audience):
 # question are ranked by points from revealed questions, ties share a rank and
 # are listed by name, and the hall shows first name and last initial only.
 BOARD_KINDS = ('standings', 'champion')
+# A quiz can also run as a self-paced set: a warm-up that never scores and a
+# post-test of the same quiz that does, so the event sees what people learned.
+TESTS = ('warmup', 'post')
+
+
+def self_paced(run):
+    return run['snapshot']['kind'] == 'survey' or run.get('test') in TESTS
+
+
+def set_scores(run):
+    """(points available, points per principal) of a finished post-test."""
+    if run.get('test') != 'post' or run['status'] == 'open':
+        return 0, {}
+    questions = {question['id']: question for question in run['snapshot']['questions']}
+    earned = {}
+    for principal, item in run.get('survey_responses', {}).items():
+        earned[principal] = sum(question.get('points', 1) for question_id, question in questions.items()
+                                if _set_correct(question, item['answers'].get(question_id)))
+    return sum(question.get('points', 1) for question in questions.values()), earned
+
+
+def _set_correct(question, value):
+    if value is None:
+        return False
+    return (value if isinstance(value, list) else [value]) == question.get('correct')
+
+
+def learning(state):
+    """Per quiz, how many people answered both its warm-up and its post-test,
+    and the share of those answers that were correct before and after."""
+    result = []
+    for activity in state.get('activities', []):
+        runs = [run for run in state['runs'] if run['activity_id'] == activity['id'] and run['status'] != 'open']
+        before = next((run for run in reversed(runs) if run.get('test') == 'warmup'), None)
+        after = next((run for run in reversed(runs) if run.get('test') == 'post'), None)
+        if not before or not after:
+            continue
+        common = {q['id']: q for q in before['snapshot']['questions']}
+        questions = [(common[q['id']], q) for q in after['snapshot']['questions'] if q['id'] in common]
+        people = set(before.get('survey_responses', {})) & set(after.get('survey_responses', {}))
+        pairs = [(_set_correct(old, before['survey_responses'][p]['answers'].get(old['id'])),
+                  _set_correct(new, after['survey_responses'][p]['answers'].get(new['id'])))
+                 for p in people for old, new in questions
+                 if old['id'] in before['survey_responses'][p]['answers'] and new['id'] in after['survey_responses'][p]['answers']]
+        enough = len(people) >= SUPPRESS_BELOW and pairs
+        result.append({'activity_id': activity['id'], 'title': activity['draft']['title'], 'matched': len(people),
+                       'before': round(100 * sum(x for x, _ in pairs) / len(pairs)) if enough else None,
+                       'after': round(100 * sum(y for _, y in pairs) / len(pairs)) if enough else None,
+                       'suppressed_below': SUPPRESS_BELOW})
+    return result
 BOARD_ROWS = 5
 
 
@@ -682,6 +749,12 @@ def quiz_totals(state, now=None):
                         selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
                         row['earned'] += points if selected == question.get('correct') else 0
             available += points if released else 0
+        if run.get('test'):
+            points, earned = set_scores(run)
+            available += points
+            for principal, value in earned.items():
+                if not principal.startswith('guest:'):
+                    totals.setdefault(principal, {'earned': 0, 'available': 0})['earned'] += value
     for row in totals.values():
         row['available'] = available
     return totals
@@ -832,7 +905,7 @@ def _survey_analytics(run):
 
 
 def submit_survey_guard(run):
-    if run['snapshot']['kind'] == 'survey':
+    if self_paced(run):
         raise Conflict('Send all survey answers together.')
 
 
@@ -842,7 +915,7 @@ def submit_survey(state, run_id, principal, answers):
     if not isinstance(principal, str) or not principal:
         raise PermissionError('An individual session is required.')
     run = _find_run(state, run_id)
-    if run['snapshot']['kind'] != 'survey':
+    if not self_paced(run):
         raise Conflict('Answer this activity one question at a time.')
     questions = {question['id']: question for question in run['snapshot']['questions']}
     if not isinstance(answers, dict) or set(answers) - set(questions):
@@ -885,6 +958,8 @@ def survey_view(run, principal=None):
         view['closes_at'] = run['closes_at']
     if snapshot.get('agenda_item_id'):
         view['agenda_item_id'] = snapshot['agenda_item_id']
+    if run.get('test'):
+        view['test'] = run['test']
     own = run.get('survey_responses', {}).get(principal) if principal else None
     view['submitted'] = bool(own)
     if own:
@@ -1048,7 +1123,7 @@ def desk_view(state):
             question_analytics.append({'question_id':question['id'], 'respondents':total, 'denominator':total,
                 'distribution':distribution, 'correct_count':correct_count, 'median_seconds':median_seconds,
                 'viewed':None, 'suppressed_below':5, **_summary(question, [response['choice'] for response, _ in people.values()])})
-        if run['snapshot']['kind'] == 'survey':
+        if self_paced(source):
             question_analytics = _survey_analytics(source)
             run['respondents'] = len(source.get('survey_responses', {}))
         run['question_analytics'] = question_analytics
@@ -1056,6 +1131,7 @@ def desk_view(state):
             {'respondents':0, 'denominator':0, 'distribution':None, 'correct_count':None, 'median_seconds':None,
              'viewed':None, 'suppressed_below':5})
     result['session_ratings'] = session_ratings(state)
+    result['learning'] = learning(state)
     return result
 
 
@@ -1141,7 +1217,7 @@ def _apply(state, action, payload, expected_revision, db=None):
         return archive_draft(state, payload.get('activity_id'), payload.get('archive'), expected_revision=expected_revision)
     if action == 'open_run':
         return open_run(state, payload.get('activity_id'), payload.get('version'), expected_revision=expected_revision,
-                        minutes=payload.get('minutes'))
+                        minutes=payload.get('minutes'), test=payload.get('test'))
     if action == 'copy_quiz_bank':
         return copy_quiz_bank(state, db, expected_revision=expected_revision)
     if action == 'finish_run':
@@ -1555,7 +1631,7 @@ def _alert(service, action, kind, payload, result, state):
     """Tell participants' devices that something opened, as the old quiz and
     audience questions do. An alert never blocks or undoes the command."""
     push = getattr(service, 'event_push', None)
-    opens_survey = action == 'open_session_rating' or (action == 'open_run' and kind == 'survey')
+    opens_survey = action == 'open_session_rating' or (action == 'open_run' and (kind == 'survey' or payload.get('test')))
     if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice'}):
         return
     run_id = payload.get('run_id') or (result or {}).get('id')
@@ -1701,9 +1777,9 @@ def handle(service, handler, path, body=None):
             with service.LOCK:
                 state = _read_shared(service.DB)
                 surveys = [survey_view(item, principal) for item in state['runs']
-                           if item['snapshot']['kind'] == 'survey' and survey_open(item)
+                           if self_paced(item) and survey_open(item)
                            and audience in item['snapshot'].get('audiences', ['participant'])
-                           and modules['survey']]
+                           and modules[item['snapshot']['kind']]]
                 candidates = [run for run in state['runs'] if run['status'] == 'open' and run.get('delivery')
                               and modules.get(run['snapshot']['kind'], False)]
                 run = max(candidates, key=lambda item: item['delivery']['opened_at']) if candidates else None

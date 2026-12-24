@@ -241,14 +241,23 @@
       if (question) target.append(element('h5', question.prompt), element('p', analyticsText(question, metrics)));
     });
   }
+  const TEST_NAMES = {warmup:'Warm-up', post:'Post-test'};
   function surveyCard(card, run) {
     const count = run.respondents || 0;
-    card.append(element('p', `Survey open. ${count} ${count === 1 ? 'person has' : 'people have'} answered. Attendees see every question and answer at their own pace.`));
-    card.append(button('Download anonymous answers', () => downloadSurvey(run)));
-    card.append(button('Close survey', () => {
-      if (confirm('Close this survey? Answers are kept and no one else can answer.')) command('finish_run', {run_id:run.id});
+    const name = TEST_NAMES[run.test] || 'Survey';
+    card.append(element('p', `${name} open. ${count} ${count === 1 ? 'person has' : 'people have'} answered. Attendees see every question and answer at their own pace.`));
+    if (!run.test) card.append(button('Download anonymous answers', () => downloadSurvey(run)));
+    card.append(button(`Close ${name.toLowerCase()}`, () => {
+      if (confirm(`Close this ${name.toLowerCase()}? Answers are kept and no one else can answer.${run.test === 'post' ? ' Its points then count on the leaderboard.' : ''}`)) command('finish_run', {run_id:run.id});
     }));
     surveyResults(card, run);
+  }
+  function startSet(activity, test) {
+    const answer = prompt(`Start “${activity.draft.title}” as a ${TEST_NAMES[test].toLowerCase()}: everyone answers every question at their own pace. Close it after how many minutes?`, '5');
+    if (answer === null) return;
+    const minutes = answer.trim() ? Number(answer.trim()) : null;
+    if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 10080)) { alert('Enter whole minutes from 1 to 10080, or leave it empty.'); return; }
+    command('open_run', {activity_id:activity.id, version:activity.versions.length, test, ...(minutes === null ? {} : {minutes})});
   }
   function drawSessions(section) {
     section.append(element('h3', 'Session ratings'));
@@ -288,6 +297,9 @@
       });
       section.append(table);
     }
+    (state.learning || []).forEach(item => section.append(element('p', item.before == null
+      ? `${item.title}: ${item.matched} answered both the warm-up and the post-test; shown from ${item.suppressed_below}.`
+      : `${item.title}: ${item.before}% correct in the warm-up, ${item.after}% in the post-test (${item.matched} people answered both).`)));
     const shown = state.board?.kind;
     if (shown) section.append(element('p', shown === 'champion' ? 'The hall shows the champion.' : 'The hall shows the standings.', 'small mut'));
     const actions = element('div', null, 'engagement-actions');
@@ -371,6 +383,11 @@
         } else if (confirm(`Start the latest published version of “${activity.draft.title}”?`)) command('open_run', {activity_id:activity.id, version});
       },
         state.quiz_enabled === false && activity.versions[activity.versions.length-1].snapshot?.kind === 'quiz'));
+      if (activity.versions.length && activity.versions[activity.versions.length-1].snapshot?.kind === 'quiz' && state.quiz_enabled !== false) {
+        item.append(button('Start as warm-up', () => startSet(activity, 'warmup')));
+        if (state.runs.some(run => run.activity_id === activity.id && run.test === 'warmup' && run.status !== 'open'))
+          item.append(button('Start as post-test', () => startSet(activity, 'post')));
+      }
       library.append(item);
     });
     const activity = state.activities.find(item => item.id === selected);
@@ -482,7 +499,7 @@
         });
       }));
       const stats = element('p'); stats.dataset.engagementRun = run.id; card.append(stats);
-      if (run.snapshot.kind === 'survey') { surveyCard(card, run); runs.append(card); return; }
+      if (run.snapshot.kind === 'survey' || run.test) { surveyCard(card, run); runs.append(card); return; }
       const delivery = run.delivery;
       card.append(element('p', delivery ? `Current question: ${delivery.status}` : 'Ready to open the first question.'));
       const durationLabel = field('Question duration in seconds (leave blank for no timer)', 'duration', '15');
@@ -543,8 +560,9 @@
       completed.forEach(run => {
         const row = element('div', null, 'engagement-run');
         row.append(element('h4', `${run.snapshot.title} · version ${run.version}`));
-        if (run.snapshot.kind === 'survey') {
-          row.append(element('p', `${run.respondents || 0} answered.`), button('Download anonymous answers', () => downloadSurvey(run)));
+        if (run.snapshot.kind === 'survey' || run.test) {
+          row.append(element('p', `${TEST_NAMES[run.test] ? TEST_NAMES[run.test] + ' · ' : ''}${run.respondents || 0} answered.`));
+          if (!run.test) row.append(button('Download anonymous answers', () => downloadSurvey(run)));
           surveyResults(row, run); history.append(row); return;
         }
         row.append(button('Export run analytics', () => {
