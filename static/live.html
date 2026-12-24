@@ -209,29 +209,51 @@ body.programme-layout.has-standings #main {
 .programme-layout.with-media #todo li { font-size:clamp(.9rem,1.95cqh,1.65rem) }
 .programme-layout.with-media #todo li i { width:2.4cqh; height:2.4cqh; font-size:1.5cqh }
 .programme-layout.with-media #tbar { display:none }
-#room-question { order:-1; padding:1.65cqh 1.35vw; border-top:.35cqh solid var(--c2); min-width:0; background:var(--glass) }
-#room-question[aria-label="Audience question"] { border-top-color:var(--c4) }
-#room-question header { display:flex; gap:1vw; justify-content:space-between; align-items:center; margin-bottom:1.1cqh }
-#room-question .label { color:var(--c2); font-weight:800; font-size:clamp(.9rem,2.2cqh,1.7rem) }
-#room-question .status { color:var(--ink); background:var(--glass2); border-radius:99px; padding:.45cqh .75em; font-weight:800; font-variant-numeric:tabular-nums }
-#room-question h2 { margin:0 0 1.4cqh; font-size:clamp(1.35rem,3.5cqh,3rem); line-height:1.12; overflow-wrap:anywhere }
-#room-question ol { display:grid; gap:.65cqh; padding:0; margin:0; list-style:none }
+/* A question takes the whole screen, so the back row can read it. */
+body.question-stage #main { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); grid-template-areas:"stage"; align-items:stretch }
+.question-stage :is(#left,#right,#tl,#quiz-leaderboard) { display:none }
+.question-stage #room-stage { grid-area:stage; display:grid; align-content:safe center; min-width:0; max-height:none; height:100%; padding:0; border:0; background:none; overflow:auto }
+.question-stage #room-stage::before { display:none }
+#room-question { min-width:0; padding:0; border:0; background:none; box-shadow:none; overflow:visible; display:grid; gap:4cqh }
+#room-question[hidden] { display:none }
+#room-question header { display:flex; gap:.6em; align-items:center; color:var(--c2); font-weight:700; font-size:clamp(1rem,2.8cqh,2.4rem) }
+#room-question header svg { width:1.4em; height:1.4em; flex:none }
+#room-question header small { color:var(--mut); font-size:1em; font-weight:500 }
+#room-question .ask { display:flex; align-items:center; justify-content:space-between; gap:4vw }
+#room-question h2 { margin:0; font-size:clamp(1.7rem,calc(8.5cqh * var(--head-scale,1)),8rem); line-height:1.08; overflow-wrap:anywhere; text-wrap:balance }
+#room-question[data-long] h2 { font-size:clamp(1.4rem,calc(4.8cqh * var(--head-scale,1)),4.4rem) }
+#room-question .status { margin-left:auto; color:var(--ink) }
+#room-question [data-ring] {
+  --left:1; flex:none; font-weight:700; font-variant-numeric:tabular-nums; color:var(--ink); width:19cqh; height:19cqh; min-width:5rem; min-height:5rem; border-radius:50%; display:grid; place-items:center; font-size:clamp(1.7rem,7.5cqh,6rem);
+  background:radial-gradient(closest-side,var(--bg1) 85%,transparent 86.5%),conic-gradient(var(--ring,var(--c1)) calc(var(--left) * 360deg),var(--line) 0);
+}
+#room-question [data-last] { --ring:var(--c3); color:var(--c3) }
+#room-question ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2cqh 1.5vw; padding:0; margin:0; list-style:none }
+#room-question ol[data-wide] { grid-template-columns:minmax(0,1fr) }
+#room-question ol[data-many] { gap:1.2cqh 1.2vw }
 #room-question li {
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.7em;
-  padding:.62cqh .8vw; background:var(--glass2); border-radius:.8cqh;
-  font-size:clamp(.9rem,2.3cqh,1.85rem); overflow-wrap:anywhere;
+  position:relative; overflow:hidden; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.7em;
+  min-height:14cqh; padding:1.6cqh 1.7vw; background:var(--glass); border:.3cqh solid var(--line); border-radius:min(var(--round,24px),3cqh);
+  font-size:clamp(1.1rem,5cqh,4.6rem); font-weight:600; line-height:1.15; overflow-wrap:anywhere;
 }
-#room-question li b {
-  color:var(--ink); background:color-mix(in srgb,var(--choice,var(--c1)) 35%,var(--bg2));
-  border-radius:.6cqh; min-width:1.55em; padding:.1em .25em; text-align:center;
+#room-question[data-long] li { min-height:9cqh; font-size:clamp(1rem,3.6cqh,3.2rem) }
+#room-question ol[data-many] li { min-height:7.5cqh; padding-block:.8cqh; font-size:clamp(1rem,3cqh,2.6rem) }
+#room-question li > * { position:relative }
+#room-question li > i { position:absolute; inset:0 auto 0 0; width:var(--share); background:color-mix(in srgb,var(--c1) 26%,transparent) }
+#room-question li b { min-width:1.6em; padding:.14em .3em; text-align:center; color:var(--ink); background:color-mix(in srgb,var(--c1) 30%,var(--bg2)); border-radius:.35em }
+#room-question li small { display:inline-flex; align-items:center; gap:.3em; margin-left:.5em; color:var(--ink); font-weight:700; font-size:.7em }
+#room-question li strong { white-space:nowrap; font-variant-numeric:tabular-nums }
+#room-question li[data-correct] { border-color:var(--c2); background:color-mix(in srgb,var(--c2) 14%,var(--glass)) }
+#room-question li[data-correct] > i { background:color-mix(in srgb,var(--c2) 20%,transparent) }
+#room-question[data-shown] li:not([data-correct]) span { color:var(--mut) }
+#room-question p { margin:0; color:var(--mut); font-size:clamp(1rem,2.8cqh,2.3rem) }
+#room-question p.why { color:var(--ink); display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden }
+@media (prefers-reduced-motion:no-preference) {
+  #room-question li { animation:question-in .45s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--at) * 70ms) }
+  #room-question li > i { animation:question-bar .8s cubic-bezier(.2,.8,.2,1) both .25s }
 }
-#room-question li:nth-child(4n+2) { --choice:var(--c2) }
-#room-question li:nth-child(4n+3) { --choice:var(--c4) }
-#room-question li:nth-child(4n+4) { --choice:var(--c3) }
-#room-question li[data-correct] { box-shadow:inset .35cqh 0 var(--c2) }
-#room-question li small { color:var(--c2); font-weight:700 }
-#room-question li strong { white-space:nowrap }
-#room-question p { margin:1.15cqh 0 0; color:var(--mut); font-size:clamp(.9rem,2cqh,1.5rem) }
+@keyframes question-in { from { opacity:0; transform:translateY(2cqh) } }
+@keyframes question-bar { from { width:0 } }
 #eventmarshal-rehearsal { color:var(--c3); font-size:1.8cqh; font-weight:800 }
 #registration-film { display:grid; overflow:hidden; background:#0b2038; aspect-ratio:16/9; width:min(100%,93cqh); justify-self:center }
 #registration-film[hidden] { display:none }
@@ -253,8 +275,12 @@ body.programme-layout.has-standings #main {
   body.programme-layout #main { grid-template-areas:"stage" "agenda" }
   body.programme-layout.has-standings #main { grid-template-areas:"stage" "agenda" "standings" }
   .programme-layout #room-stage,.programme-layout #right,.programme-layout #quiz-leaderboard { max-height:none; overflow:visible }
-  .programme-layout #room-stage,#room-question { padding:1rem }
-  #room-question li { padding:.45rem .6rem }
+  .programme-layout #room-stage { padding:1rem }
+  .question-stage #room-stage { padding-top:4vh }
+  #room-question .ask { align-items:flex-start }
+  #room-question h2 { font-size:clamp(1.4rem,6.4vw,4rem) } #room-question[data-long] h2 { font-size:clamp(1.2rem,4.8vw,3rem) }
+  #room-question ol { grid-template-columns:minmax(0,1fr) } #room-question li { min-height:0; padding:1rem; font-size:clamp(1.1rem,4.6vw,3.4rem) }
+  #room-question [data-ring] { width:20vw; height:20vw }
   #main { grid-template-rows:auto }
 }
 #screen-hold { position:fixed; inset:0; z-index:50; display:grid; place-items:center; background:#000; color:#f5f5f7; text-align:center; padding:6vh 6vw }
@@ -544,24 +570,37 @@ filmAudio.onclick = () => {
     filmAudio.textContent = 'Enable music';
   });
 };
+const CHECK = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-11"/></svg>';
 function renderRoomQuestion(target, question, audience) {
-  const label = audience ? 'Audience question' : 'Event quiz';
+  const poll = audience || question.activity === 'poll', label = audience ? 'Audience question' : poll ? 'Event poll' : 'Event quiz';
   target.setAttribute('aria-label', label);
-  const open = ['open', 'live'].includes(question.status);
+  const open = ['open', 'live'].includes(question.status), shown = Boolean(question.correct?.length);
   const visibleResults = question.bars || question.counts || Number.isFinite(question.count);
-  const status = open ? (Number.isFinite(question.end) ? mmss(Math.max(0, Math.ceil(question.end - nowSec()))) : 'Open') :
-    visibleResults ? 'Results' : question.results_pending ? 'Results pending' : 'Closed';
-  const options = question.bars || question.options || [];
-  put(target, '<header><span class="label">' + label + '</span><span class="status">' + status + '</span></header>' +
-    '<h2>' + esc(question.prompt) + '</h2><ol>' + options.map(option => {
-      const correct = question.correct?.includes(option.key);
-      const count = option.count ?? question.counts?.[option.key];
-      return '<li' + (correct ? ' data-correct="true"' : '') + '><b>' + esc(option.key) + '</b><span>' + esc(option.text) +
-        (correct ? ' <small>· Correct</small>' : '') + '</span>' + (count == null ? '' : '<strong>' + count + '</strong>') + '</li>';
-    }).join('') + '</ol>' +
-    (open ? '<p>Answer on your phone in EventMarshal.</p>' : '') +
-    (Number.isFinite(question.count) ? '<p>' + question.count + (question.count === 1 ? ' response' : ' responses') + '</p>' : '') +
-    (question.explanation ? '<p>' + esc(question.explanation) + '</p>' : ''));
+  const options = question.bars || question.options || [], countOf = option => option.count ?? question.counts?.[option.key];
+  const total = options.reduce((sum, option) => sum + (countOf(option) || 0), 0), timed = open && Number.isFinite(question.end);
+  const status = timed ? '' : open ? 'Open' : question.status === 'paused' ? 'Paused' : visibleResults ? 'Results' : shown ? 'Answer' : question.results_pending ? 'Results pending' : 'Closed';
+  const progress = question.progress?.total > 1 ? '<small>Question ' + question.progress.position + ' of ' + question.progress.total + '</small>' : '';
+  target.toggleAttribute('data-long', String(question.prompt || '').length > 110 || options.length > 6);
+  target.toggleAttribute('data-shown', shown);
+  // Seconds are filled in afterwards, so a tick never redraws or replays the answers.
+  put(target, '<header>' + (EM.liveTheme?.mark(poll ? 'vote' : 'quiz') || '') + '<span class="label">' + label + '</span>' + progress + (status ? '<span class="status">' + status + '</span>' : '') + '</header>' +
+    '<div class="ask"><h2>' + esc(question.prompt) + '</h2>' + (timed ? '<span data-ring></span>' : '') + '</div>' +
+    (options.length ? '<ol' + (options.length > 6 ? ' data-many' : options.length < 3 || options.some(option => option.text.length > 70) ? ' data-wide' : '') + '>' + options.map((option, at) => {
+      const correct = question.correct?.includes(option.key), count = countOf(option), share = total ? Math.round(count / total * 100) : 0;
+      return '<li style="--at:' + at + ';--share:' + share + '%"' + (correct ? ' data-correct="true"' : '') + '>' + (count == null ? '' : '<i></i>') + '<b>' + esc(option.key) + '</b><span>' + esc(option.text) +
+        (correct ? ' <small>' + CHECK + 'Correct</small>' : '') + '</span>' + (count == null ? '' : '<strong>' + share + '%</strong>') + '</li>';
+    }).join('') + '</ol>' : '') +
+    (question.explanation ? '<p class="why">' + esc(question.explanation) + '</p>' : '') +
+    (open ? '<p>Answer on your phone in EventMarshal.</p>' : Number.isFinite(question.next) ? '<p data-next></p>' :
+      total || Number.isFinite(question.count) ? '<p>' + (question.count ?? total) + ((question.count ?? total) === 1 ? ' answer' : ' answers') + '</p>' : ''));
+  const ring = target.querySelector('[data-ring]'), next = target.querySelector('[data-next]');
+  if (ring) {
+    const left = Math.max(0, question.end - nowSec()), seconds = Math.ceil(left);
+    ring.textContent = seconds < 60 ? seconds : mmss(seconds);
+    ring.style.setProperty('--left', Number.isFinite(question.start) ? Math.min(1, left / Math.max(1, question.end - question.start)) : 1);
+    ring.toggleAttribute('data-last', left <= 5);
+  }
+  if (next) next.textContent = 'Next question in ' + Math.max(1, Math.ceil(question.next - nowSec())) + ' s';
 }
 function renderLeaderboard(target, rows) {
   put(target, '<h2>Quiz leaderboard</h2><p>Standings so far</p>' + (rows?.length ?
@@ -614,7 +653,7 @@ function draw() {
   if (!D || EM.workspaceChanging) {
     hideRegistrationFilm();
     questionBlock.hidden = $('quiz-leaderboard').hidden = true;
-    document.body.classList.remove('programme-layout', 'has-standings', 'with-media');
+    document.body.classList.remove('question-stage', 'programme-layout', 'has-standings', 'with-media');
     return;
   }
   applyDesign();
@@ -628,10 +667,11 @@ function draw() {
   const hasStandings = Array.isArray(D.quiz_leaderboard) && D.quiz_leaderboard.length > 0;
   const useHall = Boolean(hall) && landscape.matches && !question;
   questionBlock.hidden = !question;
-  document.body.classList.toggle('programme-layout', programmeCard && !useHall);
-  document.body.classList.toggle('has-standings', programmeCard && !useHall && hasStandings);
-  document.body.classList.toggle('with-media', Boolean(question) || registration);
+  document.body.classList.toggle('programme-layout', programmeCard && !useHall && !question);
+  document.body.classList.toggle('has-standings', programmeCard && !useHall && !question && hasStandings);
+  document.body.classList.toggle('with-media', registration);
   document.body.classList.toggle('hall-enabled', useHall);
+  document.body.classList.toggle('question-stage', Boolean(question));
   if (useHall) {
     try {
       hall.show({data:D, scene:current, now:nowSec(), elapsed:(displayTime()-fetchedAt)/1000, stale:!!err,

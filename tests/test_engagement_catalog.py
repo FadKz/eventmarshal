@@ -406,6 +406,7 @@ class EngagementCatalogTests(unittest.TestCase):
             catalog.submit_answer(state, run['id'], run['delivery']['id'], 'person-1', 1)
             self.assertNotIn('correct', str(catalog.player_view(state['runs'][0])))
             self.assertNotIn('correct', str(catalog.hall_view(state)))
+            self.assertNotIn('explanation', catalog.hall_view(state))
         with patch.object(catalog.time, 'time', return_value=115):
             self.assertEqual(catalog.player_view(state['runs'][0])['questions'][0]['correct'], [1])
             self.assertEqual(catalog.hall_view(state)['correct'], [1])
@@ -554,7 +555,8 @@ class EngagementCatalogTests(unittest.TestCase):
         self.assertEqual(visible['prompt'], 'Current question')
         self.assertNotIn('correct', str(visible))
         self.assertNotIn('Future secret', str(visible))
-        self.assertNotIn('options', visible)
+        self.assertEqual(visible['options'], ['A', 'B'])
+        self.assertEqual(visible['progress'], {'position': 1, 'total': 2})
         catalog.close_question(state, run['id'], expected_revision=5)
         self.assertNotIn('correct', str(catalog.hall_view(state)))
         catalog.reveal_question(state, run['id'], expected_revision=6)
@@ -622,7 +624,8 @@ class WorkspaceIsolationTests(unittest.TestCase):
         with patch.dict(os.environ, {'EVENTMARSHAL_ENGAGEMENT_V2':'1'}):
             result = service.public_state(names=False, presenter=True)
             self.assertEqual(result['quiz']['prompt'], 'Visible prompt?')
-            self.assertEqual(result['quiz']['options'], [])
+            self.assertEqual([item['text'] for item in result['quiz']['options']], ['A', 'B'])
+            self.assertFalse({'correct', 'bars', 'explanation'} & set(result['quiz']))
             self.assertNotIn('correct', result['quiz'])
             catalog.execute(service, 'close_question', {'run_id':run['id']}, expected_revision=5, request_id='6'*32, identity=identity)
             catalog.execute(service, 'reveal_question', {'run_id':run['id']}, expected_revision=6, request_id='7'*32, identity=identity)

@@ -53,8 +53,11 @@ questions and untick any you do not want before they reach the draft.
    so the organizer's browser can be closed. **Pause**, **End now**, **Next question
    now** and **Take over** are always available; sending or closing a question
    yourself also takes over.
-4. **Show on the hall screen** shares the activity with the hall. The hall sees the
-   question and timer while it is open and the answers only after they are shown.
+4. **Show on the hall screen** gives the question the whole hall screen, in the
+   event's screen design. While it is open the hall shows the question, its choices
+   and the countdown, never which choice is correct. After you show the answer it
+   marks the correct choice and adds the explanation, and the result bars once
+   there are enough answers to keep people anonymous.
    Turning it off restores the previous hall scene.
 5. **Send again** reopens a closed question whose answer has not been shown. People
    who answered keep their original answer. The answer count is always visible;

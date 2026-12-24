@@ -102,6 +102,23 @@ const test=async(name,fn)=>{try{await fn();console.log('PASS '+name);}catch(e){c
     assert.equal(d.window.document.getElementById('ann').textContent,'Please remain seated.');
     d.window.close();
   });
+  await test('an open hall question shows its choices, keeps the answer hidden and redraws only the clock',async()=>{
+    const quiz={kind:'question',activity:'quiz',prompt:'<b>Largest planet?</b>',status:'open',start:1800000000,end:1800000060,progress:{position:2,total:3},
+      options:[{key:'A',text:'Mars'},{key:'B',text:'Jupiter'}]};
+    const d=await load('live.html','/live',{'/api/public':{...publicState,scene:'info',quiz}},'bundle');const {document}=d.window;d.window.eval('draw()');
+    const block=document.getElementById('room-question');
+    assert(document.body.classList.contains('question-stage'));assert(!document.body.classList.contains('programme-layout'));
+    assert.equal(block.querySelector('h2').textContent,'<b>Largest planet?</b>');assert.equal(block.querySelector('h2 b'),null);
+    assert.equal(block.querySelectorAll('li').length,2);assert.equal(block.querySelector('[data-correct]'),null);
+    assert(block.querySelector('header').textContent.includes('Question 2 of 3'));
+    const first=block.querySelector('li'),clock=block.querySelector('[data-ring]');assert(clock.textContent);
+    d.window.eval('D.quiz={...D.quiz,end:D.quiz.end-20};draw()');
+    assert.equal(block.querySelector('li'),first,'A tick must not replay the answers');
+    d.window.eval("D.quiz={...D.quiz,status:'revealed',end:null,correct:['B'],explanation:'By far.',bars:[{key:'A',text:'Mars',count:1},{key:'B',text:'Jupiter',count:3}]};draw()");
+    assert.equal(block.querySelector('[data-correct] span').textContent.includes('Jupiter'),true);assert.equal(block.querySelector('[data-correct] strong').textContent,'75%');
+    assert(block.textContent.includes('By far.'));assert(block.textContent.includes('4 answers'));
+    d.window.eval('D.quiz=null;draw()');assert(!document.body.classList.contains('question-stage'));assert(block.hidden);d.window.close();
+  });
   await test('partial last team never gains an extra member during roster save',async()=>{
     const c={...config,participant_count:11};const ds={...state,config:c,configuration:c};
     const d=await load('admin.html','/admin#roster',{'/api/desk/state':ds});
