@@ -93,7 +93,7 @@ class Bench(test_assistant.Assistant):
         self.addCleanup(folder.cleanup)
         socket_path = folder.name + '/ai.sock'
         Path(folder.name, 'EVENTMARSHAL_ASSISTANT_CALLER_TOKEN').write_text('local-prototype')
-        link = bridge.Bridge(socket_path, options.port)
+        link = bridge.Bridge(socket_path, options.port, two_step=options.two_step)
         SERVER.CFG['ai_api_key'] = 'local-prototype'
         SERVER.GATEWAY_HEALTH['t'] = float('-inf')
         env = {'EVENTMARSHAL_GATEWAY_ENABLED': '1', 'EVENTMARSHAL_ASSISTANT_ENABLED': '1',
@@ -123,6 +123,7 @@ class Bench(test_assistant.Assistant):
         with conn:  # The app allows four questions a minute; age the earlier ones instead of waiting.
             conn.execute('UPDATE assistant_jobs SET created=created-61')
         self.post('/api/assistant/reset', {}, cookie=self.admin)
+        before = len(link.calls)
         started = time.monotonic()
         self.post('/api/assistant/message', {'message': question, 'operation_id': str(uuid.uuid4())}, cookie=self.admin)
         while True:
@@ -132,7 +133,7 @@ class Bench(test_assistant.Assistant):
             if message['status'] in event_assistant.TERMINAL:
                 break
         seconds = round(time.monotonic() - started, 2)
-        call = link.calls[-1] if message['source'] != 'event' and link.calls else {}
+        calls = link.calls[before:]
         card = message.get('proposal') or {}
         correct = False
         if expected and card.get('command') == expected:
@@ -142,8 +143,8 @@ class Bench(test_assistant.Assistant):
                 correct = False
         return {'question': question, 'seconds': seconds, 'status': message['status'], 'expected': expected,
                 'command': card.get('command'), 'arguments': card.get('arguments'), 'card': bool(card),
-                'correct': correct, 'valid_json': call.get('valid_json'), 'answer': message['text'],
-                'raw': call.get('text')}
+                'correct': correct, 'valid_json': bool(calls) and calls[-1].get('valid_json', False), 'answer': message['text'],
+                'raw': [call['text'] for call in calls]}
 
 
 def wait_ready(port, process, minutes):
@@ -151,33 +152,41 @@ def wait_ready(port, process, minutes):
     body = json.dumps({'model': 'default_model', 'max_tokens': 1, 'messages': [{'role': 'user', 'content': 'hi'}]}).encode()
     while time.time() < deadline:
         if process.poll() is not None:
-            raise SystemExit('The MLX server stopped. See its log.')
+            raise SystemExit('The model server stopped. See its log.')
         try:
             request = urllib.request.Request('http://127.0.0.1:%d/v1/chat/completions' % port, body, {'Content-Type': 'application/json'})
             urllib.request.urlopen(request, timeout=300).read()
             return
         except OSError:
             time.sleep(2)
-    raise SystemExit('The MLX server was not ready in time.')
+    raise SystemExit('The model server was not ready in time.')
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--model', required=True)
+    parser.add_argument('--backend', choices=('mlx', 'apple'), default='mlx')
+    parser.add_argument('--model', help='required for the mlx backend')
+    parser.add_argument('--two-step', action='store_true', help='send command schemas only when needed')
     parser.add_argument('--port', type=int, default=8099)
     parser.add_argument('--out', default='results.json')
     parser.add_argument('--log', default='mlx-server.log')
     parser.add_argument('--template-args', default='{"enable_thinking": false}')
     options = parser.parse_args()
+    if options.backend == 'mlx' and not options.model:
+        parser.error('--model is required for the mlx backend')
+    command = ([sys.executable, str(Path(bridge.__file__).with_name('apple_server.py')), '--port', str(options.port)]
+               if options.backend == 'apple' else
+               [sys.executable, '-m', 'mlx_lm', 'server', '--model', options.model, '--port', str(options.port),
+                '--chat-template-args', options.template_args])
     out, log = Path(options.out).resolve(), Path(options.log).resolve()
-    results = {'model': options.model, 'machine': platform.platform(), 'assistant': []}
+    results = {'model': options.model or 'Apple on-device', 'two_step': options.two_step, 'machine': platform.platform(), 'assistant': []}
     with open(log, 'w', encoding='utf-8') as sink:
-        process = subprocess.Popen([sys.executable, '-m', 'mlx_lm', 'server', '--model', options.model, '--port', str(options.port),
-                                    '--chat-template-args', options.template_args], stdout=sink, stderr=sink)
+        process = subprocess.Popen(command, stdout=sink, stderr=sink)
         peak = Peak(process.pid)
         try:
             wait_ready(options.port, process, 10)
-            peak.start()
+            if options.backend == 'mlx':  # Apple's model runs in a system process, not in ours.
+                peak.start()
             Bench.options, Bench.results = options, results
             outcome = unittest.TextTestRunner(verbosity=0).run(Bench())
         finally:
