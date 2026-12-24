@@ -8,6 +8,8 @@ import hashlib
 import json
 import uuid
 
+import database
+
 ENGAGED = {'ready', 'pitch', 'collecting', 'review', 'completed'}
 
 
@@ -40,6 +42,7 @@ def get(s):
     # Upgrade existing final ballots without deleting or retagging history.
     if not f.get('run_id'):
         with s.LOCK:
+            database.forget_reads()     # another request may have finished this upgrade
             latest = s.kv_get('final')
             if latest and latest.get('run_id'):
                 return get(s)
@@ -58,6 +61,7 @@ def get(s):
             s.kv_set('final',f)
     if f.get('legacy') and 'legacy_ballot_ids' not in f:
         with s.LOCK:
+            database.forget_reads()
             f = deepcopy(s.kv_get('final'))
             if 'legacy_ballot_ids' not in f:
                 f['legacy_ballot_ids'] = [row['id'] for row in sheets(s,f)]

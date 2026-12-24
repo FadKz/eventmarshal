@@ -54,6 +54,38 @@ class PublicFastPaths(unittest.TestCase):
         self.assertNotIn('set-cookie', headers)
         self.assertNotIn('x-event-context', headers)
 
+    def test_pages_ask_for_versioned_assets_that_browsers_keep(self):
+        version = access.S.ASSET_VERSION
+        with patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1'}):
+            _, _, headers = access.request('GET', '/static/app.css?v=' + version, headers={'Host': 'localhost'})
+            self.assertIn('immutable', headers['cache-control'][0])
+            # A page from another release must not pin this release's file to its own address.
+            _, _, headers = access.request('GET', '/static/app.css?v=older', headers={'Host': 'localhost'})
+            self.assertNotIn('immutable', headers['cache-control'][0])
+        # Without hosting, an edited file shows up on the next load.
+        _, _, headers = access.request('GET', '/static/app.css?v=' + version, headers={'Host': 'localhost'})
+        self.assertNotIn('immutable', headers['cache-control'][0])
+
+    def test_every_shared_file_a_page_names_carries_the_version(self):
+        for name in os.listdir(access.S.STATIC):
+            if name.endswith(('.html', '.js', '.css')):
+                with open(os.path.join(access.S.STATIC, name), 'rb') as source:
+                    served = access.S.version_assets(source.read()).decode('utf-8')
+                for asset, rest in re.findall(r'/static/((?:fonts/)?[A-Za-z0-9._-]+)(\??)', served):
+                    if asset in access.S.PUBLIC_ASSETS:
+                        with self.subTest(file=name, asset=asset):
+                            self.assertEqual(rest, '?')
+
+    def test_unchanged_asset_is_not_sent_again(self):
+        _, _, headers = access.request('GET', '/static/app.css', headers={'Host': 'localhost'})
+        tag = headers['etag'][0]
+        for value in (tag, 'W/' + tag, '"other", ' + tag):
+            with self.subTest(value=value):
+                status, body, _ = access.request('GET', '/static/app.css', headers={'Host': 'localhost', 'If-None-Match': value})
+                self.assertEqual((status, bool(body)), (304, False))
+        status, body, _ = access.request('GET', '/static/app.css', headers={'Host': 'localhost', 'If-None-Match': '"other"'})
+        self.assertEqual((status, bool(body)), (200, True))
+
     def test_unlisted_asset_is_not_exposed(self):
         status, _, _ = access.request('GET', '/static/../server.py')
         self.assertNotEqual(status, 200)

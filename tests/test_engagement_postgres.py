@@ -12,6 +12,97 @@ import server
 
 
 @unittest.skipUnless(os.environ.get('EVENTMARSHAL_TEST_DATABASE_URL'), 'Disposable PostgreSQL URL required')
+class PostgresRequestReads(unittest.TestCase):
+    """One GET request keeps rows; the next one always sees what others changed."""
+
+    def setUp(self):
+        import database
+        self.database = database
+        with patch.dict(os.environ, {'EVENTMARSHAL_DB_BACKEND': 'postgres',
+                                     'EVENTMARSHAL_DATABASE_URL': os.environ['EVENTMARSHAL_TEST_DATABASE_URL'],
+                                     'EVENTMARSHAL_DB_SCHEMA_PREFIX': 'readtest_' + uuid4().hex[:12]}):
+            self.db, self.other = [server.open_db('/tmp/engagement-test/judging.db') for _ in range(2)]
+        self.addCleanup(self.db.close)
+        self.addCleanup(self.other.close)
+
+    def test_values_survive_client_side_quoting(self):
+        text = "O'Brien \\ 100% ? :name %s \u00e9\n; DROP TABLE kv; --"
+        self.db.execute('INSERT INTO kv(k,v) VALUES(?,?)', (text, text))
+        self.assertEqual(self.db.execute('SELECT v FROM kv WHERE k=?', (text,)).fetchone()[0], text)
+        self.db.executemany('INSERT INTO audit(ts,actor,detail) VALUES(?,?,?)', [(1766565591.123456, 'a', None), (-2.5, 'b', text)])
+        rows = self.db.execute('SELECT ts,detail FROM audit WHERE actor IN (?,?) ORDER BY id', ('a', 'b')).fetchall()
+        self.assertEqual([tuple(row) for row in rows], [(1766565591.123456, None), (-2.5, text)])
+        self.assertEqual(self.db.execute('INSERT INTO sheets(kind,ai) VALUES(?,?)', ('round', -1)).lastrowid, 1)
+
+    def test_a_failed_statement_changes_nothing_and_leaves_the_connection_usable(self):
+        self.db.execute("INSERT INTO kv(k,v) VALUES('mode','1')")
+        with self.assertRaises(self.database.integrity_errors()):
+            self.db.execute("INSERT INTO kv(k,v) VALUES('mode','2')")
+        self.assertEqual(self.db.execute("SELECT v FROM kv WHERE k='mode'").fetchone()[0], '1')
+
+    def test_content_edits_are_picked_up_whatever_the_text_holds(self):
+        with patch.object(server, 'DB', self.db), patch.object(server, 'CONTENT', server.load_content(self.db)):
+            content = dict(server.CONTENT, content_version=2, note='nul \u0000 and half \ud83d')
+            self.other.execute("INSERT INTO kv(k,v) VALUES('content_current',?)", (server.json.dumps(content),))
+            self.assertEqual(server.refresh_content()['content_version'], 2)
+            with patch.object(server, 'load_content', side_effect=AssertionError('read again without an edit')):
+                self.assertEqual(server.refresh_content()['content_version'], 2)
+
+    def test_upgrading_an_old_final_never_restores_an_earlier_copy(self):
+        final = {'pairs': [1, 2], 'run_id': 'legacy-1', 'legacy': True, 'status': 'ready', 'current': 0}
+        self.db.execute("INSERT INTO kv(k,v) VALUES('final',?)", (server.json.dumps(final),))
+        with patch.object(server, 'DB', self.db), self.database.request_reads():
+            server.kv_get('final')
+            self.other.execute("UPDATE kv SET v=? WHERE k='final'", (server.json.dumps(dict(final, status='completed', current=1)),))
+            server.final_event.get(server)
+        stored = server.json.loads(self.other.execute("SELECT v FROM kv WHERE k='final'").fetchone()[0])
+        self.assertEqual((stored['status'], stored['current'], stored['legacy_ballot_ids']), ('completed', 1, []))
+
+    def test_a_long_request_does_not_put_an_old_event_size_back(self):
+        with patch.object(server, 'DB', self.db), patch.object(server, 'CONTENT', server.bundled_content()), \
+             patch.dict(server.CFG, {'pairs': 30, 'stations': 8, 'rounds': 4}):
+            server.event_config.activate(server)
+            with self.database.request_reads():
+                server.event_config.config(server)
+                server.CFG['pairs'] = 31
+                server.event_config.config(server)
+                self.assertEqual(server.CFG['pairs'], 31)
+
+    def test_signing_someone_out_applies_to_their_next_request(self):
+        token, now = 'T' * 43, server.time.time()
+        self.db.execute("INSERT INTO access_credentials(id,label,role,lookup,password_hash,created,dataset) VALUES('c1','Olive','desk','l','h',?,'global')", (now,))
+        server.event_roles.ensure_account(self.db, self.db.execute("SELECT * FROM access_credentials WHERE id='c1'").fetchone())
+        self.db.execute("INSERT INTO role_sessions(digest,role,station,judge,expires,credential_id,dataset,legacy_gate) VALUES(?,'desk',0,'',?,'c1','global',0)",
+                        (server.credential_digest(token), now + 600))
+        headers = {'Cookie': 'pp_access=' + token}
+        cfg = {'secret': 's', 'stations': 8, 'password': 'p'}
+
+        def ask(warm):
+            with self.database.request_reads():
+                if warm:
+                    server.event_access.warm(server, headers)
+                found = server.event_access.root_session(server, headers)
+                again = server.event_access.root_session(server, headers)
+                self.assertEqual(found, again)
+                return found
+
+        with patch.dict(os.environ, {'EVENTMARSHAL_HOSTED': '1'}), patch.object(server, 'DB', self.db), \
+             patch.object(server, 'AUTH_DB', self.db), patch.object(server, 'WORKSPACE', None), patch.object(server, 'CFG', cfg):
+            cold, warm = ask(False), ask(True)
+            self.assertEqual(cold['account_label'], 'Olive')
+            self.assertEqual({g['role'] for g in cold['grants']}, {'organizer', 'scoring'})
+            self.assertEqual(cold, warm)
+            self.other.execute("DELETE FROM account_grants WHERE role='scoring'")
+            self.assertEqual({g['role'] for g in ask(True)['grants']}, {'organizer'})
+            self.other.execute("UPDATE access_credentials SET active=0 WHERE id='c1'")
+            self.assertIsNone(ask(True))
+            self.other.execute("UPDATE access_credentials SET active=1 WHERE id='c1'")
+            self.assertIsNotNone(ask(True))
+            self.other.execute("UPDATE role_sessions SET expires=?", (now - 1,))
+            self.assertIsNone(ask(True))
+
+
+@unittest.skipUnless(os.environ.get('EVENTMARSHAL_TEST_DATABASE_URL'), 'Disposable PostgreSQL URL required')
 class PostgresConcurrency(unittest.TestCase):
     def test_two_instances_opening_the_same_question_are_serialized(self):
         environment = {'EVENTMARSHAL_DB_BACKEND':'postgres', 'EVENTMARSHAL_DATABASE_URL':os.environ['EVENTMARSHAL_TEST_DATABASE_URL'],

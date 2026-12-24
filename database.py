@@ -140,6 +140,100 @@ class Row:
         return self._columns
 
 
+# ── Reads shared within one GET request ──
+#
+# One screen asks for the same few rows many times: the event record, the roster,
+# the signed-in account. On a server database each ask is a network round trip, so
+# a GET request keeps the rows it has already read. The rules keep this safe:
+#
+# - Only the statements below are kept. A GET that changes one of these rows and
+#   writes it back must call forget_reads() first (final_event.get does), so an
+#   older copy cannot overwrite somebody's change. Quiz state is never kept.
+# - Rows live for one request on one thread and are never shared with another.
+# - Any write or transaction by the request drops every kept row, and nothing is
+#   kept or answered from memory while its transaction is open.
+# - POST requests never use it.
+_READS = threading.local()
+
+# Small settings read by almost every screen, fetched together in one statement.
+_SETTING_KEYS = ('event_configuration', 'event_record', 'mode', 'clock', 'final', 'reveal', 'program',
+                 'public', 'calib', 'attendees', 'event_logo')
+_SETTING_FILTER = "k IN (%s) OR k LIKE 'sclock:%%'" % ",".join("'%s'" % key for key in _SETTING_KEYS)
+
+
+def _shared_setting(key) -> bool:
+    return key in _SETTING_KEYS or str(key).startswith('sclock:')
+
+
+@dataclass(frozen=True)
+class _Bulk:
+    """Every row a lookup could ask for. The last ``keys`` columns hold the lookup's parameters."""
+    statement: str
+    keys: int
+    accepts: object = None      # only these keys are covered by the statement
+    first: bool = False         # load everything on the first lookup, not the second
+
+
+_SHARED_READS: dict[str, _Bulk | None] = {
+    "SELECT v FROM kv WHERE k=?":
+        _Bulk("SELECT v,k FROM kv WHERE " + _SETTING_FILTER, 1, _shared_setting, True),
+    "SELECT * FROM roster WHERE pair=?": _Bulk("SELECT r.*,r.pair FROM roster r", 1),
+    "SELECT * FROM roster_members WHERE pair=?": _Bulk("SELECT r.*,r.pair FROM roster_members r", 1),
+    "SELECT pair,station,round_no AS round,scenario FROM team_assignments WHERE pair=?":
+        _Bulk("SELECT pair,station,round_no AS round,scenario,pair FROM team_assignments", 1),
+    "SELECT pair FROM team_assignments WHERE round_no=? AND station=? ORDER BY pair":
+        _Bulk("SELECT pair,round_no,station FROM team_assignments ORDER BY pair", 2),
+    "SELECT * FROM access_credentials WHERE role='participant' AND active=1 AND pair=? AND member=? AND dataset=?":
+        _Bulk("SELECT c.*,c.pair,c.member,c.dataset FROM access_credentials c WHERE role='participant' AND active=1", 3),
+    "SELECT id,revision,active FROM person_accounts WHERE id=?":
+        _Bulk("SELECT id,revision,active,id FROM person_accounts", 1),
+    "SELECT * FROM role_sessions WHERE digest=?": None,
+    "SELECT * FROM access_credentials WHERE id=? AND active=1": None,
+    "SELECT 1 FROM person_accounts WHERE id=?": None,
+    "SELECT * FROM person_accounts WHERE id=? AND active=1": None,
+    "SELECT * FROM account_grants WHERE account_id=? AND dataset IN ('global',?)": None,
+    "SELECT * FROM sheets WHERE kind=? AND voided=0 ORDER BY id": None,
+    "SELECT md5(v) FROM kv WHERE k='content_current'": None,
+}
+
+
+@contextmanager
+def request_reads():
+    """Keep repeated reads for the length of one GET request on this thread."""
+    _READS.rows, _READS.paused = {}, 0
+    try:
+        yield
+    finally:
+        _READS.rows = None
+
+
+def forget_reads() -> None:
+    """The next read of this request goes to the database."""
+    if getattr(_READS, 'rows', None) is not None:
+        _READS.rows = {}
+
+
+def first_use(name: str) -> bool:
+    """True for work to do once per kept read, and always when rows are not kept."""
+    rows = getattr(_READS, 'rows', None)
+    if rows is None or getattr(_READS, 'paused', 0):
+        return True
+    if name in rows:
+        return False
+    rows[name] = True
+    return True
+
+
+def _pause_reads() -> None:
+    forget_reads()
+    _READS.paused = getattr(_READS, 'paused', 0) + 1
+
+
+def _resume_reads() -> None:
+    forget_reads()
+    _READS.paused = max(0, getattr(_READS, 'paused', 0) - 1)
+
+
 class PostgresCursor:
     def __init__(self, cursor, prefetched: Sequence[object] | None = None, lastrowid=None):
         self._cursor = cursor
@@ -188,8 +282,103 @@ class PostgresConnection:
         self._lock = threading.RLock()
         self._manual_transaction = False
         self._context_depth = 0
+        self._path_set = False
+
+    def _run(self, cursor, sql: str, values):
+        """Send one statement in a single round trip, always inside this schema.
+
+        A transaction pooler may hand every transaction to another server
+        session, so the schema is selected once per transaction. It travels in
+        the same message as the statement: PostgreSQL runs both in one implicit
+        transaction when none is open, so a lone statement needs no separate
+        BEGIN, SET and COMMIT messages (each costs a network round trip).
+        Parameters are quoted by psycopg's client-side cursor, because the
+        extended protocol cannot carry two statements.
+        """
+        from psycopg.pq import TransactionStatus
+        in_transaction = self._connection.info.transaction_status == TransactionStatus.INTRANS
+        if in_transaction and self._path_set:
+            cursor.execute(sql, values)
+            return
+        cursor.execute('SET LOCAL search_path TO "' + self.schema + '"; ' + sql, values)
+        while cursor.nextset():
+            pass
+        self._path_set = in_transaction
+
+    def _begin(self):
+        self._path_set = False
+        self._connection.execute("BEGIN")
 
     def execute(self, statement: str, parameters: Sequence[object] = ()):
+        rows = getattr(_READS, 'rows', None)
+        if rows is not None:
+            if not getattr(_READS, 'paused', 0) and statement in _SHARED_READS and not isinstance(parameters, Mapping):
+                kept = self._shared_read(rows, statement, tuple(parameters))
+                if kept is not None:
+                    return MemoryCursor(kept)
+            elif not re.match(r"\s*SELECT\b", statement, re.I):
+                forget_reads()
+        return self._execute(statement, parameters)
+
+    def _shared_read(self, rows: dict, statement: str, values: tuple):
+        """Rows for a lookup in _SHARED_READS, or None when it must be asked as written."""
+        bulk = _SHARED_READS[statement]
+        if bulk and bulk.accepts and not (len(values) == 1 and bulk.accepts(values[0])):
+            return None
+        everything = rows.get((id(self), statement))
+        if everything is not None:
+            return everything.get(values, ())
+        key = (id(self), statement, values)
+        if key in rows:
+            return rows[key]
+        seen = (id(self), statement, 'seen')
+        if bulk and (bulk.first or seen in rows):
+            everything = self._by_key(bulk, self._execute(bulk.statement).fetchall())
+            rows[(id(self), statement)] = everything
+            return everything.get(values, ())
+        rows[seen] = True
+        rows[key] = self._execute(statement, values).fetchall()
+        return rows[key]
+
+    def prefetch(self, lookups) -> None:
+        """Keep the rows of several _SHARED_READS lookups, all read in one round trip.
+
+        Each lookup is ``(statement, parameters, sql, sql_parameters)``: ``sql`` finds the
+        rows and ``parameters`` is what the application will ask with, or a function
+        that takes the row lists read so far and returns it (None to keep nothing).
+        ``parameters`` of ``...`` keeps every row of the statement's bulk form.
+        """
+        rows = getattr(_READS, 'rows', None)
+        if rows is None or getattr(_READS, 'paused', 0):
+            return
+        text, values = [], []
+        for statement, _, sql, sql_parameters in lookups:
+            text.append(postgres_sql(sql or _SHARED_READS[statement].statement))
+            values.extend(sql_parameters)
+        found = []
+        with self._lock:
+            cursor = self._connection.cursor()
+            cursor.execute('SET LOCAL search_path TO "' + self.schema + '"; ' + "; ".join(text), tuple(values))
+            while cursor.nextset():
+                columns = tuple(column.name for column in cursor.description)
+                found.append([Row(columns, row) for row in cursor.fetchall()])
+        for (statement, parameters, _, _), result in zip(lookups, found):
+            if parameters is ...:
+                rows[(id(self), statement)] = self._by_key(_SHARED_READS[statement], result)
+                continue
+            asked = parameters(found) if callable(parameters) else parameters
+            if asked is not None:
+                rows[(id(self), statement, tuple(asked))] = result
+
+    @staticmethod
+    def _by_key(bulk: _Bulk, found) -> dict:
+        everything: dict = {}
+        for row in found:
+            data = tuple(row)
+            everything.setdefault(data[-bulk.keys:], []).append(Row(row.keys()[:-bulk.keys], data[:-bulk.keys]))
+        return everything
+
+    def _execute(self, statement: str, parameters: Sequence[object] = ()):
         pragma = re.fullmatch(r"\s*PRAGMA\s+table_info\(([^)]+)\)\s*;?", statement, re.I)
         if pragma:
             table = pragma.group(1).strip().strip('"')
@@ -214,21 +403,11 @@ class PostgresConnection:
             cursor = self._connection.cursor()
             values = parameters if isinstance(parameters, Mapping) else tuple(parameters)
             standalone = self._context_depth == 0 and not self._manual_transaction
+            self._run(cursor, sql, values)
             if standalone:
-                self._connection.execute("BEGIN")
-            try:
-                cursor.execute('SET LOCAL search_path TO "' + self.schema + '"')
-                cursor.execute(sql, values)
-                if standalone:
-                    columns = tuple(column.name for column in (cursor.description or ()))
-                    rows = [Row(columns, row) for row in cursor.fetchall()] if columns else []
-                    rowcount = cursor.rowcount
-                    self._connection.commit()
-                    return MemoryCursor(rows, rowcount=rowcount, lastrowid=rows[0][0] if returning and rows else None)
-            except BaseException:
-                if standalone:
-                    self._connection.rollback()
-                raise
+                columns = tuple(column.name for column in (cursor.description or ()))
+                rows = [Row(columns, row) for row in cursor.fetchall()] if columns else []
+                return MemoryCursor(rows, rowcount=cursor.rowcount, lastrowid=rows[0][0] if returning and rows else None)
             if returning:
                 values = cursor.fetchone()
                 return PostgresCursor(cursor, lastrowid=values[0] if values else None)
@@ -236,11 +415,12 @@ class PostgresConnection:
 
     def executemany(self, statement: str, rows: Iterable[Sequence[object]]):
         sql = postgres_sql(statement)
+        forget_reads()          # executemany only ever writes
         with self._lock:
             cursor = self._connection.cursor()
             standalone = self._context_depth == 0 and not self._manual_transaction
             if standalone:
-                self._connection.execute("BEGIN")
+                self._begin()
             try:
                 cursor.execute('SET LOCAL search_path TO "' + self.schema + '"')
                 cursor.executemany(sql, list(rows))
@@ -268,6 +448,7 @@ class PostgresConnection:
             self._connection.commit()
             if self._manual_transaction:
                 self._manual_transaction = False
+                _resume_reads()
                 self._lock.release()
 
     def rollback(self):
@@ -275,6 +456,7 @@ class PostgresConnection:
             self._connection.rollback()
             if self._manual_transaction:
                 self._manual_transaction = False
+                _resume_reads()
                 self._lock.release()
 
     def close(self):
@@ -285,15 +467,17 @@ class PostgresConnection:
         self._lock.acquire()
         try:
             if self._context_depth == 0:
-                self._connection.execute("BEGIN")
+                self._begin()
         except BaseException:
             self._lock.release()
             raise
         self._context_depth += 1
+        _pause_reads()
         return self
 
     def __exit__(self, kind, value, traceback):
         self._context_depth -= 1
+        _resume_reads()
         try:
             if self._context_depth == 0:
                 if kind is None:
@@ -315,8 +499,9 @@ class PostgresConnection:
                 return
             from psycopg.pq import TransactionStatus
             if self._connection.info.transaction_status == TransactionStatus.IDLE:
-                self._connection.execute("BEGIN")
+                self._begin()
             self._manual_transaction = True
+            _pause_reads()
         except BaseException:
             self._lock.release()
             raise
@@ -353,7 +538,8 @@ def connect(path: str | os.PathLike[str], config: BackendConfig | None = None):
         raise RuntimeError("Install psycopg[binary] to use PostgreSQL or Supabase.") from error
 
     schema = schema_for_path(path, selected.schema_prefix)
-    raw = psycopg.connect(postgres_client_url(selected.url, schema), prepare_threshold=None, connect_timeout=10, autocommit=True)
+    raw = psycopg.connect(postgres_client_url(selected.url, schema), prepare_threshold=None, connect_timeout=10, autocommit=True,
+                          cursor_factory=psycopg.ClientCursor)
     with raw.transaction(), raw.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("eventmarshal:schema:" + schema,))
         try:

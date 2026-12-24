@@ -58,6 +58,31 @@ PUBLIC_ASSETS = frozenset((
     'passkeys.js', 'welcome.js', 'live-theme.js', 'live-theme.css', 'screen-design.js', 'screen-design.css', 'event-logo.js',
     *('fonts/%s.woff2' % name for name in ('bricolage-grotesque', 'dm-serif-display', 'barlow-condensed', 'fredoka')), 'fonts/OFL.txt',
 ))
+# Pages ask for /static/<name>?v=<ASSET_VERSION>. The version covers every shared file,
+# so a release changes every address and browsers may keep each copy for good.
+STATIC_REFERENCE = re.compile(rb"/static/((?:fonts/)?[A-Za-z0-9._-]+)(?=[\"')])")
+ASSET_CACHE = "public, max-age=31536000, immutable"
+
+
+def _asset_version():
+    digest = hashlib.sha256()
+    for name in sorted(PUBLIC_ASSETS):
+        path = os.path.join(STATIC, name)
+        if os.path.isfile(path):
+            with open(path, "rb") as source:
+                digest.update(name.encode() + b"\0" + hashlib.sha256(source.read()).digest())
+    return digest.hexdigest()[:16]
+
+
+ASSET_VERSION = _asset_version()
+
+
+def version_assets(data):
+    """Point every reference to a shared file at this release's copy."""
+    return STATIC_REFERENCE.sub(
+        lambda match: match[0] + b"?v=" + ASSET_VERSION.encode() if match[1].decode() in PUBLIC_ASSETS else match[0], data)
+
+
 DATA = os.environ.get("EVENTMARSHAL_DATA") or os.path.join(HERE, "data")    # EVENTMARSHAL_DATA: a mounted volume when run in a container
 ROUND_SECONDS = 900          # 10 pitch + 3 feedback + 2 change over
 FINAL_SECONDS = 480
@@ -1265,14 +1290,24 @@ def content_version(version):
         return json.load(source)
 
 
+CONTENT_DIGEST_READ = "SELECT md5(v) FROM kv WHERE k='content_current'"
+CONTENT_SEEN = None          # (connection, digest) of the saved document CONTENT was last compared with
+
+
 def refresh_content():
     """Pick up an edit committed by another server process."""
-    global CONTENT
+    global CONTENT, CONTENT_SEEN
     if not database.is_server(DB):
+        return CONTENT
+    # Compare a digest first: the whole document is only read after an edit.
+    row = DB.execute(CONTENT_DIGEST_READ).fetchone()
+    seen = (id(DB), row[0] if row else None)
+    if seen == CONTENT_SEEN:
         return CONTENT
     latest = load_content(DB, DATA)
     if latest.get("content_version", 1) != CONTENT.get("content_version", 1):
         CONTENT = latest
+    CONTENT_SEEN = seen
     return CONTENT
 
 
@@ -1765,8 +1800,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         if WORKSPACE:
             self.send_header("X-Event-Context", WORKSPACE.context)
-        identity = event_access.session(sys.modules[__name__], self.headers)
-        access_context = getattr(self, '_response_access_context', (identity or {}).get('context', ''))
+        access_context = getattr(self, '_response_access_context', None)
+        if access_context is None:
+            access_context = (event_access.session(sys.modules[__name__], self.headers) or {}).get('context', '')
         if access_context:
             self.send_header('X-Access-Context', access_context)
         self.send_header("Referrer-Policy", "no-referrer")
@@ -1801,6 +1837,7 @@ class Handler(BaseHTTPRequestHandler):
         if hosted() and ct == 'text/html':
             data = re.sub(br"<body(?=[ >])", b'<body data-scoped="1"', data, count=1)
         if ct == "text/html":
+            data = version_assets(data)
             identity = event_design.page_attributes(sys.modules[__name__], named=name in ('live.html', 'board.html')).encode('utf-8', 'replace')
             data = re.sub(br"<body(?=[ >])", lambda match: match[0] + identity, data, count=1)
         if ct == "text/html" and WORKSPACE:
@@ -1890,11 +1927,24 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.isfile(file_path):
                 with open(file_path, 'rb') as source:
                     data = source.read()
+                if name.endswith(('.js', '.css')):
+                    data = version_assets(data)
+                # A local kit keeps revalidating, so an edited file shows up without a restart.
+                versioned = hosted() and parse_qs(urlparse(self.path).query).get('v') == [ASSET_VERSION]
+                etag = '"%s"' % hashlib.sha256(data).hexdigest()[:16]
+                # Weak tags are compared by value: a compressing proxy may add the W/ prefix.
+                if etag in [tag.strip().removeprefix('W/') for tag in self.headers.get('If-None-Match', '').split(',')]:
+                    self.send_response(304)
+                    self.send_header('ETag', etag)
+                    self.send_header('Cache-Control', ASSET_CACHE if versioned else 'public, max-age=0, s-maxage=60')
+                    self.end_headers()
+                    return
                 content_type = {'css': 'text/css; charset=utf-8', 'js': 'application/javascript', 'png': 'image/png', 'woff2': 'font/woff2', 'txt': 'text/plain; charset=utf-8'}[name.rsplit('.', 1)[-1]]
                 self.send_response(200)
                 self.send_header('Content-Type', content_type)
                 self.send_header('Content-Length', str(len(data)))
-                self.send_header('Cache-Control', 'public, max-age=0, s-maxage=60')
+                self.send_header('Cache-Control', ASSET_CACHE if versioned else 'public, max-age=0, s-maxage=60')
+                self.send_header('ETag', etag)
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.end_headers()
                 if self.command != 'HEAD':
@@ -1947,8 +1997,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         with WORKSPACE.read() if WORKSPACE else nullcontext():
             try:
-                refresh_content()
-                self._dispatch_GET()
+                with database.request_reads():
+                    event_access.warm(sys.modules[__name__], self.headers)
+                    refresh_content()
+                    self._dispatch_GET()
             finally:
                 REQUEST_AUTH.identity = None
                 finish_signin_attempt()
@@ -2322,7 +2374,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path == "/api/sync":
                     LIVE[station] = {"t": time.time(), "ticks": b.get("ticks"), "asked": b.get("asked"), "judge": str(b.get("judge", ""))[:60]}
                     try:
-                        return self.send(200, judge_state(station,b.get("final_pair")))
+                        with database.request_reads():      # a heartbeat reads like a GET
+                            return self.send(200, judge_state(station,b.get("final_pair")))
                     except ValueError as error:
                         return self.send(400,{"error":str(error)})
                 if path == "/api/submit":

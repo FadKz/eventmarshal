@@ -8,6 +8,12 @@
   sign anyone in and stops matching if their place changes hands. Only the Registration Desk
   page may ask for the camera, and pictures are read on the device and never sent. The QR
   reader is jsQR 1.4.0 (docs/licenses/jsQR.txt).
+- Pages load much faster on PostgreSQL and Supabase. A query now takes one network round
+  trip instead of four, a GET request reads the event settings, the roster and the
+  signed-in account once instead of dozens of times, and page views no longer wait for the
+  activity-log clean-up. Sign-in and permission checks are unchanged.
+- Browsers keep the shared scripts and styles until the next release instead of
+  downloading them on every page. Pages ask for them with a version in the address.
 - The Registration Desk is one check-in screen built around search
   (docs/REGISTRATION-WORKFLOW.md):
   - Type part of a name and press Enter to check in. Small spelling mistakes still find the

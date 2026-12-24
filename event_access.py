@@ -392,6 +392,53 @@ def create_staff(s, body, ident):
     return result
 
 
+KV = 'SELECT v FROM kv WHERE k=?'
+SESSION = 'SELECT * FROM role_sessions WHERE digest=?'
+CREDENTIAL = 'SELECT * FROM access_credentials WHERE id=? AND active=1'
+ACCOUNT_EXISTS = 'SELECT 1 FROM person_accounts WHERE id=?'
+ACCOUNT = 'SELECT * FROM person_accounts WHERE id=? AND active=1'
+GRANTS = "SELECT * FROM account_grants WHERE account_id=? AND dataset IN ('global',?)"
+
+
+def warm(s, headers):
+    """Read what nearly every GET needs in one trip per database.
+
+    This only fills the request's kept rows (database.request_reads). Every check in
+    root_session and event_roles still runs on them, and a lookup that was not
+    filled here goes to the database as before.
+    """
+    live, active = auth_db(s), s.DB
+    if live is None or not database.is_server(live) or not database.is_server(active):
+        return
+    token = s.cookie_of(headers, 'pp_access')
+    lookups = [(KV, ..., None, ())]
+    if token and re.fullmatch(r'[A-Za-z0-9_-]{43}', token):
+        digest, dataset = s.credential_digest(token), active_dataset(s)
+        person = ('(SELECT c.account_id FROM access_credentials c JOIN role_sessions r ON r.credential_id=c.id'
+                  ' WHERE r.digest=? AND c.active=1)')
+
+        def credential(found):
+            return (found[1][0]['credential_id'],) if found[1] and found[1][0]['credential_id'] else None
+
+        def account(found):
+            return (found[2][0]['account_id'],) if found[2] and found[2][0]['account_id'] else None
+
+        lookups += [
+            (SESSION, (digest,), SESSION, (digest,)),
+            (CREDENTIAL, credential, 'SELECT * FROM access_credentials WHERE active=1 AND id=(SELECT credential_id FROM role_sessions WHERE digest=?)', (digest,)),
+            (ACCOUNT_EXISTS, account, 'SELECT 1 FROM person_accounts WHERE id=' + person, (digest,)),
+            (ACCOUNT, account, 'SELECT * FROM person_accounts WHERE active=1 AND id=' + person, (digest,)),
+            (GRANTS, lambda found: account(found) and account(found) + (dataset,),
+             "SELECT * FROM account_grants WHERE dataset IN ('global',?) AND account_id=" + person, (dataset, digest)),
+        ]
+    content = (s.CONTENT_DIGEST_READ, (), s.CONTENT_DIGEST_READ, ())
+    if active is live:
+        lookups.append(content)
+    live.prefetch(lookups)
+    if active is not live:
+        active.prefetch([(KV, ..., None, ()), content])
+
+
 def root_session(s, headers):
     # Hosted identity is cookie-only. An old station bearer must never override
     # the browser's current sign-in or create a second hosted login mechanism.
@@ -399,16 +446,18 @@ def root_session(s, headers):
     if not token or not re.fullmatch(r'[A-Za-z0-9_-]{43}',token) or auth_db(s) is None:
         return None
     with s.LOCK:
-        r = auth_db(s).execute('SELECT * FROM role_sessions WHERE digest=? AND expires>?',(s.credential_digest(token),time.time())).fetchone()
-        if r and r['credential_id']=='owner-recovery' and admin_setup.owner_password_retired(s):
+        r = auth_db(s).execute(SESSION,(s.credential_digest(token),)).fetchone()
+        if not r or r['expires']<=time.time():
             return None
-        if not r or (r['assurance']=='participant_qr' and r['dataset'] != active_dataset(s)) or (s.hosted() and r['legacy_gate']) or (r['legacy_gate'] and r['role'] in ('admin','desk') and not s.site_ok(headers)):
+        if r['credential_id']=='owner-recovery' and admin_setup.owner_password_retired(s):
+            return None
+        if (r['assurance']=='participant_qr' and r['dataset'] != active_dataset(s)) or (s.hosted() and r['legacy_gate']) or (r['legacy_gate'] and r['role'] in ('admin','desk') and not s.site_ok(headers)):
             return None
         out = dict(r)
         out.update(label=r['judge'] or ('Owner' if r['role']=='admin' else r['role'].title()),pair=0,member=0)
         c = None
         if r['credential_id'] and r['credential_id'] != 'owner-recovery':
-            c = auth_db(s).execute('SELECT * FROM access_credentials WHERE id=? AND active=1',(r['credential_id'],)).fetchone()
+            c = auth_db(s).execute(CREDENTIAL,(r['credential_id'],)).fetchone()
             if not c:
                 return None
             out.update(label=c['label'],pair=c['pair'],member=c['member'])
@@ -516,6 +565,20 @@ def prune(s):
     auth_db(s).execute('DELETE FROM visitor_activity WHERE id <= COALESCE((SELECT id FROM visitor_activity ORDER BY id DESC LIMIT 1 OFFSET ?),0)',(MAX_EVENTS,))
 
 
+PRUNE_EVERY = 600       # seconds between clean-ups done by page views; opening the activity log always cleans up
+_last_prune = {}
+
+
+def prune_due(s):
+    """Whether this process should tidy the activity log now, so page views do not each pay for it."""
+    now, key = time.monotonic(), id(auth_db(s))
+    if key in _last_prune and now - _last_prune[key] < PRUNE_EVERY:
+        return False
+    _last_prune.clear()
+    _last_prune[key] = now
+    return True
+
+
 def track_response(s,h,status):
     """Record navigation, downloads, sign-ins and mutations, excluding poll traffic and payloads."""
     if auth_db(s) is None or getattr(h,'_activity_done',False):
@@ -549,7 +612,8 @@ def track_response(s,h,status):
         auth_db(s).execute('INSERT INTO visitor_activity(ts,visitor_id,credential_id,label,role,ip,country,region,city,action,path,status,dataset,actor_credential,actor_label,effective_credential,effective_role,profile_id,impersonation_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                      (time.time(),vid,credential,ident.get('label',ident.get('judge','')),role,ip,geo['country'],geo['region'],geo['city'],action,path,status,active_dataset(s),
                       actor.get('credential_id',''),actor.get('label',''),credential,role,(ident.get('impersonation') or {}).get('id',''),(ident.get('impersonation') or {}).get('mode','')))
-        prune(s)
+        if prune_due(s):
+            prune(s)
     if not valid:
         return 'pp_visitor='+vid+'.'+signature(vid)+'; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax'+('; Secure' if s.hosted() else '')
     return None
