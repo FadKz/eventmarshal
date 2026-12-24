@@ -173,14 +173,23 @@ def walk_in(s, body, actor):
     """Register a new arrival without asking staff to pick a team slot."""
     import event_people
     name_field(body.get('name'), 'participant name')
+    name_field(body.get('company', ''), 'company name', required=False)
+    if type(body.get('checked_in', False)) is not bool:
+        raise ValueError('Choose a valid check-in state.')
     with s.LOCK:
         if s.event_config._running(s) or s.event_config._final_started(s):
             raise Conflict('Judging is underway. Ask the Scoring Desk to handle team changes.')
+        before = s.event_config.config(s)['participant_count']
         try:
-            pair, member = event_people.place_walk_in(s)
-        except event_people.Full as error:
+            pair, member = event_people.place_walk_in(s, actor)
+        except ValueError as error:
             raise Conflict(str(error)) from None
-        update_roster(s, dict(body, pair=pair, member=member), 'register', actor)
+        try:
+            update_roster(s, dict(body, pair=pair, member=member), 'register', actor)
+        except BaseException:
+            # The place was added only for this person: take it back.
+            s.event_config.shrink_unused(s, before, actor)
+            raise
     return pair, member
 
 

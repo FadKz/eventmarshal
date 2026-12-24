@@ -968,7 +968,7 @@ async function showEventFiles(generation) {
   }
 }
 // ───────── Roster ─────────
-let ROWS = null, RDIRTY = false, rosterPeople = null;
+let ROWS = null, RDIRTY = false, rosterPeople = null, rosterRevision = null;
 const eventConfig = () => DS.configuration || DS.config || {team_size: 2, team_count: DS.pairs, judge_count: DS.stations.length, rounds: DS.rounds || Math.ceil(DS.pairs / DS.stations.length)};
 const memberCapacity = pair => Math.max(0,Math.min(eventConfig().team_size,(eventConfig().participant_count || eventConfig().team_count*eventConfig().team_size)-(pair-1)*eventConfig().team_size));
 const rsc = row => ({round: row.round || Math.ceil(row.pair / eventConfig().judge_count), station: row.station || ((row.pair - 1) % eventConfig().judge_count) + 1});
@@ -977,7 +977,7 @@ async function vRoster() {
   if (!roster) {
     const result = await get('/api/desk/roster');
     if (generation !== sectionKey) return;
-    roster = result.roster; rosterPeople = result.people || null; ROWS = null;
+    roster = result.roster; rosterPeople = result.people || null; rosterRevision = result.revision; ROWS = null;
   }
   if (rosterPeople && !rosterPeople.grouped) return vPeopleList(generation);
   const size = eventConfig().team_size;
@@ -1036,9 +1036,9 @@ async function vRoster() {
   $('rclr').onclick = () => { if (confirm('Clear the names in this table? Changes apply only after Save teams. Existing credentials for changed people will stop working.')) fill(ROWS.map(r => ({pair:r.pair,partner:'',members:r.members.map(m=>({id:m.id,name:'',coach:0}))}))); };
   $('rsave').onclick = async e => {
     const button = e.currentTarget; button.disabled = true;
-    try { const result = await post('/api/desk/roster', {rows: ROWS}); roster = ROWS = null; RDIRTY = false;
+    try { const result = await post('/api/desk/roster', {rows: ROWS, revision: rosterRevision}); roster = ROWS = null; RDIRTY = false;
       if (generation !== sectionKey) return; await vRoster(); if (generation === sectionKey) setStatus('Saved ' + result.rows + ' teams.');
-    } catch (error) { fail(error, generation); } finally { button.disabled = false; }
+    } catch (error) { if (error.status === 409) roster = null; fail(error, generation); } finally { button.disabled = false; }
   };
 }
 
@@ -1097,10 +1097,10 @@ function vPeopleList(generation) {
   $('rclr').onclick = () => { if (confirm('Clear every name in this list? Changes apply only after Save people. Access for removed people stops working.')) { ROWS.forEach(r => { r.members[0].name = ''; r.partner = ''; }); RDIRTY = true; vPeopleList(generation); } };
   $('rsave').onclick = async e => {
     const button = e.currentTarget; button.disabled = true;
-    try { const result = await post('/api/desk/roster', {rows: ROWS, grow_to: ROWS.length}); roster = ROWS = null; RDIRTY = false;
+    try { const result = await post('/api/desk/roster', {rows: ROWS, grow_to: ROWS.length, revision: rosterRevision}); roster = ROWS = null; RDIRTY = false;
       if (generation !== sectionKey) return; DS = await get('/api/desk/state').catch(() => DS); await vRoster();
       if (generation === sectionKey) setStatus('Saved ' + result.rows + ' places.');
-    } catch (error) { fail(error, generation); } finally { button.disabled = false; }
+    } catch (error) { if (error.status === 409) roster = null; fail(error, generation); } finally { button.disabled = false; }
   };
 }
 

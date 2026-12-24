@@ -97,6 +97,37 @@ class EventPeople(day.EventDayRehearsal):
         self.assertEqual([p['name'] for p in listed['people']], ['Ada Example', 'Ben Walkin'])
         self.assertFalse(listed['settings']['grouped'])
 
+    def test_growing_keeps_clocks_and_is_undone_when_the_save_fails(self):
+        self.general(people=1)
+        self.fill(['Ada Example'])
+        S.kv_set('clock', dict(S.kv_get('clock') or {}, marker='kept'))
+        before = len(S.DB.execute("SELECT 1 FROM audit WHERE action='event-configuration'").fetchall())
+        self.desk({'action': 'walk_in', 'name': 'Ben Walkin'})
+        self.assertEqual(S.kv_get('clock').get('marker'), 'kept')
+        self.assertEqual(len(S.DB.execute("SELECT 1 FROM audit WHERE action='event-configuration'").fetchall()), before + 1)
+        # A bad check-in value is refused before any place is added.
+        self.desk({'action': 'walk_in', 'name': 'Cy Walkin', 'checked_in': 'yes'}, expected=400)
+        self.assertEqual(event_config.config(S)['participant_count'], 2)
+        # An Admin save that fails takes back the places it added.
+        bad = [{'pair': 1, 'partner': '', 'members': [{'id': 1, 'name': 'x' * 81, 'coach': 0}]}]
+        self.browser('/api/desk/roster', {'rows': bad, 'grow_to': 5}, cookie=self.admin, expected=400)
+        self.assertEqual(event_config.config(S)['participant_count'], 2)
+
+    def test_a_stale_people_list_cannot_erase_a_walk_in(self):
+        self.general(people=2)
+        self.fill(['Ada Example'])
+        listed = self.browser('/api/desk/roster', cookie=self.admin)
+        self.desk({'action': 'walk_in', 'name': 'Ben Walkin'})
+        rows = [{'pair': 1, 'partner': '', 'members': [{'id': 1, 'name': 'Ada Example', 'coach': 0}]},
+                {'pair': 2, 'partner': '', 'members': [{'id': 1, 'name': '', 'coach': 0}]}]
+        self.browser('/api/desk/roster', {'rows': rows, 'revision': listed['revision']}, cookie=self.admin, expected=409)
+        self.assertEqual([p['name'] for p in event_people.people(S)], ['Ada Example', 'Ben Walkin'])
+
+    def test_a_help_retry_replays_after_judging_is_turned_off(self):
+        self.assertIn('judging', event_operations.categories(S))
+        self.general()
+        self.assertIn('judging', event_operations.categories(S, selectable=False))
+
 
 if __name__ == '__main__':
     import unittest

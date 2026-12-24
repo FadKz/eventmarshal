@@ -9,6 +9,11 @@
   event grows by one place when it is full, so Registration no longer has to ask Admin for
   capacity. New agent resource `people.list` and command `people.walk_in`. Help requests
   have no judging topic while Judging is off.
+- Adding places for walk-ins only appends empty places: clocks and existing assignments are
+  untouched, the change is audited, and the places are taken back if the save that needed
+  them fails. Admin's roster save is refused when the roster changed meanwhile, so a stale
+  table can't erase a walk-in. Staff help cards show topic labels, not raw keys.
+- Participant "event time" stamps use the event's time zone from Event basics, not UTC.
 - The participant app's tabs are now Today, Agenda, My event and More. My event holds
   the cards for what this event uses: My pitch and Customer nominations when Judging
   is on, My results when Judging or the quiz is on, and Guides & references. More

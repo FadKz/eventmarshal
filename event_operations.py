@@ -30,14 +30,15 @@ def subject(s,ident):
                   assigned['pair'],assigned['member'],assigned.get('name')]),assigned
 
 
-def categories(s):
-    """Help topics for this event: no judging topic while Judging is off,
-    and no mention of teams when the event does not use them."""
+def categories(s,selectable=True):
+    """Help topics for this event: no judging topic to choose while Judging is
+    off, and no mention of teams when the event does not use them. Labels for
+    display keep every topic, so older requests still read well."""
     import event_people
     import event_record
     result=dict(CATEGORIES)
     if not event_people.grouped(s):result['arrival']='Registration or check-in'
-    if not event_record.enabled(s,'judging'):result.pop('judging')
+    if selectable and not event_record.enabled(s,'judging'):result.pop('judging')
     return result
 
 def public_request(item):
@@ -90,7 +91,7 @@ def staff_request(s,item):
 def snapshot(s,ident):
     r=role(ident);data=store(s);facts=readiness(s);pr=s.program_now();agenda=s.agenda()
     requests=[staff_request(s,x) for x in data['requests'] if r in ROUTES[x['category']]]
-    result={'revision':data['revision'],'facts':facts,'requests':requests,'categories':categories(s),'notes':[n for n in data['notes'] if n['role'] in (r,'organizer','desk','admin') or r in ('admin','organizer','desk')][-20:],
+    result={'revision':data['revision'],'facts':facts,'requests':requests,'categories':categories(s,selectable=False),'notes':[n for n in data['notes'] if n['role'] in (r,'organizer','desk','admin') or r in ('admin','organizer','desk')][-20:],
             'checks':{k:{'label':label,**data['checks'].get(k,{'done':False})} for k,label in CHECKS.items()},
             'program':{'index':pr['i'],'title':agenda[pr['i']]['title'] if agenda else '',
                        'next':agenda[pr['i']+1]['title'] if pr['i']+1<len(agenda) else None},
@@ -140,12 +141,13 @@ def command(s,ident,body):
         owner,assigned=subject(s,ident)
         if action=='request_help':
             category=body.get('category');message=clean(body.get('message'),500)
-            if category not in categories(s):raise ValueError('Choose a help category.')
             request_id=str(uuid.UUID(str(body.get('request_id',''))))
             previous=next((x for x in data['requests'] if x['owner']==owner and x['request_id']==request_id),None)
             if previous:
+                # A retry replays the original, even if its topic is no longer offered.
                 if (previous['category'],previous['message'])!=(category,message):raise Conflict('This request was already sent with different details.')
                 return participant_state(s,ident)
+            if category not in categories(s):raise ValueError('Choose a help category.')
             if sum(x['owner']==owner and x['status'] in ('open','claimed') for x in data['requests'])>=3:raise ValueError('You already have three open requests. Visit the Event Desk for urgent help.')
             if len(data['requests'])>=2000:raise ValueError('The help queue is full. Visit the Event Desk.')
             now=time.time();data['requests'].append({'id':uuid.uuid4().hex,'request_id':request_id,'owner':owner,'version':0,

@@ -259,7 +259,9 @@
     const detail = item => '<li><h3>' + esc(item.title) + '</h3><p>' + esc(item.text) + '</p></li>';
     const setText = (id, value) => { const text = String(value ?? ''); if ($(id).textContent !== text) $(id).textContent = text; };
     const setHTML = (id, value) => { if ($(id).innerHTML !== value) $(id).innerHTML = value; };
-    const timeText = value => Number.isFinite(value) && value > 0 ? new Intl.DateTimeFormat('en-GB', {timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value * 1000)) + ' event time' : '';
+    // Times are shown in the event's own time zone (Event basics), not the phone's.
+    const eventZone = () => { try { const zone = guideState?.timezone || 'UTC'; new Intl.DateTimeFormat('en-GB', {timeZone: zone}); return zone; } catch { return 'UTC'; } };
+    const timeText = value => Number.isFinite(value) && value > 0 ? new Intl.DateTimeFormat('en-GB', {timeZone:eventZone(),hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value * 1000)) + ' event time' : '';
     const scenarioId = person => person?.scenario?.id ?? person?.scenario;
 
     // Bound requests so a stalled connection can be retried without overlapping polls.

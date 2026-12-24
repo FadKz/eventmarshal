@@ -2090,7 +2090,8 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     rows = event_config.list_roster(sys.modules[__name__])
                     people = event_people.summary(sys.modules[__name__])
-                return self.send(200, {"roster": rows, "people": people})
+                    revision = event_config.roster_revision(sys.modules[__name__])
+                return self.send(200, {"roster": rows, "people": people, "revision": revision})
             if path == "/api/desk/invites" and hosted():
                 return self.send(200, {"stations": judge_access()})
             if path == "/api/desk/links":
@@ -2449,15 +2450,23 @@ class Handler(BaseHTTPRequestHandler):
                             raise ValueError("Provide roster CSV text or a list of team rows.")
                         rows=parse_roster(b.get("csv",""))
                     with LOCK:
+                        me=sys.modules[__name__]
+                        # A stale table must not erase walk-ins registered meanwhile.
+                        if "revision" in b and b.get("revision")!=event_config.roster_revision(me):
+                            return self.send(409,{"error":"The roster changed while you were editing, for example a walk-in at the desk. Reload and make your changes again."})
                         grow_to=b.get("grow_to")
+                        current=event_config.config(me)["participant_count"]
                         if grow_to is not None:
                             # With Judging off, Admin can add places for more people.
-                            current=event_config.config(sys.modules[__name__])["participant_count"]
                             if type(grow_to) is not int or grow_to<current:
                                 raise ValueError("Choose a number of places that keeps everyone already listed.")
                             if grow_to>current:
-                                event_people.grow(sys.modules[__name__],grow_to-current)
-                        count=event_config.save_roster(sys.modules[__name__],rows)
+                                event_people.grow(me,grow_to-current,"admin")
+                        try:
+                            count=event_config.save_roster(me,rows)
+                        except BaseException:
+                            event_config.shrink_unused(me,current,"admin")
+                            raise
                 except ValueError as error:
                     return self.send(400,{"error":str(error)})
                 audit("desk","roster","%d teams"%count)
