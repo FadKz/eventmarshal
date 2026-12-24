@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Go Live no longer removes people who registered themselves in Live unless an Admin
+  chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
+  (after downloading the registrations); the choice is part of the confirmed plan and audit.
 - Simple self-registration (docs/SELF-REGISTRATION.md). There is a public form at /register
   with an optional limit, up to five short questions and consent text. Admin manages it
   in People & access › Self-registration and can download a CSV.

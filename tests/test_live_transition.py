@@ -59,6 +59,32 @@ class LiveTransition(unittest.TestCase):
         record = event_record.get(S)
         self.assertEqual((record['name'], record['modules']['quiz'], record['saved']), ('Synthetic Workshop', False, True))
 
+    def test_self_registered_people_block_until_an_admin_discards_them(self):
+        live = self.controller.live
+        live.execute("INSERT INTO kv(k,v) VALUES('signup_answer:3:1','{}'),('signup_answer:4:1','{}')")
+        live.execute("INSERT INTO kv(k,v) VALUES('signup_settings',?)", (json.dumps({'open': True}),))
+        live.commit()
+        plan = transition.preview(S)
+        self.assertFalse(plan['ready'])
+        self.assertEqual(plan['self_registered'], 2)
+        self.assertTrue(any('2 people have registered themselves' in b for b in plan['blockers']))
+        with self.assertRaises(transition.Conflict):
+            self.apply(plan)
+        self.assertEqual(self.controller.mode, 'rehearsal')
+        self.assertEqual(live.execute("SELECT count(*) FROM kv WHERE k LIKE 'signup_answer:%'").fetchone()[0], 2)
+        chosen = transition.preview(S, discard_signups=True)
+        self.assertTrue(chosen['ready'], chosen['blockers'])
+        self.assertNotEqual(chosen['plan_digest'], plan['plan_digest'])
+        with self.assertRaises(transition.Conflict):
+            # A plan made with the choice cannot be applied without it.
+            transition.apply(S, chosen['plan_digest'], 'PREPARE LIVE', 'test-operation', 'test-admin')
+        result = transition.apply(S, chosen['plan_digest'], 'PREPARE LIVE', 'discard-operation', 'test-admin', discard_signups=True)
+        self.assertEqual(result['discarded_signups'], 2)
+        self.assertEqual(S.DB.execute("SELECT count(*) FROM kv WHERE k LIKE 'signup_answer:%'").fetchone()[0], 0)
+        self.assertFalse(json.loads(S.DB.execute("SELECT v FROM kv WHERE k='signup_settings'").fetchone()[0])['open'])
+        audit = json.loads(S.DB.execute("SELECT detail FROM audit WHERE action='live-transition'").fetchone()[0])
+        self.assertEqual(audit['discarded_signups'], 2)
+
     def test_inactive_live_change_stales_preview(self):
         plan = transition.preview(S)
         with S.AUTH_DB:
