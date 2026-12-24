@@ -144,6 +144,9 @@ with the champion) puts the quiz top five on the hall with first name and last
 initial; the `leaderboard` collection of `engagement.state` lists full names.
 `open_run` with `test` (`warmup` or `post`) runs a quiz as a self-paced set;
 only a finished post-test scores, and the desk state reports `learning`.
+`open_prediction` (`about`: `final` or `scenario`) and `resolve_prediction`
+(Judging on) run the Final winner and top scenario predictions; a prediction
+scores only after it is resolved from the published results.
 `open_peoples_choice` (Judging on, after the Final pitches) opens a vote for the
 finalist teams that their own members cannot answer.
 The preview is not a migration. Treat attendee-submitted questions and
