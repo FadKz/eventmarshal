@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The staff sidebar's background now runs the full height of long pages.
 - The participant phone's My event and More screens are grouped lists with colored icon
   tiles, desk notes carry the megaphone tile, and the agenda uses neutral times with a blue
   current row, matching the approved mockup.

@@ -256,3 +256,9 @@
 .participant-page .timeline-items li[aria-current] :is(time, span, summary, .timeline-summary) { color: #fff; }
 .participant-page .timeline-items span { color: var(--blue); font-weight: 600; }
 
+
+/* The sidebar is sticky and one viewport tall, so on long pages (and full-page captures)
+   the column under it was bare. Paint the column itself so the sidebar runs the full height. */
+@media (min-width: 821px) {
+  .admin-workspace { background: linear-gradient(to right, #0f0f10 227px, #1f1f22 227px 228px, transparent 228px); }
+}
