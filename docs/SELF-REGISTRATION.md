@@ -48,8 +48,10 @@ it up in **Admin › People & access › Self-registration**.
 ## Going Live
 
 Run **Go Live** (Rehearsal → Live) *before* you open registration. Going Live replaces
-Live data with a fresh event, so anyone who already registered in Live is removed. The
-Go Live preview says how many people that is. Registration settings are kept but closed.
+Live data with a fresh event. If people have already registered themselves in Live, Go Live
+refuses to run and says how many. To continue anyway, download the registrations, tick
+**Discard** in the Go Live panel and review again; they are then removed and must register
+again. Registration settings are kept but closed. The Admin's choice is recorded in the audit.
 
 ## Limits on abuse
 
