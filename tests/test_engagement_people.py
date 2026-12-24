@@ -63,6 +63,8 @@ class EngagementWithoutTeams(people.EventPeople):
         self.assertEqual(desk['qa'][0]['text'], 'Where is lunch?')
         self.assertEqual(desk['runs'][1]['respondents'], 1)
         self.assertEqual(desk['runs'][0]['question_analytics'][0]['respondents'], 1)
-        # The hub is anonymous to staff and never refers to teams.
+        # Only the quiz leaderboard names people, and without a team.
+        board = desk.pop('leaderboard')
+        self.assertEqual([(row['name'], row['label']) for row in board], [('Cy Walkin', 'Cy Walkin')])
         self.assertNotIn('Team 2', json.dumps(desk))
         self.assertNotIn('Cy Walkin', json.dumps(desk))

@@ -103,6 +103,21 @@ been qualified. Before rolling back to a version that does not recognize the
 operator role, revoke every operator grant and verify affected sessions are
 closed; disabling the feature flag by itself does not remove those grants.
 
+## Quiz leaderboard
+
+The **Quiz leaderboard** card ranks participants who answered a quiz question
+by points from revealed questions, as the previous quiz does. Equal points
+share a rank and are listed by name. Guests are never ranked. Staff see full
+names (with the team when the event uses teams).
+
+**Show standings on the hall** puts the top five on the hall display with first
+name and last initial only. **Announce champion** does the same with an
+optional prize line, once no quiz question is open or waiting to be revealed.
+Sharing a question on the hall replaces the board; **Hide from the hall**
+removes it. Agents use `share_leaderboard` with `show` set to `standings`,
+`champion` or `off`, and read `engagement.state` with `collection` set to
+`leaderboard`.
+
 ## Audience questions
 
 In **Audience questions**, the Organizer enables submissions for participants,
