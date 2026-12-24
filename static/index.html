@@ -10,8 +10,9 @@
 <body>
   <main class="event-shell event-main event-login">
     <section class="event-hero" aria-labelledby="event-title">
-      <p class="event-kicker">EventMarshal</p>
+      <p class="event-kicker" id="event-kicker" hidden>Welcome to</p>
       <h1 id="event-title">Welcome to the event</h1>
+      <p class="event-meta" id="event-when" hidden></p>
       <p>Sign in to see your schedule, updates and anything the organizers have shared with you.</p>
     </section>
     <section class="card" aria-labelledby="signin-title">
@@ -19,24 +20,26 @@
       <p id="signin-help" class="mut">Enter the password you received for this event. Ask the Event Desk if you need help signing in.</p>
       <form id="signin" method="post" aria-describedby="signin-help">
         <label class="event-field" for="password">Password
-          <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="128" required>
+          <input id="password" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="128" aria-describedby="signin-error" required>
         </label>
+        <label class="event-check"><input id="password-show" type="checkbox"> Show password</label>
         <button class="btn" id="continue" type="submit">Sign in</button>
         <p id="signin-error" class="event-form-error" role="alert"></p>
       </form>
       <div id="sso-signin" hidden>
-        <p class="small mut">Or sign in with your organization account.</p>
+        <p class="event-or"><span>or</span></p>
         <div id="sso-buttons" class="row"></div>
         <p id="sso-error" class="event-form-error" role="alert"></p>
       </div>
       <div id="passkey-signin" hidden>
-        <p class="small mut">Or use a passkey saved on this device or your phone.</p>
+        <p class="event-or" id="passkey-or"><span>or</span></p>
         <button class="btn ghost" id="passkey-continue" type="button">Sign in with a passkey</button>
         <p id="passkey-error" class="event-form-error" role="alert"></p>
       </div>
       <div id="email-signin" hidden>
         <form id="email-start">
-          <label class="event-field" for="email-address">Or get a sign-in code by email
+          <p class="event-or"><span>or</span></p>
+          <label class="event-field" for="email-address">Get a sign-in code by email
             <input id="email-address" type="email" autocomplete="email" maxlength="254" required>
           </label>
           <button class="btn ghost" id="email-send" type="submit">Email me a code</button>
@@ -60,11 +63,21 @@
   <script>
     const $ = id => document.getElementById(id);
     let signingIn=false;
+    $('password-show').onchange=event=>{$('password').type=event.target.checked?'text':'password';};
+    // The registration page already shows these details to everyone, so sign-in can greet people with them.
+    if(EM.profile.hosted)fetch('/api/access/signup',{credentials:'same-origin'}).then(response=>response.ok?response.json():null).then(info=>{
+      if(!info?.event || info.event==='EventMarshal')return;
+      $('event-title').textContent=info.event;$('event-kicker').hidden=false;
+      $('event-title').classList.toggle('long',info.event.length>28);
+      document.title=info.event+' | Sign in';
+      const when=[info.date,info.venue].filter(value=>value && !/^Sample /.test(value)).join(' · ');
+      $('event-when').textContent=when;$('event-when').hidden=!when;
+    }).catch(()=>{});
     $('signin').onsubmit=async event=>{
       event.preventDefault();if(signingIn)return;signingIn=true;$('continue').disabled=true;$('signin-error').textContent='';
       try{
         await EM.api('/api/access/login',{body:{password:$('password').value}});
-        $('password').value='';location.replace('/home');
+        $('password').value='';$('password').type='password';location.replace('/home');
       }catch(error){$('signin-error').textContent=error.status===403?(error.message||'That password did not match. Check it and try again.'):error.status?error.message:'Cannot reach the event. Try again.';$('password').select();}
       finally{signingIn=false;$('continue').disabled=false;}
     };

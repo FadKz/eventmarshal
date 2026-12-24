@@ -15,32 +15,39 @@
       <p id="home-date"></p>
     </header>
     <p id="home-status" role="status">Checking your access…</p>
+    <section id="home-dashboards" aria-label="Your dashboards" hidden></section>
     <section id="home-next" class="role-hero" aria-labelledby="home-next-title" hidden>
-      <p class="role-kicker">Event programme</p>
+      <p id="home-next-label" class="role-kicker">On now</p>
       <h2 id="home-next-title"></h2>
+      <p id="home-following" hidden></p>
       <p id="home-announcement" hidden></p>
     </section>
-    <section id="home-dashboards" aria-label="Your dashboards" hidden></section>
-    <section id="home-passkeys" class="role-passkeys" aria-labelledby="home-passkeys-title" hidden>
-      <h2 id="home-passkeys-title">Passkeys</h2>
+    <h2 id="home-account-title" class="home-section-title" hidden>Sign-in options</h2>
+    <details id="home-passkeys" class="role-passkeys" hidden>
+      <summary id="home-passkeys-title">Passkeys</summary>
+      <div class="home-option">
       <p id="home-passkeys-note">Sign in with your fingerprint, face or device PIN instead of a password.</p>
       <ul id="home-passkeys-list"></ul>
       <form id="home-passkeys-add">
         <label for="home-passkey-name">Name for the new passkey</label>
-        <input id="home-passkey-name" maxlength="60" placeholder="My laptop" autocomplete="off">
+        <input id="home-passkey-name" type="text" maxlength="60" placeholder="My laptop" autocomplete="off">
         <button class="btn" id="home-passkey-create" type="submit">Add a passkey</button>
       </form>
       <p id="home-passkeys-status" role="status"></p>
-    </section>
-    <section id="home-sso" class="role-passkeys" aria-labelledby="home-sso-title" hidden>
-      <h2 id="home-sso-title">Single sign-on</h2>
+      </div>
+    </details>
+    <details id="home-sso" class="role-passkeys" hidden>
+      <summary id="home-sso-title">Single sign-on</summary>
+      <div class="home-option">
       <p>Link your organization account to sign in with it next time.</p>
       <ul id="home-sso-list"></ul>
       <div id="home-sso-buttons" class="row"></div>
       <p id="home-sso-status" role="status"></p>
-    </section>
-    <section id="home-password" class="role-passkeys" aria-labelledby="home-password-title" hidden>
-      <h2 id="home-password-title">Password</h2>
+      </div>
+    </details>
+    <details id="home-password" class="role-passkeys" hidden>
+      <summary id="home-password-title">Password</summary>
+      <div class="home-option">
       <p>Choose your own password as a fallback for when you cannot use a passkey. Nobody else can see it, Admin included. Saving it signs you out on your other devices.</p>
       <form id="home-password-form">
         <label for="home-password-current" id="home-password-current-label">Current password</label>
@@ -52,7 +59,8 @@
         <button class="btn" id="home-password-save" type="submit">Save password</button>
       </form>
       <p id="home-password-status" role="status"></p>
-    </section>
+      </div>
+    </details>
     <p id="home-help" class="role-help-note" hidden>Ask the Event Desk if you need help with your password or event access.</p>
   </main>
   <script src="/static/common.js"></script>
@@ -70,18 +78,31 @@
       guest: 'See the programme and public event updates.'
     };
 
+    const tiles = {
+      admin: ['gear', '#8e8e93'], organizer: ['show', '#5e5ce6'], operator: ['qa', '#bf5af2'], scoring: ['trophy', '#ff9f0a'],
+      registration: ['people', '#30d158'], judge: ['star', '#ff375f'], participant: ['today', '#0a84ff'], guest: ['globe', '#30b0c7']
+    };
+    const OPTIONS = ['home-passkeys', 'home-sso', 'home-password'];
+    function showOption(id, open) {
+      $(id).hidden = false;
+      if (open) $(id).open = true;
+      $('home-account-title').hidden = false;
+    }
+
     function clearHome(message) {
       $('home-title').textContent = 'Your access has changed';
       $('home-status').textContent = message || 'Sign in again to check your available dashboards.';
       $('home-dashboards').replaceChildren();
-      $('home-dashboards').hidden = $('home-next').hidden = true;
+      $('home-dashboards').hidden = $('home-next').hidden = $('home-account-title').hidden = true;
+      OPTIONS.forEach(id => { $(id).hidden = true; });
       $('home-help').hidden = false;
     }
 
     function renderDashboards(me, dashboards) {
       const last = dashboards.length > 1 && EM.nav.resume(me);
       const cards = dashboards.map(({role, label, url}) =>
-        '<a href="' + EM.esc(url) + '"><strong>' + EM.esc(label) + '</strong><span>' + EM.esc(details[role]) + '</span></a>');
+        '<a href="' + EM.esc(url) + '"><i class="nav-tile" aria-hidden="true" style="--tile:' + tiles[role][1] + '">' + EM.iconSvg(tiles[role][0], 17) +
+        '</i><span class="home-dashboard-text"><strong>' + EM.esc(label) + '</strong><span>' + EM.esc(details[role]) + '</span></span></a>');
       $('home-dashboards').innerHTML = dashboards.length === 1 ?
         '<p>' + EM.esc(details[dashboards[0].role]) + '</p><a class="btn" href="' +
         EM.esc(dashboards[0].url) + '">Continue to ' + EM.esc(dashboards[0].label) + '</a>' :
@@ -99,13 +120,17 @@
       if (info.status === 'fulfilled') {
         const {event, date, venue, rehearsal, workspace} = info.value;
         $('home-event').textContent = [event || 'EventMarshal', (workspace?.mode === 'rehearsal' || rehearsal) ? 'Rehearsal' : 'Live'].join(' · ');
-        $('home-date').textContent = [date, venue].filter(Boolean).join(' · ');
+        $('home-date').textContent = [date, venue].filter(value => value && !/^Sample /.test(value)).join(' · ');
       }
       if (state.status !== 'fulfilled') return;
       const program = state.value.program;
       const title = program?.items?.[program.index]?.title;
+      const following = program?.items?.[program.index + 1];
       const announcement = program?.announce;
+      $('home-next-label').textContent = title ? 'On now' : 'From the organizers';
       $('home-next-title').textContent = title || 'Event update';
+      $('home-following').textContent = following?.title ? 'Next: ' + [following.time, following.title].filter(Boolean).join(' ') : '';
+      $('home-following').hidden = !following?.title;
       $('home-announcement').textContent = announcement || '';
       $('home-announcement').hidden = !announcement;
       $('home-next').hidden = !title && !announcement;
@@ -128,7 +153,7 @@
       $('home-passkeys-add').hidden = change || !EM.passkeys.supported || me.assurance === 'participant_qr';
       if (me.assurance === 'participant_qr' && !data.passkeys.length) $('home-passkeys-note').textContent = 'Sign in with your password to add a passkey.';
       $('home-passkeys-list').querySelectorAll('button').forEach(b => b.hidden = change);
-      $('home-passkeys').hidden = false;
+      showOption('home-passkeys', me.passkey_required || location.hash === '#passkeys');
     }
 
     $('home-passkeys-add').onsubmit = async event => {
@@ -184,7 +209,7 @@
         return button;
       }));
       if (!data.may_link && data.providers.some(p => !linked.has(p.id))) status.textContent = status.textContent || 'Sign in with one of your passkeys to link single sign-on.';
-      $('home-sso').hidden = false;
+      showOption('home-sso', !!status.textContent && !!result);
     }
 
     const STAFF = ['admin', 'organizer', 'scoring', 'registration', 'judge'];
@@ -194,7 +219,7 @@
       const needsCurrent = me.assurance === 'password';
       $('home-password-current').hidden = $('home-password-current-label').hidden = !needsCurrent;
       $('home-password-current').required = needsCurrent;
-      $('home-password').hidden = false;
+      showOption('home-password');
       $('home-password-form').onsubmit = async event => {
         event.preventDefault();
         const status = $('home-password-status'), password = $('home-password-new').value;

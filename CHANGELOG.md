@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Welcome screens: Home lists your dashboards correctly again (the rows had broken apart),
+  puts them first, shows what is on now and next, and folds passkey and password settings
+  under Sign-in options. Sign-in greets people with the event's name, date and venue, which
+  /register already shows publicly, and can show the typed password. Invite, QR and
+  registration pages are one centered card, and a link that no longer works says so and
+  offers sign-in.
 - Go Live no longer removes people who registered themselves in Live unless an Admin
   chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
   (after downloading the registrations); the choice is part of the confirmed plan and audit.
