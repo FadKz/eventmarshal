@@ -37,7 +37,8 @@
     const key = `${delivery.id}:${delivery.status}:${!!data.answered}`;
     if (key === currentKey) { if (updateClock) updateClock(delivery.ends_at, data.now); return; }
     const sameDelivery = currentKey.startsWith(`${delivery.id}:`) && !data.answered && ['open','paused'].includes(delivery.status);
-    const previousDialogOpen = sameDelivery && !!root.querySelector('dialog[open]');
+    // An open sheet stays open until the next question, so the attendee sees the answer when it is shown.
+    const previousDialogOpen = currentKey.startsWith(`${delivery.id}:`) && !!root.querySelector('dialog[open]');
     const previousChoices = sameDelivery ? [...root.querySelectorAll('input[name=engagement-answer]:checked')].map(input => input.value) : [];
     const previousText = sameDelivery ? root.querySelector('.engagement-choices textarea')?.value : undefined;
     currentKey = key;
@@ -57,7 +58,8 @@
     if (run.description) panel.append(node('p', run.description, 'engagement-description'));
     if (run.progress?.total > 1) panel.append(node('p', `Question ${run.progress.position} of ${run.progress.total}`, 'engagement-progress'));
     const status = node('p', '', 'engagement-status'); status.setAttribute('role', 'status');
-    if (data.answered) status.textContent = 'Answer saved.';
+    if (delivery.status === 'revealed') status.textContent = data.answered ? 'Here is the answer.' : 'You did not answer this question.';
+    else if (data.answered) status.textContent = 'Answer saved.';
     else if (delivery.status === 'paused') status.textContent = 'The event team paused this question. Please wait.';
     else if (delivery.status !== 'open' || (delivery.ends_at != null && data.now >= delivery.ends_at)) status.textContent = 'This question is closed.';
     else status.textContent = delivery.ends_at == null ? 'Open until the event team closes it.' : 'Answer before the timer ends.';

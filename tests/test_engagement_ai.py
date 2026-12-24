@@ -50,6 +50,22 @@ class Drafting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 engagement_ai.draft('Original source.', count=1, kind='poll', disclose=True)
 
+    def test_transcript_mode_keeps_supported_questions_and_counts_the_rest(self):
+        source = 'Host: Which planet is the largest?\nGuest: Jupiter, of course.\nHost: And is Venus hot? True.'
+        question = {'type':'single', 'prompt':'Which planet is the largest?', 'options':['Jupiter','Mars'], 'correct':[0],
+                    'evidence':'Which planet is the largest? Guest: Jupiter'}
+        model = {'title':'Planets', 'kind':'quiz', 'questions':[question,
+                 {'type':'true_false', 'prompt':'Venus is hot.', 'options':['True','False'], 'correct':[0], 'evidence':'is Venus hot? True.'},
+                 {**question, 'evidence':'Saturn has rings'}, {**question, 'correct':[7]}]}
+        with patch.object(engagement_ai, '_generate', return_value=json.dumps(model)) as generate:
+            result = engagement_ai.draft(source, count=20, kind='quiz', disclose=True, mode='extract')
+        self.assertEqual(generate.call_args.args[3], 'extract')
+        self.assertEqual([item['type'] for item in result['questions']], ['single', 'true_false'])
+        self.assertEqual(result['dropped'], 2)
+        for bad in ({'mode':'publish'}, {'mode':['extract']}, {'count':21}):
+            with self.assertRaises(ValueError):
+                engagement_ai.draft(source, **{'count':1, 'kind':'quiz', 'disclose':True, **bad})
+
     def test_gateway_client_is_bounded_and_requires_explicit_configuration(self):
         captured = {}
         class Client:
@@ -65,7 +81,7 @@ class Drafting(unittest.TestCase):
              patch('openai.OpenAI', Client):
             self.assertEqual(engagement_ai._generate('Synthetic source', 1, 'quiz'), '{}')
         self.assertEqual(captured['base_url'], 'https://gateway.example.test/v1')
-        self.assertEqual((captured['timeout'], captured['max_retries']), (30.0, 0))
+        self.assertEqual((captured['timeout'], captured['max_retries']), (90.0, 0))
         self.assertEqual(captured['request']['model'], 'tier/mid')
         self.assertTrue(captured['closed'])
 

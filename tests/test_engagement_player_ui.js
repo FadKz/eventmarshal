@@ -146,6 +146,24 @@ test('revealed question explains the answer', async t => {
   assert.match(w.document.querySelector('#engagement-player').textContent, /A is correct because/);
 });
 
+test('an open question stays on screen until its answer is shown, unless the attendee closed it', async t => {
+  for (const leave of [false, true]) {
+    const dom = new JSDOM('<div id="engagement-player"></div>', {runScripts:'outside-only', pretendToBeVisual:true});
+    const w = dom.window; t.after(() => w.close());
+    w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+    w.eval(readFileSync(join(__dirname, '../static/engagement-player.js'), 'utf8'));
+    const show = status => w.EngagementPlayer.refresh(async () => ({now:100, answered:false, question:{id:'run',kind:'quiz',title:'Quiz',
+      delivery:{id:'delivery',status,ends_at:status === 'open' ? 110 : 100},questions:[{type:'single',prompt:'Question?',options:['A','B'],...(status === 'revealed' ? {correct:[0]} : {})}]}}));
+    await show('open');
+    if (leave) [...w.document.querySelectorAll('button')].find(button => button.textContent === 'Return to event').click();
+    await show('closed'); await show('revealed');
+    assert.equal(!!w.document.querySelector('dialog[open]'), !leave);
+    assert.match(w.document.querySelector('dialog').textContent, /Correct answer: A/);
+    w.EngagementPlayer.clear();
+  }
+});
+
 test('an open survey is answered in one go, keeps unsent answers and checks required questions', async t => {
   const dom = new JSDOM('<main><div id="engagement-questions"></div><div id="engagement-player"></div></main>', {runScripts:'outside-only', pretendToBeVisual:true});
   const w = dom.window; t.after(() => w.close());

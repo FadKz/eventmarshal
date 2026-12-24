@@ -54,7 +54,7 @@ PUBLIC_ASSETS = frozenset((
     'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
-    'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
+    'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-editor.js', 'engagement-import.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
     'passkeys.js', 'welcome.js', 'live-theme.js', 'live-theme.css', 'screen-design.js', 'screen-design.css', 'event-logo.js',
     *('fonts/%s.woff2' % name for name in ('bricolage-grotesque', 'dm-serif-display', 'barlow-condensed', 'fredoka')), 'fonts/OFL.txt',
 ))
