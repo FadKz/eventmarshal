@@ -317,6 +317,10 @@ def _hub_live(kv, kinds):
             if run.get('closes_at') is None or run['closes_at'] > at:
                 return True
             continue
+        pilot = run.get('autopilot') or {}
+        if pilot.get('status') in {'running', 'paused'} and any(
+                pilot['status'] == 'paused' or step['ends_at'] > at for step in pilot.get('queue', [])):
+            return True
         delivery = run.get('delivery') or {}
         if delivery.get('status') == 'paused' or (delivery.get('status') == 'open'
                                                     and (delivery.get('ends_at') is None or delivery['ends_at'] > at)):

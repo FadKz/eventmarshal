@@ -14,7 +14,7 @@
     if (!root.isConnected) return;
     const quiz = state.modules?.quiz ?? state.quiz_enabled !== false;
     const engagement = state.modules?.engagement !== false;
-    root.replaceChildren(node('h2', 'Engagement Hub'));
+    root.replaceChildren(node('h2', 'Engagement'));
     root.append(node('p', quiz ? 'Quizzes are on for this event.' : 'Quizzes are off for this event.'));
     root.append(node('p', engagement ? 'Polls, surveys, session ratings and audience questions are on.'
       : 'Polls, surveys, session ratings and audience questions are off.'));

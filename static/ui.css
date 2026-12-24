@@ -262,3 +262,8 @@
 @media (min-width: 821px) {
   .admin-workspace { background: linear-gradient(to right, #0f0f10 227px, #1f1f22 227px 228px, transparent 228px); }
 }
+
+/* Organizer navigation on phones: icon above label, so long names fit. */
+@media (max-width: 480px) {
+  [data-workspace="organizer"] #nav button.has-tile { flex-direction: column; justify-content: center; gap: 4px; padding: 6px 4px; font-size: .75rem; text-align: center; }
+}

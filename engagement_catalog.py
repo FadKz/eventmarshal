@@ -39,19 +39,22 @@ SESSION_RATING_QUESTIONS = (
     {'type': 'text', 'prompt': 'Anything you would like the speaker to know?'},
 )
 PAYLOAD_FIELDS = {
-    'save': ({'id','title','kind','questions','audiences','description','agenda_item_id'}, {'title','kind','questions'}),
+    'save': ({'id','title','kind','questions','audiences','description','agenda_item_id','plan'}, {'title','kind','questions'}),
     'publish': ({'activity_id'}, {'activity_id'}),
     'archive_draft': ({'activity_id','archive'}, {'activity_id','archive'}),
     'open_run': ({'activity_id','version','minutes','test'}, {'activity_id','version'}),
     'finish_run': ({'run_id'}, {'run_id'}),
     'open_question': ({'run_id','question_id','duration','auto_reveal'}, {'run_id','question_id'}),
-    'close_question': ({'run_id'}, {'run_id'}),
-    'pause_question': ({'run_id'}, {'run_id'}),
+    'close_question': ({'run_id','step'}, {'run_id'}),
+    'pause_question': ({'run_id','step'}, {'run_id'}),
     'resume_question': ({'run_id'}, {'run_id'}),
-    'extend_question': ({'run_id','seconds'}, {'run_id','seconds'}),
+    'extend_question': ({'run_id','seconds','step'}, {'run_id','seconds'}),
     'reveal_question': ({'run_id'}, {'run_id'}),
     'resend_question': ({'run_id','duration','auto_reveal'}, {'run_id'}),
     'share_hall': ({'run_id','share'}, {'run_id','share'}),
+    'start_autopilot': ({'run_id','at','hall'}, {'run_id'}),
+    'skip_question': ({'run_id','step'}, {'run_id'}),
+    'stop_autopilot': ({'run_id'}, {'run_id'}),
     'configure_questions': ({'participants','guests'}, {'participants','guests'}),
     'moderate_question': ({'id','decision','answer'}, {'id','decision'}),
     'merge_question': ({'id','target_id'}, {'id','target_id'}),
@@ -95,9 +98,43 @@ def _activity(state, activity_id):
     return result
 
 
+# How long a question may stay open, and how long its answer stays up before
+# the next one, when the server sends the questions itself.
+QUESTION_SECONDS = (5, 3600)
+PAUSE_SECONDS = (3, 300)
+GET_READY_SECONDS = 3
+SCHEDULE_AHEAD = 7 * 24 * 3600
+DEFAULT_PLAN = {'mode': 'manual', 'seconds': 20, 'reveal': False, 'pause': 8}
+
+
+def _seconds(value, field, low, high):
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f'Choose a {field} from {low} to {high} seconds.')
+    return value
+
+
+def _plan(plan, kind):
+    """The sending plan of a quiz or poll: who sends, how long, when to reveal."""
+    if kind == 'survey':
+        raise ValueError('Surveys are self-paced, so they have no sending plan.')
+    if not isinstance(plan, dict) or set(plan) - set(DEFAULT_PLAN):
+        raise ValueError('Use the supported plan fields.')
+    plan = {**DEFAULT_PLAN, **plan}
+    if plan['mode'] not in ('manual', 'autopilot'):
+        raise ValueError('Choose manual sending or autopilot.')
+    if type(plan['reveal']) is not bool:
+        raise ValueError('Choose whether answers are revealed when time ends.')
+    if plan['seconds'] is None and (plan['mode'] == 'autopilot' or plan['reveal']):
+        raise ValueError('Autopilot and automatic reveal need a time per question.')
+    if plan['seconds'] is not None:
+        _seconds(plan['seconds'], 'time per question', *QUESTION_SECONDS)
+    _seconds(plan['pause'], 'results pause', *PAUSE_SECONDS)
+    return plan
+
+
 def save_draft(state, payload, *, expected_revision):
     _revision(state, expected_revision)
-    if not isinstance(payload, dict) or set(payload) - {'id', 'title', 'kind', 'questions', 'audiences', 'description', 'agenda_item_id'}:
+    if not isinstance(payload, dict) or set(payload) - {'id', 'title', 'kind', 'questions', 'audiences', 'description', 'agenda_item_id', 'plan'}:
         raise ValueError('Use the supported activity fields.')
     title = _text(payload.get('title'), 120, 'an activity title')
     kind = payload.get('kind')
@@ -126,7 +163,7 @@ def save_draft(state, payload, *, expected_revision):
     seen_ids = set()
     clean = []
     for question in questions:
-        if not isinstance(question, dict) or set(question) - {'id', 'prompt', 'type', 'options', 'correct', 'evidence', 'points', 'explanation', 'required'}:
+        if not isinstance(question, dict) or set(question) - {'id', 'prompt', 'type', 'options', 'correct', 'evidence', 'points', 'explanation', 'required', 'seconds'}:
             raise ValueError('Use the supported question fields.')
         question_id = question.get('id')
         if question_id is not None and (not isinstance(question_id, str) or question_id not in previous_ids or question_id in seen_ids):
@@ -172,6 +209,10 @@ def save_draft(state, payload, *, expected_revision):
             raise ValueError('Enter a valid explanation of at most 1000 characters.')
         if explanation.strip():
             item['explanation'] = _text(explanation, 1000, 'an explanation')
+        if question.get('seconds') is not None:
+            if kind == 'survey':
+                raise ValueError('Surveys are self-paced, so their questions have no timer.')
+            item['seconds'] = _seconds(question['seconds'], 'question time', *QUESTION_SECONDS)
         if question.get('evidence'):
             item['evidence'] = _text(question['evidence'], 500, 'source evidence')
         elif 'evidence' in question and not isinstance(question['evidence'], str):
@@ -181,6 +222,9 @@ def save_draft(state, payload, *, expected_revision):
              'audiences': list(audiences), 'questions': clean}
     if agenda_item_id:
         draft['agenda_item_id'] = agenda_item_id
+    plan = payload['plan'] if 'plan' in payload else (prior['draft'].get('plan') if prior and prior['draft']['kind'] == kind else None)
+    if plan is not None:
+        draft['plan'] = _plan(plan, kind)
     if prior and prior['draft'].get('peoples_choice'):
         # Finalist teams stay unable to vote in an edited People's Choice.
         draft['peoples_choice'] = deepcopy(prior['draft']['peoples_choice'])
@@ -266,6 +310,7 @@ def finish_run(state, run_id, *, expected_revision):
     _settle(run)
     if (run.get('delivery') or {}).get('status') in {'open', 'paused'}:
         raise Conflict('Close the current question before finishing this run.')
+    _take_over(run)
     run['status'] = 'completed'
     run['hall_shared'] = False
     run['completed_at'] = time.time()
@@ -288,6 +333,187 @@ def _settle(run, now=None):
         delivery['closed_at'] = delivery['ends_at']
         if delivery['status'] == 'revealed':
             delivery['revealed_at'] = delivery['ends_at']
+
+
+def _autopilot_on(run):
+    """Whether the server still has questions to send by itself in this run."""
+    pilot = run.get('autopilot') or {}
+    return run.get('status') == 'open' and pilot.get('status') in {'running', 'paused'} and bool(pilot.get('queue'))
+
+
+def _advance(run, now=None):
+    """Bring an autopilot run up to date.
+
+    Every step's delivery ID, opening and closing time is fixed when the
+    autopilot starts, so this gives the same result whoever reads first and
+    however late: no browser or background worker has to stay awake, and a
+    read never needs to be saved.
+    """
+    if not _autopilot_on(run) or run['autopilot']['status'] != 'running':
+        return
+    now = time.time() if now is None else now
+    queue = run['autopilot']['queue']
+    while queue and queue[0]['opens_at'] <= now:
+        step = queue.pop(0)
+        if run.get('delivery'):
+            _settle(run, now)
+            run.setdefault('deliveries', []).append(run['delivery'])
+        run['delivery'] = {'id': step['id'], 'question_id': step['question_id'], 'status': 'open', 'auto_reveal': True,
+                           'opened_at': step['opens_at'], 'ends_at': step['ends_at']}
+        run.setdefault('delivered_question_ids', []).append(step['question_id'])
+        run['active_question_id'] = step['question_id']
+    if not queue:
+        run['autopilot'] = {'status': 'done', 'queue': []}
+
+
+def _tick(state, now=None):
+    started = []
+    for run in state.get('runs', []):
+        if run.get('autopilot'):
+            sent, queue = len(run.get('delivered_question_ids', [])), run['autopilot'].get('queue')
+            opens = queue[0]['opens_at'] if queue else 0
+            _advance(run, now)
+            if run.get('hall_on_start') and len(run.get('delivered_question_ids', [])) > sent:
+                run.pop('hall_on_start')
+                started.append((opens, run))
+    # When several rounds began since the last write, the latest one has the hall.
+    for _, run in sorted(started, key=lambda item: item[0]):
+        _show_on_hall(state, run)
+    return state
+
+
+def step_of(run):
+    """Name the moment a run is at, so a control can say which one it was meant for."""
+    delivery = run.get('delivery') or {}
+    return f"{delivery['id']}:{_delivery_status(delivery)}" if delivery else 'none'
+
+
+def _same_step(state, payload):
+    """Autopilot moves on between reading a page and pressing a button. Refuse a
+    control that was meant for a question that is no longer the current one."""
+    run = _run(state, payload.get('run_id'))
+    if payload.get('step') is None:
+        if run.get('autopilot'):
+            raise ValueError('Autopilot is used here. Include the step this action is meant for.')
+    elif payload['step'] != step_of(run):
+        raise Conflict('This activity has just moved on. Check what is showing now, then try again.')
+
+
+def _show_on_hall(state, run):
+    for item in state['runs']:
+        item['hall_shared'] = False
+    state['board'] = None
+    run['hall_shared'] = True
+
+
+def _shift(run, seconds):
+    for step in (run.get('autopilot') or {}).get('queue', []):
+        step['opens_at'] += seconds
+        step['ends_at'] += seconds
+
+
+def _take_over(run):
+    """A host who sends or closes a question by hand is back in control."""
+    if _autopilot_on(run):
+        run['autopilot'] = {'status': 'stopped', 'queue': []}
+        run.pop('hall_on_start', None)
+
+
+def _keep_apart(state, run_id, starts, ends):
+    """Attendees see one live question at a time. Refuse to occupy starts to ends
+    (None: until closed by hand) when another run has or will have a question open."""
+    for item in state['runs']:
+        if item['id'] == run_id or item.get('status') != 'open':
+            continue
+        delivery = item.get('delivery') or {}
+        if _delivery_status(delivery) in {'open', 'paused'} and (delivery.get('ends_at') is None or starts < delivery['ends_at']):
+            raise Conflict(f"Close the other active question first, in “{item['snapshot']['title']}”.")
+        if _autopilot_on(item) and item['autopilot']['status'] == 'running':
+            queue = item['autopilot']['queue']
+            if (ends is None or queue[0]['opens_at'] < ends) and starts < queue[-1]['ends_at']:
+                raise Conflict(f"“{item['snapshot']['title']}” sends its questions by itself during that time. "
+                               'Stop it, or choose another time or a shorter one.')
+
+
+def start_autopilot(state, run_id, *, expected_revision, at=None, hall=False):
+    """Send every question that has not been sent yet on the planned timers,
+    now or from a set time."""
+    _revision(state, expected_revision)
+    if type(hall) is not bool:
+        raise ValueError('Choose whether to show the questions on the hall display.')
+    now = time.time()
+    if at is not None and (type(at) not in (int, float) or not now < at <= now + SCHEDULE_AHEAD):
+        raise ValueError('Choose a start time in the next 7 days.')
+    run = _run(state, run_id)
+    _live_paced(run)
+    if run['snapshot'].get('prediction') or run['snapshot'].get('peoples_choice'):
+        raise Conflict('Send this vote by hand; it closes when the host says so.')
+    if _autopilot_on(run):
+        raise Conflict('This activity is already sending its questions by itself.')
+    for item in state['runs']:
+        _settle(item, now)
+    if any(item['status'] == 'open' and (item.get('delivery') or {}).get('status') in {'open', 'paused'}
+           and (at is None or item['id'] == run_id or item['delivery'].get('ends_at') is None or item['delivery']['ends_at'] > at)
+           for item in state['runs']):
+        raise Conflict('Close the current question first.')
+    plan = {**DEFAULT_PLAN, **run['snapshot'].get('plan', {})}
+    sent = run.get('delivered_question_ids', [])
+    queue, opens = [], at if at is not None else now + GET_READY_SECONDS
+    for question in run['snapshot']['questions']:
+        if question['id'] in sent:
+            continue
+        ends = opens + (question.get('seconds') or plan['seconds'] or DEFAULT_PLAN['seconds'])
+        queue.append({'id': uuid4().hex, 'question_id': question['id'], 'opens_at': opens, 'ends_at': ends})
+        opens = ends + plan['pause']
+    if not queue:
+        raise Conflict('Every question in this activity has been sent.')
+    _keep_apart(state, run_id, queue[0]['opens_at'], queue[-1]['ends_at'])
+    run['autopilot'] = {'status': 'running', 'queue': queue, 'pause': plan['pause'], **({'starts_at': at} if at is not None else {})}
+    run.pop('hall_on_start', None)
+    if hall:
+        # The hall keeps what it shows until the first question opens.
+        run['hall_on_start'] = True
+    state['revision'] += 1
+    return deepcopy(run)
+
+
+def skip_question(state, run_id, *, expected_revision):
+    """Autopilot: end the open question now, or go straight to the next one."""
+    _revision(state, expected_revision)
+    run = _run(state, run_id)
+    now = time.time()
+    _settle(run, now)
+    pilot = run.get('autopilot') or {}
+    delivery = run.get('delivery') or {}
+    if pilot.get('status') == 'paused':
+        raise Conflict('Resume before moving on.')
+    if pilot.get('status') not in {'running', 'done'} or (not pilot.get('queue') and delivery.get('status') != 'open'):
+        raise Conflict('There is nothing to skip.')
+    live = delivery.get('status') == 'open'
+    opens = now + pilot.get('pause', DEFAULT_PLAN['pause']) if live else now
+    if pilot.get('queue'):
+        queue = pilot['queue']
+        _keep_apart(state, run_id, opens, queue[-1]['ends_at'] + opens - queue[0]['opens_at'])
+    if live:
+        delivery.update(status='revealed', ends_at=now, closed_at=now, revealed_at=now)
+    if pilot.get('queue'):
+        _shift(run, opens - pilot['queue'][0]['opens_at'])
+        pilot.pop('starts_at', None)
+        # A rounding error in the shift must not hold the question back.
+        _tick(state, now + .001)
+    state['revision'] += 1
+    return deepcopy(run)
+
+
+def stop_autopilot(state, run_id, *, expected_revision):
+    """Hand sending back to the host. An open question keeps its own timer."""
+    _revision(state, expected_revision)
+    run = _run(state, run_id)
+    if not _autopilot_on(run):
+        raise Conflict('This activity is not sending questions by itself.')
+    _take_over(run)
+    state['revision'] += 1
+    return deepcopy(run)
 
 
 def _timing(duration, auto_reveal):
@@ -319,6 +545,8 @@ def open_question(state, run_id, question_id, *, expected_revision, duration=15,
     if question_id in run.get('delivered_question_ids', []):
         raise Conflict('This question has already been delivered.')
     now = time.time()
+    _keep_apart(state, run_id, now, None if duration is None else now + duration)
+    _take_over(run)
     if run.get('delivery'):
         run.setdefault('deliveries', []).append(run['delivery'])
     run['delivery'] = {'id': uuid4().hex, 'question_id': question_id, 'status': 'open', 'opened_at': now, 'auto_reveal':auto_reveal,
@@ -342,6 +570,8 @@ def resend_question(state, run_id, *, expected_revision, duration=15, auto_revea
     if any(item.get('status') == 'open' and item.get('delivery', {}).get('status') in {'open','paused'} for item in state['runs']):
         raise Conflict('Close the current question first.')
     now = time.time()
+    _keep_apart(state, run_id, now, None if duration is None else now + duration)
+    _take_over(run)
     run.setdefault('deliveries', []).append(delivery)
     run['delivery'] = {'id': uuid4().hex, 'question_id': run['active_question_id'], 'status': 'open', 'auto_reveal':auto_reveal,
                        'opened_at': now, 'ends_at': None if duration is None else now + duration}
@@ -356,6 +586,7 @@ def close_question(state, run_id, *, expected_revision):
     delivery = run.get('delivery') or {}
     if delivery.get('status') not in {'open','paused'}:
         raise Conflict('There is no open question to close.')
+    _take_over(run)
     delivery['status'] = 'closed'
     delivery.pop('remaining_seconds', None)
     delivery['closed_at'] = time.time()
@@ -369,6 +600,14 @@ def pause_question(state, run_id, *, expected_revision):
     now = time.time()
     _settle(run, now)
     delivery = run.get('delivery') or {}
+    if _autopilot_on(run):
+        if run['autopilot']['status'] == 'paused':
+            raise Conflict('This activity is already paused.')
+        # The questions still to come wait too, and move on by the length of the pause.
+        run['autopilot'].update(status='paused', paused_at=now)
+        if delivery.get('status') != 'open':
+            state['revision'] += 1
+            return deepcopy(run)
     if delivery.get('status') != 'open':
         raise Conflict('Only an open question can be paused.')
     delivery['remaining_seconds'] = None if delivery['ends_at'] is None else max(0, delivery['ends_at'] - now)
@@ -383,13 +622,26 @@ def resume_question(state, run_id, *, expected_revision):
     _revision(state, expected_revision)
     run = _run(state, run_id)
     delivery = run.get('delivery') or {}
-    if delivery.get('status') != 'paused':
+    piloted = _autopilot_on(run) and run['autopilot']['status'] == 'paused'
+    if delivery.get('status') != 'paused' and not piloted:
         raise Conflict('Only a paused question can resume.')
     if any(item['id'] != run_id and item.get('status') == 'open' and
            _delivery_status(item.get('delivery') or {}) in {'open','paused'} for item in state['runs']):
         raise Conflict('Close the other active question first.')
-    remaining = delivery.pop('remaining_seconds')
     now = time.time()
+    if piloted:
+        paused = max(0, now - run['autopilot']['paused_at'])
+        _keep_apart(state, run_id, now, run['autopilot']['queue'][-1]['ends_at'] + paused)
+        del run['autopilot']['paused_at']
+        _shift(run, paused)
+        run['autopilot']['status'] = 'running'
+        if delivery.get('status') != 'paused':
+            state['revision'] += 1
+            return deepcopy(run)
+    remaining = delivery['remaining_seconds']
+    if not piloted:
+        _keep_apart(state, run_id, now, None if remaining is None else now + remaining)
+    del delivery['remaining_seconds']
     delivery['paused_seconds_total'] = delivery.get('paused_seconds_total', 0) + max(0, now - delivery['paused_at'])
     delivery['ends_at'] = None if remaining is None else now + remaining
     delivery['status'] = 'open'
@@ -409,7 +661,10 @@ def extend_question(state, run_id, seconds, *, expected_revision):
         raise Conflict('Only an open timed question can be extended.')
     if delivery['ends_at'] + seconds - now > 3600:
         raise ValueError('The remaining time cannot exceed 3600 seconds.')
+    last = run['autopilot']['queue'][-1]['ends_at'] if _autopilot_on(run) else delivery['ends_at']
+    _keep_apart(state, run_id, now, last + seconds)
     delivery['ends_at'] += seconds
+    _shift(run, seconds)
     state['revision'] += 1
     return deepcopy(run)
 
@@ -614,10 +869,12 @@ def player_view(run, *, principal=None):
     if delivery:
         _settle({'delivery':delivery})
     snapshot = deepcopy(run['snapshot'])
+    snapshot.pop('plan', None)
     snapshot['questions'] = [question for question in snapshot['questions']
                              if run['status'] == 'open' and question['id'] == run.get('active_question_id')]
     for question in snapshot['questions']:
         question.pop('evidence', None)
+        question.pop('seconds', None)
         if (delivery or {}).get('status') != 'revealed':
             question.pop('correct', None)
             question.pop('explanation', None)
@@ -820,6 +1077,8 @@ def leaderboard_rows(service, state):
 def champion_blocked_reason(state, now=None):
     now = time.time() if now is None else now
     for run in state['runs']:
+        if run['snapshot']['kind'] == 'quiz' and _autopilot_on(run) and run.get('delivery'):
+            return 'Wait for the quiz to send its last question, or stop autopilot, before announcing the champion.'
         if run['snapshot']['kind'] != 'quiz' or run['status'] != 'open' or not run.get('delivery'):
             continue
         status = _delivery_status(run['delivery'], now)
@@ -1245,6 +1504,7 @@ def desk_view(state):
         run['analytics'] = next((item for item in question_analytics if item['question_id'] == run.get('active_question_id')),
             {'respondents':0, 'denominator':0, 'distribution':None, 'correct_count':None, 'median_seconds':None,
              'viewed':None, 'suppressed_below':5})
+    result['now'] = time.time()
     result['session_ratings'] = session_ratings(state)
     result['learning'] = learning(state)
     return result
@@ -1253,8 +1513,8 @@ def desk_view(state):
 def operator_view(state):
     """Published activities and operational counts, without drafts or private data."""
     def snapshot(source):
-        return {**{k:deepcopy(source[k]) for k in ('id','title','kind','description','audiences') if k in source},
-                'questions':[{k:deepcopy(q[k]) for k in ('id','type','prompt','options','points') if k in q}
+        return {**{k:deepcopy(source[k]) for k in ('id','title','kind','description','audiences','plan') if k in source},
+                'questions':[{k:deepcopy(q[k]) for k in ('id','type','prompt','options','points','seconds') if k in q}
                              for q in source.get('questions', [])]}
 
     activities = [{'id':item['id'], 'versions':[{'version':v['version'], 'snapshot':snapshot(v['snapshot'])}
@@ -1263,7 +1523,7 @@ def operator_view(state):
     runs = []
     for source in state.get('runs', []):
         run = deepcopy({k:source[k] for k in ('id','activity_id','version','status','delivery',
-                                               'deliveries','active_question_id','hall_shared') if k in source})
+                                               'deliveries','active_question_id','hall_shared','autopilot','delivered_question_ids') if k in source})
         run['snapshot'] = snapshot(source['snapshot'])
         _settle(run)
         delivery = run.get('delivery') or {}
@@ -1324,6 +1584,16 @@ def hall_quiz(service):
 
 
 def _apply(state, action, payload, expected_revision, db=None):
+    _tick(state)
+    if action in {'skip_question', 'close_question', 'pause_question', 'extend_question'}:
+        _same_step(state, payload)
+    if action == 'start_autopilot':
+        return start_autopilot(state, payload.get('run_id'), expected_revision=expected_revision,
+                               at=payload.get('at'), hall=payload.get('hall', False))
+    if action == 'skip_question':
+        return skip_question(state, payload.get('run_id'), expected_revision=expected_revision)
+    if action == 'stop_autopilot':
+        return stop_autopilot(state, payload.get('run_id'), expected_revision=expected_revision)
     if action == 'save':
         return save_draft(state, payload, expected_revision=expected_revision)
     if action == 'publish':
@@ -1379,7 +1649,8 @@ def _apply(state, action, payload, expected_revision, db=None):
 
 def _read(db, key, default):
     row = db.execute('SELECT v FROM kv WHERE k=?', (key,)).fetchone()
-    return json.loads(row['v']) if row else default
+    value = json.loads(row['v']) if row else default
+    return _tick(value) if key == KEY else value
 
 
 def _write(db, key, value):
@@ -1405,7 +1676,7 @@ def _read_shared(db):
     if _PARSED['raw'] != raw:
         _PARSED.update(raw=None, state=json.loads(raw))
         _PARSED['raw'] = raw
-    return _PARSED['state']
+    return _tick(_PARSED['state'])
 
 
 def _write_shared(db, state):
@@ -1655,7 +1926,7 @@ def _action_kind(state, action, payload):
 
 # Actions that stay allowed while a module is off, so staff can still wind
 # down and tidy up: close, finish, stop sharing, and edit or archive drafts.
-WIND_DOWN = frozenset({'finish_run', 'close_question', 'pause_question', 'reveal_question', 'archive_draft'})
+WIND_DOWN = frozenset({'finish_run', 'close_question', 'stop_autopilot', 'pause_question', 'reveal_question', 'archive_draft'})
 
 
 def _agenda_item(service, agenda_item_id):
@@ -1684,7 +1955,7 @@ def persist(service, action, payload, *, expected_revision):
 
 OPERATOR_ACTIONS = frozenset({'open_run', 'finish_run', 'open_question', 'close_question',
     'pause_question', 'resume_question', 'extend_question', 'resend_question',
-    'reveal_question', 'share_hall', 'share_leaderboard'})
+    'reveal_question', 'share_hall', 'share_leaderboard', 'start_autopilot', 'skip_question', 'stop_autopilot'})
 
 
 def execute(service, action, payload, *, expected_revision, request_id, identity):
@@ -1715,7 +1986,7 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                 raise Conflict('Request ID was already used for a different operation.')
             return deepcopy(receipt['result'])
         state = _read(db, KEY, empty())
-        if action in {'open_question','resend_question','open_peoples_choice','open_prediction'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
+        if action in {'open_question','resend_question','open_peoples_choice','open_prediction','start_autopilot'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
             raise Conflict('Close the existing quiz or audience question before starting an Engagement Hub question.')
         kind = _action_kind(state, action, payload)
         if kind and action not in WIND_DOWN and not (action == 'share_hall' and payload.get('share') is False) \
@@ -1760,7 +2031,10 @@ def _alert(service, action, kind, payload, result, state):
     audience questions do. An alert never blocks or undoes the command."""
     push = getattr(service, 'event_push', None)
     opens_survey = action == 'open_session_rating' or (action == 'open_run' and (kind == 'survey' or payload.get('test')))
-    if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice', 'open_prediction'}):
+    if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice', 'open_prediction'}
+                                            or (action == 'start_autopilot' and payload.get('at') is None)
+                                            or (action == 'skip_question' and len(result.get('delivered_question_ids', [])) == 1
+                                                and result['delivery']['status'] == 'open')):
         return
     run_id = payload.get('run_id') or (result or {}).get('id')
     run = next((item for item in state.get('runs', []) if item['id'] == run_id), None)

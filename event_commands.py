@@ -1198,14 +1198,20 @@ def _quiz_control(s, args, actor, principal):
 
 
 ENGAGEMENT_ID = string(32, 32, pattern='^[0-9a-f]{32}$')
+# The delivery ID and status the action is meant for, or 'none' before the first question.
+ENGAGEMENT_STEP = string(41, 4, pattern='^(?:none|[0-9a-f]{32}:(?:open|paused|closed|revealed))$')
 ENGAGEMENT_REV = integer(0, 2**31 - 1)
 ENGAGEMENT_DURATION = {'type':['integer','null'], 'minimum':1, 'maximum':3600}
 ENGAGEMENT_QUESTION = obj({'id':ENGAGEMENT_ID, 'type':choices('single','multi','true_false','rating','nps','text'),
                            'prompt':string(500,1), 'options':array(string(150,1),8,2),
                            'correct':array(integer(0,7),8,0,uniqueItems=True), 'points':integer(1,100),
-                           'explanation':string(1000,1), 'evidence':string(500,1), 'required':BOOL}, ('type','prompt'))
+                           'explanation':string(1000,1), 'evidence':string(500,1), 'required':BOOL,
+                           'seconds':integer(*engagement_catalog.QUESTION_SECONDS)}, ('type','prompt'))
+ENGAGEMENT_PLAN = obj({'mode':choices('manual','autopilot'), 'reveal':BOOL,
+                       'seconds':{'type':['integer','null'], 'minimum':engagement_catalog.QUESTION_SECONDS[0], 'maximum':engagement_catalog.QUESTION_SECONDS[1]},
+                       'pause':integer(*engagement_catalog.PAUSE_SECONDS)}, ())
 ENGAGEMENT_DRAFT = obj({'id':ENGAGEMENT_ID, 'title':string(120,1), 'kind':choices('quiz','poll','survey'),
-                        'description':string(500), 'agenda_item_id':AGENDA_ID,
+                        'description':string(500), 'agenda_item_id':AGENDA_ID, 'plan':ENGAGEMENT_PLAN,
                         'audiences':array(choices('participant','guest'),2,1,uniqueItems=True),
                         'questions':array(ENGAGEMENT_QUESTION,100,1)}, ('title','kind','questions'))
 ENGAGEMENT_CONTROL = actions(
@@ -1216,13 +1222,17 @@ ENGAGEMENT_CONTROL = actions(
                   'test':choices('warmup','post')},('activity_id','version'))}, ('revision','payload')),
     finish_run=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     open_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'question_id':ENGAGEMENT_ID,'duration':ENGAGEMENT_DURATION,'auto_reveal':BOOL},('run_id','question_id'))}, ('revision','payload')),
-    close_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
-    pause_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
+    close_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'step':ENGAGEMENT_STEP},('run_id',))}, ('revision','payload')),
+    pause_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'step':ENGAGEMENT_STEP},('run_id',))}, ('revision','payload')),
     resume_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
-    extend_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'seconds':integer(1,3600)},('run_id','seconds'))}, ('revision','payload')),
+    extend_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'seconds':integer(1,3600),'step':ENGAGEMENT_STEP},('run_id','seconds'))}, ('revision','payload')),
     reveal_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     resend_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'duration':ENGAGEMENT_DURATION,'auto_reveal':BOOL},('run_id',))}, ('revision','payload')),
     share_hall=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'share':BOOL},('run_id','share'))}, ('revision','payload')),
+    start_autopilot=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'at':{'type':'number','minimum':0},'hall':BOOL},('run_id',))},
+                     ('revision','payload')),
+    skip_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'step':ENGAGEMENT_STEP},('run_id',))}, ('revision','payload')),
+    stop_autopilot=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     configure_questions=({'revision':ENGAGEMENT_REV,'payload':obj({'participants':BOOL,'guests':BOOL},('participants','guests'))}, ('revision','payload')),
     moderate_question=({'revision':ENGAGEMENT_REV,'payload':obj({'id':ENGAGEMENT_ID,'decision':choices('approve','reject','answer','restore'),
                            'answer':string(1000,1)},('id','decision'))}, ('revision','payload')),
@@ -1252,7 +1262,7 @@ def _engagement_enabled():
           'engagement:read', obj({'collection':choices('activities','runs','questions','session_ratings','leaderboard'), **PAGE}))
 def _engagement_state(s, args):
     _engagement_enabled()
-    raw = s.kv_get(engagement_catalog.KEY) or engagement_catalog.empty()
+    raw = engagement_catalog._tick(s.kv_get(engagement_catalog.KEY) or engagement_catalog.empty())
     state = engagement_catalog.desk_view(raw)
     collection = args.get('collection','activities')
     if collection == 'leaderboard':
