@@ -57,6 +57,7 @@ class VercelEntrypointTests(unittest.TestCase):
             self.assertEqual(environment["EVENTMARSHAL_PUBLIC_URL"], "https://eventmarshal-demo.example.vercel.app")
             self.assertEqual(environment["EVENTMARSHAL_DEMO_ROLE_PASSWORDS"], "1")
             self.assertEqual(environment["EVENTMARSHAL_STABLE_DEMO_CONTEXT"], "1")
+            self.assertEqual(environment["EVENTMARSHAL_ENGAGEMENT_V2"], "1")
             self.assertEqual(command[-1], "--rehearsal")
             self.assertTrue(command[-2].endswith("database_guard.py"))
 
@@ -140,6 +141,7 @@ class VercelEntrypointTests(unittest.TestCase):
             self.assertEqual(environment['EVENTMARSHAL_ADMIN_EMAIL'], 'owner@example.org')
             self.assertNotIn('EVENTMARSHAL_DEMO_ROLE_PASSWORDS', environment)
             self.assertNotIn('EVENTMARSHAL_STABLE_DEMO_CONTEXT', environment)
+            self.assertNotIn('EVENTMARSHAL_ENGAGEMENT_V2', environment)
             self.assertNotIn('EVENTMARSHAL_VERCEL_MODE', environment)
             for name, value in (('EVENTMARSHAL_SMTP_PASSWORD', 'mail-secret'),
                                 ('EVENTMARSHAL_OIDC_GOOGLE_CLIENT_SECRET', 'google-secret')):
