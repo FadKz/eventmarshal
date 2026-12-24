@@ -25,6 +25,13 @@ services:
       EVENTMARSHAL_SECRETS_DIR: /run/secrets/eventmarshal
       # Caddy sets X-Forwarded-For to the visitor's address; sign-in limits count per visitor.
       EVENTMARSHAL_CLIENT_IP_HEADER: X-Forwarded-For
+      # Optional AI connection. Leave empty to set it in Admin > AI instead. The key, if any,
+      # is a file named EVENTMARSHAL_AI_API_KEY in the secrets directory.
+      EVENTMARSHAL_AI_BASE_URL: ${EVENTMARSHAL_AI_BASE_URL:-}
+      EVENTMARSHAL_AI_MODEL: ${EVENTMARSHAL_AI_MODEL:-}
+    extra_hosts:
+      # Lets the app reach a model running on this host, on Linux too.
+      - "host.docker.internal:host-gateway"
     volumes:
       - eventmarshal_data:/data
       - ${EVENTMARSHAL_SECRETS_PATH:?Set EVENTMARSHAL_SECRETS_PATH}:/run/secrets/eventmarshal:ro

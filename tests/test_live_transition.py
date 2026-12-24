@@ -69,6 +69,18 @@ class LiveTransition(unittest.TestCase):
         self.assertEqual(event_design.logo(S)['url'], '/event-logo?v=1')
         self.assertEqual(event_design._read(S, event_design.LOGO_IMAGE_KEY), image)
 
+    def test_the_ai_connection_survives_going_live(self):
+        import ai_connection
+        live = self.controller.live
+        live.execute('INSERT INTO kv(k,v) VALUES(?,?)', (ai_connection.KEY, json.dumps({'base': 'http://localhost:1/v1', 'model': 'm', 'key': ''})))
+        live.commit()
+        self.assertTrue(self.apply()['applied'])
+        ai_connection._CACHE['db'] = None
+        with patch.dict('os.environ'):
+            import os
+            os.environ.pop('EVENTMARSHAL_GATEWAY_ENABLED', None)
+            self.assertEqual(ai_connection.current(S).model, 'm')
+
     def test_design_and_logo_survive_a_live_reset(self):
         import event_design
         event_design.change(S, 'publish', 0, 'test-admin', design={'template': 'gala'})

@@ -21,8 +21,10 @@ The demo refuses to start with real-event settings (`EVENTMARSHAL_ADMIN_EMAIL`,
 `EVENTMARSHAL_ADMIN_RECOVERY`, mail or single sign-on), so a project that forgot
 `EVENTMARSHAL_VERCEL_MODE=event` fails at start instead of running as a demo.
 
-Push notifications, the AI gateway and the assistant stay off on Vercel,
-because they need sidecars or long-running background work.
+Push notifications and the Event Assistant stay off on Vercel, because they need
+sidecars or long-running background work. Other AI features work with a gateway or
+provider: set it in Admin › AI, or set `EVENTMARSHAL_AI_BASE_URL`, `EVENTMARSHAL_AI_MODEL` and
+`EVENTMARSHAL_AI_API_KEY`. See [AI-CONNECTION.md](AI-CONNECTION.md).
 
 ## What you need
 

@@ -95,7 +95,7 @@
     text.addEventListener('drop', event => { if (event.dataTransfer?.files?.length) { event.preventDefault(); take(event.dataTransfer.files[0]); } });
     const count = element('input'); count.type = 'number'; count.name = 'count'; count.min = '1'; count.max = String(MAX); count.value = '8';
     const amount = field('How many at most?', count, `Up to ${MAX}.`); let consent = false;
-    const agree = toggle('Send this text to the AI service', false, value => { consent = value; }, 'It leaves this event system. Do not include private information.');
+    const agree = toggle('Send this text to the AI service', false, value => { consent = value; }, 'It goes to the AI service your Admin connected. Do not include private information.');
     const about = element('p', '', 'eng-hint'), go = element('button', 'Find questions', 'btn'); go.type = 'submit';
     function describe() {
       about.textContent = {list:'For text that is already a list of questions. Mark the right answer with * or write “Answer: B”.',

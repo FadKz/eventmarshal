@@ -237,11 +237,11 @@ accounts or devices. Polls can also use the 0 to 10 score as a live question.
 
 ## Optional AI suggestions
 
-AI drafting is separately disabled and requires an authorized gateway consumer.
-When configured, **Import questions** also offers **Transcript**, which finds the
+AI drafting needs an AI connection ([AI-CONNECTION.md](AI-CONNECTION.md)).
+When one is set up, **Import questions** also offers **Transcript**, which finds the
 questions that were asked in a transcript, and **Write new ones**, which proposes
 questions about a text. The Organizer pastes the text or chooses a file (including
-VTT and SRT subtitles), explicitly agrees to send it to the gateway and asks for up
+VTT and SRT subtitles), explicitly agrees to send it to the connected AI service and asks for up
 to 20 questions. Each suggestion shows the excerpt it is based on; suggestions
 without a matching excerpt are left out. Nothing is saved, made ready or sent
 automatically; check every question and answer before saving. See the

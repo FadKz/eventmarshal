@@ -10,7 +10,6 @@ Scoring is plain arithmetic (ticks x 10 + AI tick x 2 + badge bonus). The OpenAI
 still works and the feedback falls back to a template.
 """
 import argparse, csv, hashlib, hmac, html, io, json, math, os, re, secrets, socket, sqlite3
-import http.client
 import event_roles
 import database
 import event_access
@@ -20,6 +19,7 @@ import passkeys
 import account_links
 import oidc
 import admin_setup
+import ai_connection
 import event_mail
 import event_workspace
 import agent_api
@@ -51,7 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 PUBLIC_ASSETS = frozenset((
     'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
-    'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
+    'event-basics.js', 'event-basics.css', 'ai-settings.js', 'ai-settings.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-editor.js', 'engagement-import.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
@@ -104,11 +104,6 @@ AI_SLOTS = threading.Semaphore(2)
 INVITE_TTL = 48 * 3600
 JUDGE_TTL = 24 * 3600
 ORGANISER_TTL = 4 * 3600
-GATEWAY_URL = os.environ.get("EVENTMARSHAL_AI_BASE_URL", "")
-GATEWAY_ROLE = "tier/mid"
-GATEWAY_SOCKET = os.environ.get("EVENTMARSHAL_AI_SOCKET", "")
-GATEWAY_HEALTH = {"t": float("-inf"), "ok": False}
-GATEWAY_HEALTH_LOCK = threading.Lock()
 AI_FALLBACK = "AI is unavailable. You can continue with the original notes or a template."
 
 
@@ -118,10 +113,6 @@ WORDS = ["amber", "birch", "cedar", "delta", "ember", "fjord", "grove", "harbor"
 
 def hosted():
     return os.environ.get("EVENTMARSHAL_HOSTED") == "1"
-
-
-def gateway_enabled():
-    return hosted() and os.environ.get("EVENTMARSHAL_GATEWAY_ENABLED") == "1" and bool(GATEWAY_URL)
 
 
 def load_config(path):
@@ -142,15 +133,6 @@ def load_config(path):
                 cfg[key] = f.read().strip()
             if not cfg[key]:
                 raise RuntimeError("empty hosted secret: " + key)
-        if gateway_enabled():
-            url = os.environ.get("EVENTMARSHAL_AI_BASE_URL", "")
-            parsed = urlparse(url)
-            if parsed.scheme != "https" or not parsed.hostname:
-                raise RuntimeError("EVENTMARSHAL_AI_BASE_URL must be an HTTPS OpenAI-compatible endpoint")
-            with open(os.path.join(secret_dir, "EVENTMARSHAL_AI_API_KEY"), encoding="utf-8") as f:
-                cfg["ai_api_key"] = f.read().strip()
-            if not cfg["ai_api_key"]:
-                raise RuntimeError("empty hosted gateway key")
         return cfg
     if os.path.exists(path):
         with open(path, encoding="utf-8") as source:
@@ -679,69 +661,29 @@ def flags():
 
 
 # ───────────────────────── OpenAI-compatible AI service ─────────────────────────
-class GatewaySocketConnection(http.client.HTTPConnection):
-    def connect(self):
-        if not GATEWAY_SOCKET:
-            raise OSError("EVENTMARSHAL_AI_SOCKET is not configured")
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
-        self.sock.connect(GATEWAY_SOCKET)
-
-
-def gateway_request(method, path, body=None, timeout=90):
-    if (method, path) not in (("GET", "/v1/models"), ("POST", "/v1/chat/completions")):
-        raise ValueError("unsupported gateway request")
-    conn = GatewaySocketConnection(urlparse(GATEWAY_URL).hostname or "ai-service", timeout=timeout)
-    try:
-        data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + CFG["ai_api_key"]}
-        conn.request(method, path, body=data, headers=headers)
-        response = conn.getresponse()
-        if response.status != 200:
-            raise RuntimeError("gateway HTTP %d" % response.status)
-        content = response.read(256 * 1024 + 1)
-        if len(content) > 256 * 1024:
-            raise RuntimeError("gateway response too large")
-        return json.loads(content)
-    finally:
-        conn.close()
+def gateway_enabled():
+    return ai_connection.feature(sys.modules[__name__], "feedback")
 
 
 def gateway_ready():
-    if not gateway_enabled():
-        return False
-    with GATEWAY_HEALTH_LOCK:
-        now = time.monotonic()
-        if now - GATEWAY_HEALTH["t"] >= 10:
-            try:
-                reply = gateway_request("GET", "/v1/models", timeout=2)
-                GATEWAY_HEALTH["ok"] = any(m.get("id") == GATEWAY_ROLE for m in reply["data"])
-            except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError, http.client.HTTPException):
-                GATEWAY_HEALTH["ok"] = False
-            GATEWAY_HEALTH["t"] = time.monotonic()
-        return GATEWAY_HEALTH["ok"]
+    return gateway_enabled() and ai_connection.ready(sys.modules[__name__])
 
 
-def ai_chat(system, user, max_tokens=300, timeout=60):
-    if not gateway_enabled():
-        raise RuntimeError("AI is disabled")
+def ai_chat(system, user, max_tokens=300, timeout=60, temperature=0.3):
     if not AI_SLOTS.acquire(blocking=False):
         raise RuntimeError("AI is busy")
     try:
-        body = {
-            "model": GATEWAY_ROLE,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "temperature": 0.3,
-            "max_tokens": max(max_tokens, 1024),
-            "reasoning_effort": "none",
-        }
-        reply = gateway_request("POST", "/v1/chat/completions", body, timeout=max(timeout, 90))
-        text = (reply["choices"][0]["message"].get("content") or "").strip()
-        if not text:
-            raise RuntimeError("empty answer")
-        return text
+        return ai_connection.complete(sys.modules[__name__], system, user, max_tokens=max(max_tokens, 1024),
+                                      timeout=max(timeout, 90), temperature=temperature)
     finally:
         AI_SLOTS.release()
+
+
+def ai_words(system, user, max_tokens, timeout):
+    """Judge feedback, note tidying and the debrief follow their own switch."""
+    if not gateway_enabled():
+        raise RuntimeError("AI is disabled")
+    return ai_chat(system, user, max_tokens, timeout)
 
 
 def tick_labels():
@@ -785,13 +727,13 @@ def ai_feedback(d):
            "Judge's notes: %s" % (sc["name"] if sc else "", sc["line"] if sc else "", "; ".join(done) or "none",
                                   "; ".join(miss) or "nothing", ", ".join(q for q in core if q not in asked) or "none",
                                   (d.get("notes") or "none")[:800]))
-    return ai_chat(sys_p, usr, 220, 45)
+    return ai_words(sys_p, usr, 220, 45)
 
 
 def ai_tidy(notes):
     sys_p = ("Rewrite a judge's rough notes into clear short bullet points in plain English. Keep every fact, add nothing new, "
              "keep step tags such as [Solve 6:12] at the start of a line. Maximum 120 words.")
-    return ai_chat(sys_p, notes[:1500], 220, 45)
+    return ai_words(sys_p, notes[:1500], 220, 45)
 
 
 def rubric_rates():
@@ -807,7 +749,7 @@ def ai_summary():
              "data given. Plain English, short sentences. Output: 1) Three things the room did well. 2) Three things most teams "
              "missed, each with one tip. 3) One closing sentence. Maximum 220 words.")
     usr = "Teams scored: %d.\nTick rates (ticked/total):\n%s" % (n, "\n".join("- %s: %d/%d" % r for r in rates))
-    return ai_chat(sys_p, usr, 420, 90), rates
+    return ai_words(sys_p, usr, 420, 90), rates
 
 
 # ───────────────────────── request handling ─────────────────────────
@@ -887,11 +829,12 @@ def _desk_state_snapshot(ai):
                          "seen": round(time.time() - lv["t"], 1) if lv.get("t") else None})
     done = sum(1 for x in stations if x["submitted"])
     configuration = event_config.config(sys.modules[__name__])
+    connection = ai_connection.current(sys.modules[__name__])
     prelim = preliminary_review(preliminary_receipts()) if judging else []
     return {"preliminary": prelim, "modules": event_record.modules(sys.modules[__name__]), "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f), "engagement_v2": os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1',
-            "engagement_ai": os.environ.get('EVENTMARSHAL_ENGAGEMENT_AI_ENABLED') == '1' and bool(os.environ.get('TM_LLM_GATEWAY_URL')) and bool(os.environ.get('TM_LLM_GATEWAY_KEY')),
+            "engagement_ai": ai_connection.feature(sys.modules[__name__], 'questions'),
             "configuration":configuration,"config":configuration,"rounds":CFG["rounds"],"judge_count":CFG["stations"],
-            "calib": kv_get("calib") or {"active": False}, "public": public_mode(), "view_key": named_view_key(), "anonymous_view_key": anonymous_view_key(), "program": program_now(), "room": current_room(f, kv_get("reveal", "hidden"))[0], "agenda": [{"time": a.get("time"), "title": a.get("title"), "scene": a.get("scene", "info")} for a in agenda()], "versions": version_info(), "model": GATEWAY_ROLE if gateway_enabled() else "", "ai_enabled": gateway_enabled(), "ai": ai,
+            "calib": kv_get("calib") or {"active": False}, "public": public_mode(), "view_key": named_view_key(), "anonymous_view_key": anonymous_view_key(), "program": program_now(), "room": current_room(f, kv_get("reveal", "hidden"))[0], "agenda": [{"time": a.get("time"), "title": a.get("title"), "scene": a.get("scene", "info")} for a in agenda()], "versions": version_info(), "model": connection.model if connection else "", "ai_enabled": connection is not None, "ai": ai,
             "port": CFG["port"], "rehearsal": CFG.get("rehearsal", False), "pairs": CFG["pairs"],
             "counts": {"round": done, "all": len(allsheets), "final": len(finalsheets), "calib": len(active_sheets("calib"))}}
 
@@ -2019,6 +1962,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.module_off_page(module)
             if event_record.handle_get(sys.modules[__name__], self, path):
                 return
+            if ai_connection.handle_get(sys.modules[__name__], self, path):
+                return
             if event_design.handle_get(sys.modules[__name__], self, path):
                 return
             authed = site_ok(self.headers); viewer = viewer_scope(self.headers, q)
@@ -2194,6 +2139,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/desk/backup.json":
                 with LOCK:
                     dump = {k: [dict(r) for r in DB.execute("SELECT * FROM " + k)] for k in ("sheets", "roster", "roster_members", "team_assignments", "audit", "kv")}
+                # The AI connection belongs to this server and holds its key.
+                dump["kv"] = [row for row in dump["kv"] if row["k"] != ai_connection.KEY]
                 return self.send(200, dump, "application/json", {"Content-Disposition": "attachment; filename=eventmarshal-backup.json"})
             return self.send(404, {"error": "not found"})
         except Exception as e:  # noqa: BLE001
@@ -2266,6 +2213,8 @@ class Handler(BaseHTTPRequestHandler):
             if event_record.guard(sys.modules[__name__], self, path):
                 return
             if event_record.handle_post(sys.modules[__name__], self, path, b):
+                return
+            if ai_connection.handle_post(sys.modules[__name__], self, path, b):
                 return
             if event_design.handle_post(sys.modules[__name__], self, path, b):
                 return
@@ -2560,7 +2509,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200,{"ok":True,"rows":count})
             if path == "/api/desk/ai-summary":
                 try:
+                    context = WORKSPACE.context if WORKSPACE else None
                     text, rates = ai_summary()
+                    # The event can switch data while the model writes.
+                    if WORKSPACE and WORKSPACE.context != context:
+                        return self.send(409, {"code": "workspace_changed", "error": "Event data changed. Reload this page and try again."})
                     kv_set("summary", text)
                     return self.send(200, {"text": text, "rates": rates, "source": "ai"})
                 except Exception:  # noqa: BLE001
@@ -2576,7 +2529,7 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     for t in ("sheets", "audit"):
                         DB.execute("DELETE FROM " + t)
-                    kept = ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration', 'event_record') + event_design.KEYS
+                    kept = ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration', 'event_record', ai_connection.KEY) + event_design.KEYS
                     DB.execute("DELETE FROM kv WHERE k NOT IN (%s)" % ",".join("?" * len(kept)), kept)
                     DB.commit()
                 LIVE.clear(); audit("desk", "reset"); return self.send(200, {"ok": True})
@@ -2669,8 +2622,9 @@ def main():
         if not address:
             print("  Other devices need HTTPS: set EVENTMARSHAL_PUBLIC_URL to the https:// address of a TLS proxy.")
         print("  Local access codes are in the configuration file.")
+    connection = ai_connection.current(sys.modules[__name__])
     print("  Mode      %s" % ("judges start and end their own sessions" if mode() == "self" else "one shared clock run by the desk"))
-    print("  AI        %s" % ("OpenAI-compatible AI service (%s)" % GATEWAY_ROLE if gateway_enabled() else "Templates"))
+    print("  AI        %s" % ("%s, set in %s" % (connection.model, "the environment" if connection.source == "environment" else "Admin") if connection else "Not connected (Admin > AI)"))
     print("  Database  %s" % database.resolve_backend().name)
     STARTING = False
     READY.set()

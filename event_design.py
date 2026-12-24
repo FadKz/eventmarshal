@@ -15,13 +15,12 @@ publishes it to the room.
 import base64
 import binascii
 import json
-import os
 import re
 import struct
 import time
 from contextlib import nullcontext
-from urllib.parse import urlparse
 
+import ai_connection
 import database
 
 KEY = 'live_design'
@@ -341,38 +340,12 @@ def page_attributes(s, named=False):
 
 # ── designer ───────────────────────────────────────────────────────────
 
-def _gateway():
-    """The TM gateway used for question drafting, when it is configured."""
-    base, key = os.environ.get('TM_LLM_GATEWAY_URL', ''), os.environ.get('TM_LLM_GATEWAY_KEY', '')
-    parsed = urlparse(base)
-    if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
-            or parsed.query or parsed.fragment or not key):
-        return None
-    return base, key
-
-
 def ai_ready(s):
-    """The designer is off unless the server turns it on and has a model."""
-    return os.environ.get('EVENTMARSHAL_DESIGN_AI_ENABLED') == '1' and bool(s.gateway_enabled() or _gateway())
+    return ai_connection.feature(s, 'design')
 
 
 def _ask(s, system, user):
-    if s.gateway_enabled():
-        return s.ai_chat(system, user, max_tokens=2500, timeout=60)
-    base, key = _gateway()
-    if not s.AI_SLOTS.acquire(blocking=False):
-        raise RuntimeError('AI is busy')
-    try:
-        from openai import OpenAI
-        client = OpenAI(base_url=base, api_key=key, timeout=45.0, max_retries=0)
-        try:
-            response = client.chat.completions.create(model='tier/mid', max_tokens=2500, temperature=0.6,
-                messages=[{'role': 'system', 'content': system}, {'role': 'user', 'content': user}])
-            return response.choices[0].message.content or ''
-        finally:
-            client.close()
-    finally:
-        s.AI_SLOTS.release()
+    return s.ai_chat(system, user, max_tokens=2500, temperature=0.6)
 
 
 def _listed(options):

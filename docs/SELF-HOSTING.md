@@ -69,7 +69,10 @@ Set these up in order before the event:
    Admin never sees their password. See [INVITES.md](INVITES.md).
 5. **Single sign-on (optional).** Google, Microsoft Entra ID or Authentik. See
    [SSO.md](SSO.md).
-6. **Participants** keep signing in with their QR code and password, and the Guest
+6. **AI (optional).** Connect a local model, a gateway or a provider in Admin › AI, or with
+   `EVENTMARSHAL_AI_BASE_URL`, `EVENTMARSHAL_AI_MODEL` and a secret file `EVENTMARSHAL_AI_API_KEY`. See
+   [AI-CONNECTION.md](AI-CONNECTION.md).
+7. **Participants** keep signing in with their QR code and password, and the Guest
    password stays as it is.
 
 Before the event, sign in once with each method you rely on, from a phone on the

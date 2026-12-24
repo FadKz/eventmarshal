@@ -10,5 +10,7 @@ local event with made-up names. Regenerate them with that script; never
 replace them with captures from a real event or deployment.
 
 Run the Python unit suite, `npm run lint` and `npm test`. Authentication,
-authorization and migration changes require an independent review. Optional AI,
-mail, push and agent integrations must remain environment-driven and fail closed.
+authorization and migration changes require an independent review. Optional mail,
+push and agent integrations must remain environment-driven and fail closed. The AI
+connection may be set in the environment or by an Admin (`ai_connection.py`); every AI
+feature uses it, and it fails closed too.
