@@ -34,6 +34,8 @@ import event_quiz
 import event_record
 import event_people
 import self_registration
+import engagement_catalog
+import engagement_ai
 import audience_questions
 import event_push
 import registration_desk
@@ -50,8 +52,8 @@ PUBLIC_ASSETS = frozenset((
     'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
     'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
-    'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
-    'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
+    'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
+    'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
     'passkeys.js', 'welcome.js',
 ))
 DATA = os.environ.get("EVENTMARSHAL_DATA") or os.path.join(HERE, "data")    # EVENTMARSHAL_DATA: a mounted volume when run in a container
@@ -859,7 +861,8 @@ def _desk_state_snapshot(ai):
     done = sum(1 for x in stations if x["submitted"])
     configuration = event_config.config(sys.modules[__name__])
     prelim = preliminary_review(preliminary_receipts()) if judging else []
-    return {"preliminary": prelim, "modules": event_record.modules(sys.modules[__name__]), "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f),
+    return {"preliminary": prelim, "modules": event_record.modules(sys.modules[__name__]), "now": time.time(), "clock": c, "mode": mode(), "stations": stations, "reveal": kv_get("reveal", "hidden"), "final": final_event.state(sys.modules[__name__],f), "engagement_v2": os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1',
+            "engagement_ai": os.environ.get('EVENTMARSHAL_ENGAGEMENT_AI_ENABLED') == '1' and bool(os.environ.get('TM_LLM_GATEWAY_URL')) and bool(os.environ.get('TM_LLM_GATEWAY_KEY')),
             "configuration":configuration,"config":configuration,"rounds":CFG["rounds"],"judge_count":CFG["stations"],
             "calib": kv_get("calib") or {"active": False}, "public": public_mode(), "view_key": named_view_key(), "anonymous_view_key": anonymous_view_key(), "program": program_now(), "room": current_room(f, kv_get("reveal", "hidden"))[0], "agenda": [{"time": a.get("time"), "title": a.get("title"), "scene": a.get("scene", "info")} for a in agenda()], "versions": version_info(), "model": GATEWAY_ROLE if gateway_enabled() else "", "ai_enabled": gateway_enabled(), "ai": ai,
             "port": CFG["port"], "rehearsal": CFG.get("rehearsal", False), "pairs": CFG["pairs"],
@@ -1057,6 +1060,9 @@ def current_room(final, reveal, quiz_state=None, names=True):
     switches = event_record.modules(app)
     quiz = event_quiz.hall(app, quiz_state, names=names) if switches["quiz"] else None
     audience = audience_questions.hall(app) if switches["engagement"] else None
+    engagement = engagement_catalog.hall_quiz(app) if switches["quiz"] or switches["engagement"] else None
+    if engagement:
+        quiz, audience = engagement, None
     return room_view(final, reveal, quiz, audience), quiz, audience
 
 
@@ -1083,7 +1089,7 @@ def _public_state_snapshot(names, presenter=False):
     reveal = kv_get("reveal", "hidden")
     if reveal == "winners" and final.get("status") != "completed": reveal = "hidden"
     record = event_record.public(sys.modules[__name__])
-    base = {"now": time.time(), "event": record["name"], "event_record": record, "modules": record["modules"], "versions": {"app": APP_VERSION, "content": CONTENT.get("content_version", 1)},
+    base = {"now": time.time(), "event": record["name"], "event_record": record, "modules": record["modules"], "versions": {"app": APP_VERSION, "content": CONTENT.get("content_version", 1)}, "engagement_v2": os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1',
             "pairs": CFG["pairs"], "rehearsal": CFG.get("rehearsal", False), "configuration":event_config.config(sys.modules[__name__])}
     pr = program_now(); items = agenda()
     base["program"] = {"index": pr["i"], "mode": pr.get("mode", "manual"), "since": pr.get("since"), "announce": pr.get("room_announce", pr.get("announce", "")), "total": len(items),
@@ -1967,6 +1973,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if event_quiz.handle(sys.modules[__name__], self, path):
                 return
+            if engagement_catalog.handle(sys.modules[__name__], self, path):
+                return
             if audience_questions.handle(sys.modules[__name__], self, path):
                 return
             if event_push.handle(sys.modules[__name__], self, path):
@@ -1993,6 +2001,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.page("home.html")
             if path in ("/organizer", "/scoring"):
                 return self.page("desk.html")
+            if path == "/operator":
+                return self.page("operator.html")
             if path in ("/", "/index.html"):
                 return self.page("index.html" if hosted() or authed else "gate.html")
             if path in ("/guest", "/participant"):
@@ -2169,7 +2179,7 @@ class Handler(BaseHTTPRequestHandler):
                 # It checks the root session itself and never uses profile headers.
                 if path != registration_desk.REDEEM and event_profiles.guard(sys.modules[__name__], self, path, write=True):
                     return
-                serialized = path.startswith("/api/desk/") and path != "/api/desk/ai-summary"
+                serialized = path.startswith("/api/desk/") and path not in ("/api/desk/ai-summary", "/api/desk/engagement-ai")
                 with LOCK if serialized else nullcontext():
                     self._dispatch_POST(b)
             finally:
@@ -2210,6 +2220,10 @@ class Handler(BaseHTTPRequestHandler):
             if event_mail.handle_post(sys.modules[__name__], self, path, b):
                 return
             if event_quiz.handle(sys.modules[__name__], self, path, b):
+                return
+            if engagement_catalog.handle(sys.modules[__name__], self, path, b):
+                return
+            if engagement_ai.handle(sys.modules[__name__], self, path, b):
                 return
             if audience_questions.handle(sys.modules[__name__], self, path, b):
                 return
