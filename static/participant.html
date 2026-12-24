@@ -282,11 +282,16 @@
     function assignment(person, scenarios) {
       const scenario = scenarios.find(item => item.id === scenarioId(person));
       const allMembers = [person?.name, ...(person?.teammates || (person?.teammate ? [person.teammate] : []))].filter(Boolean);
-      const facts = [['Team members',allMembers.length > 1 ? allMembers.slice(0,-1).join(', ') + ' and ' + allMembers.at(-1) : allMembers.join('')],['Company',person?.partner]].filter(([,value])=>value);
+      const organisation = person?.partner && person.partner !== 'Team ' + person?.pair ? person.partner : '';
+      const facts = (guideState?.grouped === false ? [['Name',person?.name],['Organisation',organisation]]
+        : [['Team members',allMembers.length > 1 ? allMembers.slice(0,-1).join(', ') + ' and ' + allMembers.at(-1) : allMembers.join('')],['Company',person?.partner]]).filter(([,value])=>value);
       setText('name', person?.name || '');
-      setText('assignment-heading', person?.pair ? 'Team ' + person.pair : 'Your assignment is pending');
-      setText('today-team', person?.pair ? 'Team ' + person.pair : '');
-      $('today-team').hidden = !person?.pair;
+      // Teams are optional: without them the card is about the person.
+      const grouped = guideState?.grouped !== false;
+      setText('assignment-heading', !person?.pair ? 'Your assignment is pending' : grouped ? 'Team ' + person.pair : 'Your registration');
+      setText('today-team', person?.pair && grouped ? 'Team ' + person.pair : '');
+      $('today-team').hidden = !person?.pair || !grouped;
+      document.querySelector('.participant-team-details summary').textContent = grouped ? 'Team members and company' : 'Your details';
       const judging = guideState?.modules?.judging !== false;
       // Stations, rounds and customer briefs only exist when the event is judged.
       setText('assignment-note', judging ? scenario?.title || person?.scenario?.title || 'Ask the event desk about your assignment.' : '');
@@ -367,6 +372,8 @@
     }
 
     function setFinal(final) {
+      // Without judging there is no Final and no customer brief to point to.
+      if (guideState?.modules?.judging === false) { $('participant-final').hidden = true; setHTML('participant-final', ''); setText('assignment-note', ''); return; }
       const selected = final?.qualified === true, phase = EM.finalStatus(final), teams = final?.pairs || [];
       const index = teams.findIndex(team => (typeof team === 'object' ? team.pair : team) === participantState?.pair);
       const code = liveState?.action?.code;

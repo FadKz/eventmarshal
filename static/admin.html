@@ -62,6 +62,7 @@
 <script src="/static/accounts.js"></script>
 <script src="/static/agenda.js"></script>
 <script src="/static/event-basics.js"></script>
+<script src="/static/signup-admin.js"></script>
 <script src="/static/engagement-settings.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -79,7 +80,7 @@ const TABS = {
   activity: ['Visitor activity', 'Review sign-ins, page views and recorded actions.'],
   system: ['System', 'Check the event configuration and manage rehearsal data.']
 };
-const PEOPLE = {accounts: 'People and roles', credentials: 'Participant passwords', roster: 'Roster', access: 'Staff passwords'};
+const PEOPLE = {accounts: 'People and roles', credentials: 'Participant passwords', roster: 'Roster', signup: 'Self-registration', access: 'Staff passwords'};
 const EXPORTS = {
   scores: '/api/desk/export.csv', content: '/api/desk/content.json',
   backup: '/api/desk/backup.json', cards: '/api/desk/cards'
@@ -208,7 +209,7 @@ window.addEventListener('hashchange', () => { if (active && !issuing && !notific
 
 async function select(key, focus) {
   if (EM.accounts?.busy) return;
-  const destination = EM.staff.hosted || !['accounts', 'credentials', 'access', 'activity', 'notifications', 'profiles'].includes(key) ? key : 'roster';
+  const destination = EM.staff.hosted || !['accounts', 'credentials', 'signup', 'access', 'activity', 'notifications', 'profiles'].includes(key) ? key : 'roster';
   const nextTab = Object.hasOwn(PEOPLE, destination) ? 'people' : Object.hasOwn(TABS, destination) ? destination : 'overview';
   const nextPeople = Object.hasOwn(PEOPLE, destination) ? destination : EM.staff.hosted ? 'accounts' : 'roster';
   if (nextTab === tab && nextPeople === people && focus) return;
@@ -220,7 +221,7 @@ async function select(key, focus) {
   }
   if (tab === 'agenda' && !moving && EM.agenda?.dirty) return;
   if (tab === 'event' && moving && EM.eventBasics?.busy) { setStatus('Wait for the event details to save.', true); return; }
-  if (moving && ((tab === 'event' && EM.eventBasics?.dirty) || staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || EM.accounts?.dirty || EM.agenda?.dirty)) {
+  if (moving && ((tab === 'event' && EM.eventBasics?.dirty) || staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || (tab === 'people' && people === 'signup' && EM.signupAdmin?.dirty) || EM.accounts?.dirty || EM.agenda?.dirty)) {
     if (!confirm('Discard unsaved changes?')) {
       if (!focus) history.replaceState(null, '', '#' + (tab === 'people' ? people : tab));
       return;
@@ -253,7 +254,7 @@ async function select(key, focus) {
   }
   try {
     await ({overview: vOverview, event: vEvent, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, system: vSystem,
-      people: {accounts: vAccounts, credentials: vCredentials, roster: vRoster, access: vAccess}[people]})[tab]();
+      people: {accounts: vAccounts, credentials: vCredentials, roster: vRoster, signup: vSignup, access: vAccess}[people]})[tab]();
   } catch (error) { fail(error, generation); }
 }
 
@@ -968,6 +969,15 @@ async function showEventFiles(generation) {
     if (target.isConnected) target.innerHTML = '<p class="small mut">Event documents are temporarily unavailable.</p>';
   }
 }
+// ───────── Self-registration ─────────
+async function vSignup() {
+  const generation = sectionKey;
+  const root = document.createElement('div');
+  await EM.signupAdmin.mount(root, {get, post, setStatus});
+  if (generation !== sectionKey || !active) return;
+  $('main').replaceChildren(root);
+}
+
 // ───────── Roster ─────────
 let ROWS = null, RDIRTY = false, rosterPeople = null, rosterRevision = null;
 const eventConfig = () => DS.configuration || DS.config || {team_size: 2, team_count: DS.pairs, judge_count: DS.stations.length, rounds: DS.rounds || Math.ceil(DS.pairs / DS.stations.length)};

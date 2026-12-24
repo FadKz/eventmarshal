@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Simple self-registration (docs/SELF-REGISTRATION.md). There is a public form at /register
+  with an optional limit, up to five short questions and consent text. Admin manages it
+  in People & access › Self-registration and can download a CSV.
+  - People confirm by an emailed one-time link. Confirming takes their place on the roster,
+    creates participant access with their email and signs them in; later they sign in by email.
+  - It needs a hosted event with mail, in Live data.
+  - The form never reveals whether an address is already registered.
+- The participant Today card is about the person when the event has no teams, and the
+  Final card stays hidden while Judging is off.
 - People first: teams are now an optional group. An event uses teams while Judging is on or
   teams have more than one person; otherwise the roster is a plain list of people with an
   optional organisation, and the Registration Desk, help queue and role assignments name
