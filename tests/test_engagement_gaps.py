@@ -138,3 +138,32 @@ class Alerts(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SharedCopy(unittest.TestCase):
+    """The parsed catalog is reused only while the stored text is unchanged."""
+    def setUp(self):
+        import sqlite3
+        self.db = sqlite3.connect(':memory:')
+        self.db.row_factory = sqlite3.Row
+        self.db.execute('CREATE TABLE kv(k PRIMARY KEY, v)')
+        catalog._forget_shared()
+        self.addCleanup(catalog._forget_shared)
+
+    def test_any_other_write_is_seen_and_a_failed_change_is_dropped(self):
+        state = catalog.empty()
+        survey(state)
+        catalog._write(self.db, catalog.KEY, state)
+        first = catalog._read_shared(self.db)
+        self.assertIs(catalog._read_shared(self.db), first)
+        # Another process or an organizer command rewrites the value.
+        changed = catalog._read(self.db, catalog.KEY, None)
+        changed['revision'] += 1
+        catalog._write(self.db, catalog.KEY, changed)
+        second = catalog._read_shared(self.db)
+        self.assertIsNot(second, first)
+        self.assertEqual(second['revision'], changed['revision'])
+        # A change that was never saved must not survive in the shared copy.
+        second['runs'].clear()
+        catalog._forget_shared()
+        self.assertEqual(len(catalog._read_shared(self.db)['runs']), 1)

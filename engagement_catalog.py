@@ -1007,6 +1007,37 @@ def _write(db, key, value):
                (key, json.dumps(value)))
 
 
+# The catalog is one JSON value that grows with every answer. Parsing it again
+# for each answer and each attendee poll is what made both slower as an event
+# went on. The last parsed copy is kept with the exact text it came from and is
+# reused only while the stored text is unchanged, so another process's write,
+# a workspace switch or a rollback is always picked up. The shared copy is
+# read and changed only under service.LOCK, and nothing may keep it after
+# the lock is released.
+_PARSED = {'raw': None, 'state': None}
+
+
+def _read_shared(db):
+    row = db.execute('SELECT v FROM kv WHERE k=?', (KEY,)).fetchone()
+    if not row:
+        return empty()
+    raw = row['v']
+    if _PARSED['raw'] != raw:
+        _PARSED.update(raw=None, state=json.loads(raw))
+        _PARSED['raw'] = raw
+    return _PARSED['state']
+
+
+def _write_shared(db, state):
+    raw = json.dumps(state)
+    db.execute('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', (KEY, raw))
+    return raw
+
+
+def _forget_shared():
+    _PARSED.update(raw=None, state=None)
+
+
 def _validate_command(action, payload):
     if not isinstance(action, str) or action not in PAYLOAD_FIELDS or not isinstance(payload, dict):
         raise ValueError('Choose a supported catalog operation.')
@@ -1355,15 +1386,22 @@ def answer(service, run_id, delivery_id, choice, *, identity, survey=False):
     if not principal:
         raise PermissionError('An individual attendee session is required.')
     db = service.DB
-    with service.LOCK, database.named_lock(db, 'engagement-catalog'), db:
-        state = _read(db, KEY, empty())
-        run = _find_run(state, run_id)
-        if audience not in run['snapshot'].get('audiences', ['participant']):
-            raise PermissionError('This activity is not open to your audience.')
-        _require_module(service, run['snapshot']['kind'])
-        receipt = (submit_survey(state, run_id, principal, choice) if survey
-                   else submit_survey_guard(run) or submit_answer(state, run_id, delivery_id, principal, choice))
-        _write(db, KEY, state)
+    with service.LOCK:
+        try:
+            with database.named_lock(db, 'engagement-catalog'), db:
+                state = _read_shared(db)
+                run = _find_run(state, run_id)
+                if audience not in run['snapshot'].get('audiences', ['participant']):
+                    raise PermissionError('This activity is not open to your audience.')
+                _require_module(service, run['snapshot']['kind'])
+                receipt = (submit_survey(state, run_id, principal, choice) if survey
+                           else submit_survey_guard(run) or submit_answer(state, run_id, delivery_id, principal, choice))
+                raw = _write_shared(db, state)
+        except BaseException:
+            # The shared copy may hold a change that was never saved.
+            _forget_shared()
+            raise
+        _PARSED.update(raw=raw, state=state)
         return receipt
 
 
@@ -1456,26 +1494,28 @@ def handle(service, handler, path, body=None):
                 receipt = answer(service, body['run_id'], body['delivery_id'], body['choice'], identity=identity)
                 handler.send(200, {'receipt': receipt})
                 return True
+            modules = {kind: _module_on(service, kind) for kind in KINDS}
             with service.LOCK:
-                state = _read(service.DB, KEY, empty())
-            surveys = [survey_view(item, principal) for item in state['runs']
-                       if item['snapshot']['kind'] == 'survey' and survey_open(item)
-                       and audience in item['snapshot'].get('audiences', ['participant'])
-                       and _module_on(service, 'survey')]
-            candidates = [run for run in state['runs'] if run['status'] == 'open' and run.get('delivery')
-                          and _module_on(service, run['snapshot']['kind'])]
-            run = max(candidates, key=lambda item: item['delivery']['opened_at']) if candidates else None
-            if run and audience not in run['snapshot'].get('audiences', ['participant']):
-                run = None
-            own = next((run.get('responses', {}).get(item['id'], {}).get(principal)
-                for item in [*run.get('deliveries', []), run['delivery']]
-                if item.get('question_id') == run['active_question_id'] and
-                principal in run.get('responses', {}).get(item['id'], {})), None) if run else None
-            handler.send(200, {'question': player_view(run, principal=principal) if run else None,
-                               'answered': bool(own), 'selection': own['choice'] if own else None,
-                               'surveys': surveys,
-                               'score': player_score(state, principal, audience) if _module_on(service, 'quiz') else None,
-                               'now': time.time()})
+                state = _read_shared(service.DB)
+                surveys = [survey_view(item, principal) for item in state['runs']
+                           if item['snapshot']['kind'] == 'survey' and survey_open(item)
+                           and audience in item['snapshot'].get('audiences', ['participant'])
+                           and modules['survey']]
+                candidates = [run for run in state['runs'] if run['status'] == 'open' and run.get('delivery')
+                              and modules.get(run['snapshot']['kind'], False)]
+                run = max(candidates, key=lambda item: item['delivery']['opened_at']) if candidates else None
+                if run and audience not in run['snapshot'].get('audiences', ['participant']):
+                    run = None
+                own = next((run.get('responses', {}).get(item['id'], {}).get(principal)
+                    for item in [*run.get('deliveries', []), run['delivery']]
+                    if item.get('question_id') == run['active_question_id'] and
+                    principal in run.get('responses', {}).get(item['id'], {})), None) if run else None
+                payload = deepcopy({'question': player_view(run, principal=principal) if run else None,
+                                    'answered': bool(own), 'selection': own['choice'] if own else None,
+                                    'surveys': surveys,
+                                    'score': player_score(state, principal, audience) if modules['quiz'] else None,
+                                    'now': time.time()})
+            handler.send(200, payload)
         except PermissionError as error:
             handler.send(403, {'error': str(error)})
         except Conflict as error:
@@ -1548,8 +1588,8 @@ def handle(service, handler, path, body=None):
             execute(service, body['action'], body['payload'], expected_revision=body['revision'],
                     request_id=body['request_id'], identity=identity)
         with service.LOCK:
-            state = _read(service.DB, KEY, empty())
-        view = operator_view(state) if role == 'operator' else desk_view(state)
+            state = _read_shared(service.DB)
+            view = operator_view(state) if role == 'operator' else desk_view(state)
         view.update(availability(service))
         if role != 'operator':
             import event_commands
