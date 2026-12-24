@@ -6,6 +6,7 @@ runner.
 """
 from copy import deepcopy
 import csv
+from fractions import Fraction
 from datetime import datetime, timezone
 import io
 import json
@@ -59,6 +60,8 @@ PAYLOAD_FIELDS = {
     'copy_quiz_bank': (set(), set()),
     'share_leaderboard': ({'show','prize'}, {'show'}),
     'open_peoples_choice': ({'audiences'}, set()),
+    'open_prediction': ({'about','points','audiences'}, {'about'}),
+    'resolve_prediction': ({'run_id'}, {'run_id'}),
 }
 
 
@@ -418,6 +421,8 @@ def reveal_question(state, run_id, *, expected_revision):
     delivery = run.get('delivery') or {}
     if delivery.get('status') != 'closed':
         raise Conflict('Close the question before revealing its answer.')
+    if run['snapshot'].get('prediction') and not run['snapshot']['questions'][0].get('correct'):
+        raise Conflict('Resolve the prediction from the results to reveal its answer.')
     delivery['status'] = 'revealed'
     delivery['revealed_at'] = time.time()
     state['revision'] += 1
@@ -632,7 +637,7 @@ def player_view(run, *, principal=None):
             question = snapshot['questions'][0]
             selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
             points = question.get('points', 1)
-            view['result'] = {'earned': points if selected == question['correct'] else 0, 'available': points}
+            view['result'] = {'earned': points if _answer_correct(question, selected) else 0, 'available': points}
     return view
 
 
@@ -656,7 +661,7 @@ def player_score(state, principal, audience):
                              principal in run.get('responses', {}).get(item['id'], {})), None)
             if response:
                 selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
-                earned += points if selected == question['correct'] else 0
+                earned += points if _answer_correct(question, selected) else 0
     for run in state['runs']:
         if run.get('test') and audience in run['snapshot'].get('audiences', ['participant']):
             points, scores = set_scores(run)
@@ -694,7 +699,7 @@ def set_scores(run):
 def _set_correct(question, value):
     if value is None:
         return False
-    return (value if isinstance(value, list) else [value]) == question.get('correct')
+    return _answer_correct(question, value if isinstance(value, list) else [value])
 
 
 def learning(state):
@@ -747,7 +752,7 @@ def quiz_totals(state, now=None):
                     row = totals.setdefault(principal, {'earned': 0, 'available': 0})
                     if released:
                         selected = response['choice'] if isinstance(response['choice'], list) else [response['choice']]
-                        row['earned'] += points if selected == question.get('correct') else 0
+                        row['earned'] += points if _answer_correct(question, selected) else 0
             available += points if released else 0
         if run.get('test'):
             points, earned = set_scores(run)
@@ -1021,6 +1026,115 @@ def open_session_rating(state, item, audiences, *, expected_revision, minutes=No
     return open_run(state, activity['id'], latest['version'], expected_revision=state['revision'], minutes=minutes)
 
 
+def _answer_correct(question, selected):
+    """Whether a list of selected options scores. A resolved prediction can
+    have several winning options when they tie; any one of them scores."""
+    correct = question.get('correct') or []
+    if question.get('any_correct'):
+        return len(selected) == 1 and selected[0] in correct
+    return bool(correct) and selected == correct
+
+
+# ── predictions ────────────────────────────────────────────────────────
+# As in the previous quiz: participants predict the Final winner (finalist
+# teams cannot) before the Final pitches, or the scenario whose teams score
+# best in the preliminary rounds. The answer is unknown when it opens; the
+# organizer resolves it from the published results, and then it scores.
+PREDICTIONS = {
+    'final': ('Predict the Final winner', 'Which finalist team will win the Final?'),
+    'scenario': ('Predict the top scenario', 'Teams on which scenario will score highest in the preliminary rounds?'),
+}
+
+
+def prediction_options(service, about):
+    if about == 'final':
+        final = service.final_event.get(service)
+        if final.get('status') != 'ready' or len(final.get('pairs', [])) < 2:
+            raise Conflict('Open the winner prediction after announcing the finalists and before pitching begins.')
+        return {'options': ['Team %d' % pair for pair in final['pairs']][:8], 'pairs': final['pairs'][:8],
+                'final_run': final.get('run_id')}
+    if about == 'scenario':
+        scenarios = [item for item in (getattr(service, 'CONTENT', None) or {}).get('scenarios', []) if item.get('id')][:8]
+        if len(scenarios) < 2:
+            raise Conflict('Add at least two scenarios before predicting the top one.')
+        return {'options': [_text(item.get('name') or item['id'], 150, 'a scenario name') for item in scenarios],
+                'scenarios': [item['id'] for item in scenarios]}
+    raise ValueError('Choose a Final winner or top scenario prediction.')
+
+
+def open_prediction(state, about, choices, *, points=2, audiences=None, expected_revision):
+    _revision(state, expected_revision)
+    if type(points) is not int or not 1 <= points <= 100:
+        raise ValueError('Choose 1 to 100 points for a correct prediction.')
+    if any(run['status'] == 'open' and (run['snapshot'].get('prediction') or {}).get('about') == about
+           and (run.get('delivery') or {}).get('status') != 'revealed' for run in state['runs']):
+        raise Conflict('This prediction is already open.')
+    audiences = audiences or ['participant']
+    if (not isinstance(audiences, list) or len(set(audiences)) != len(audiences)
+            or any(audience not in ('participant', 'guest') for audience in audiences)):
+        raise ValueError('Choose the allowed audiences for this activity.')
+    title, prompt = PREDICTIONS[about]
+    prediction = {'about': about, **{key: value for key, value in choices.items() if key != 'options'}}
+    if about == 'final':
+        prediction['excluded'] = list(choices['pairs'])
+    draft = {'id': uuid4().hex, 'title': title, 'kind': 'quiz', 'description': '', 'audiences': audiences,
+             'questions': [{'id': uuid4().hex, 'type': 'single', 'prompt': prompt, 'options': list(choices['options']),
+                            'correct': [], 'points': points}],
+             'prediction': prediction}
+    state['activities'].append({'id': draft['id'], 'draft': draft, 'versions': []})
+    state['revision'] += 1
+    publish(state, draft['id'], expected_revision=state['revision'])
+    run = open_run(state, draft['id'], 1, expected_revision=state['revision'])
+    return open_question(state, run['id'], run['snapshot']['questions'][0]['id'],
+                         expected_revision=state['revision'], duration=None)
+
+
+def prediction_keys(service, run):
+    """The winning option indexes, from the published results."""
+    prediction = run['snapshot'].get('prediction') or {}
+    if prediction.get('about') == 'final':
+        final = service.final_event.get(service)
+        if final.get('status') != 'completed':
+            raise Conflict('Publish the confirmed Final winners first.')
+        if prediction.get('final_run') != final.get('run_id'):
+            raise Conflict('The Final lineup changed. Finish this prediction without scoring it.')
+        winner = next((row.get('pair') for row in final.get('published_rows', []) if row.get('rank') == 1), None)
+        if winner not in prediction['pairs']:
+            raise Conflict('The published Final has no winner for this prediction. Check the Final results.')
+        return [prediction['pairs'].index(winner)]
+    if prediction.get('about') == 'scenario':
+        if service.kv_get('reveal', 'hidden') not in {'scores', 'top3', 'winners'} and service.public_mode() != 'live':
+            raise Conflict('Release preliminary results before resolving the scenario prediction.')
+        totals = {}
+        for row in service.leaderboard():
+            totals.setdefault(row['scenario'], []).append(row['total'])
+        means = {key: Fraction(sum(values), len(values)) for key, values in totals.items() if values}
+        if not means:
+            raise Conflict('Preliminary results are unavailable.')
+        best = max(means.values())
+        return [index for index, scenario in enumerate(prediction['scenarios']) if means.get(scenario) == best]
+    raise Conflict('Choose a prediction.')
+
+
+def resolve_prediction(state, run_id, keys, *, expected_revision):
+    _revision(state, expected_revision)
+    run = _run(state, run_id)
+    if not run['snapshot'].get('prediction'):
+        raise Conflict('Choose a prediction.')
+    _settle(run)
+    delivery = run.get('delivery') or {}
+    if delivery.get('status') != 'closed':
+        raise Conflict('Close the prediction before resolving it.')
+    question = run['snapshot']['questions'][0]
+    if not keys:
+        raise Conflict('None of the options won, so this prediction cannot be scored. Finish it instead.')
+    question.update(correct=sorted(keys), any_correct=True)
+    delivery['status'] = 'revealed'
+    delivery['revealed_at'] = time.time()
+    state['revision'] += 1
+    return deepcopy(run)
+
+
 # ── People's Choice ────────────────────────────────────────────────────
 # As in the previous quiz: once the finalists have pitched, attendees vote for
 # one finalist team; members of the finalist teams do not vote. It is an
@@ -1055,7 +1169,8 @@ def open_peoples_choice(state, finalists, audiences, *, expected_revision):
 
 def voting_excluded(run, identity):
     """Whether this attendee is on a finalist team of this People's Choice."""
-    pairs = (run['snapshot'].get('peoples_choice') or {}).get('pairs', [])
+    pairs = ((run['snapshot'].get('peoples_choice') or {}).get('pairs')
+             or (run['snapshot'].get('prediction') or {}).get('excluded') or [])
     return bool(pairs) and identity.get('role') == 'participant' and identity.get('pair') in pairs
 
 
@@ -1118,7 +1233,7 @@ def desk_view(state):
                            for response, attempt in people.values()]
                 median_seconds = round(statistics.median(elapsed), 1)
                 if run['snapshot']['kind'] == 'quiz' and any(item['status'] == 'revealed' for item in attempts):
-                    correct_count = sum((response['choice'] if isinstance(response['choice'], list) else [response['choice']]) == question['correct']
+                    correct_count = sum(_answer_correct(question, response['choice'] if isinstance(response['choice'], list) else [response['choice']])
                                         for response, _ in people.values())
             question_analytics.append({'question_id':question['id'], 'respondents':total, 'denominator':total,
                 'distribution':distribution, 'correct_count':correct_count, 'median_seconds':median_seconds,
@@ -1236,6 +1351,11 @@ def _apply(state, action, payload, expected_revision, db=None):
     if action == 'resend_question':
         return resend_question(state, payload.get('run_id'), expected_revision=expected_revision, duration=payload.get('duration', 15),
                                auto_reveal=payload.get('auto_reveal', False))
+    if action == 'open_prediction':
+        return open_prediction(state, payload['about'], payload['choices'], points=payload.get('points', 2),
+                               audiences=payload.get('audiences'), expected_revision=expected_revision)
+    if action == 'resolve_prediction':
+        return resolve_prediction(state, payload.get('run_id'), payload['keys'], expected_revision=expected_revision)
     if action == 'open_peoples_choice':
         return open_peoples_choice(state, payload['finalists'], payload.get('audiences'), expected_revision=expected_revision)
     if action == 'share_leaderboard':
@@ -1520,7 +1640,7 @@ def _action_kind(state, action, payload):
     """The activity kind an action works on, or None when it touches no activity."""
     if action in {'configure_questions', 'moderate_question', 'merge_question', 'open_session_rating', 'open_peoples_choice'}:
         return 'survey' if action == 'open_session_rating' else 'poll'
-    if action in {'copy_quiz_bank', 'share_leaderboard'}:
+    if action in {'copy_quiz_bank', 'share_leaderboard', 'open_prediction'}:
         return 'quiz'
     if action == 'save':
         return payload.get('kind') if payload.get('kind') in KINDS else None
@@ -1595,7 +1715,7 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                 raise Conflict('Request ID was already used for a different operation.')
             return deepcopy(receipt['result'])
         state = _read(db, KEY, empty())
-        if action in {'open_question','resend_question','open_peoples_choice'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
+        if action in {'open_question','resend_question','open_peoples_choice','open_prediction'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
             raise Conflict('Close the existing quiz or audience question before starting an Engagement Hub question.')
         kind = _action_kind(state, action, payload)
         if kind and action not in WIND_DOWN and not (action == 'share_hall' and payload.get('share') is False) \
@@ -1609,8 +1729,16 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                 ).get('draft', {}).get('peoples_choice')):
             if not service.event_record.enabled(service, 'judging'):
                 raise Conflict('People’s Choice needs Judging. Turn on Judging in Event basics.')
+        if action in {'open_prediction', 'resolve_prediction'} and not service.event_record.enabled(service, 'judging'):
+            raise Conflict('Predictions need Judging. Turn on Judging in Event basics.')
         if action == 'open_peoples_choice':
             applied = {**payload, 'finalists': finalists_for_vote(service)}
+        if action == 'open_prediction':
+            if payload.get('about') not in PREDICTIONS:
+                raise ValueError('Choose a Final winner or top scenario prediction.')
+            applied = {**payload, 'choices': prediction_options(service, payload['about'])}
+        if action == 'resolve_prediction':
+            applied = {**payload, 'keys': prediction_keys(service, _find_run(state, payload.get('run_id')))}
         if action == 'share_leaderboard' and payload.get('show') != 'off':
             applied = {**payload, 'rows': standings(state, _participant_names(service, state))}
         result = _apply(state, action, applied, expected_revision, db)
@@ -1632,7 +1760,7 @@ def _alert(service, action, kind, payload, result, state):
     audience questions do. An alert never blocks or undoes the command."""
     push = getattr(service, 'event_push', None)
     opens_survey = action == 'open_session_rating' or (action == 'open_run' and (kind == 'survey' or payload.get('test')))
-    if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice'}):
+    if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice', 'open_prediction'}):
         return
     run_id = payload.get('run_id') or (result or {}).get('id')
     run = next((item for item in state.get('runs', []) if item['id'] == run_id), None)
@@ -1640,7 +1768,8 @@ def _alert(service, action, kind, payload, result, state):
     if run is None or 'participant' not in run['snapshot'].get('audiences', ['participant']):
         return
     duration = payload.get('duration', 15) if action in {'open_question', 'resend_question'} else None
-    finalists = (run['snapshot'].get('peoples_choice') or {}).get('pairs', [])
+    finalists = ((run['snapshot'].get('peoples_choice') or {}).get('pairs')
+                 or (run['snapshot'].get('prediction') or {}).get('excluded') or [])
     try:
         push.enqueue(service, 'question' if kind == 'quiz' else 'audience',
                      ttl=min(300, duration) if isinstance(duration, int) and duration > 0 else 300,
@@ -1668,7 +1797,7 @@ def answer(service, run_id, delivery_id, choice, *, identity, survey=False):
                 if audience not in run['snapshot'].get('audiences', ['participant']):
                     raise PermissionError('This activity is not open to your audience.')
                 if voting_excluded(run, identity):
-                    raise PermissionError('Finalist teams do not vote in People’s Choice.')
+                    raise PermissionError('Finalist teams do not answer this question.')
                 _require_module(service, run['snapshot']['kind'])
                 receipt = (submit_survey(state, run_id, principal, choice) if survey
                            else submit_survey_guard(run) or submit_answer(state, run_id, delivery_id, principal, choice))

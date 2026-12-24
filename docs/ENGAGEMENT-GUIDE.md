@@ -130,6 +130,24 @@ per quiz, the share of correct answers in the warm-up and in the post-test for
 the people who took both, once at least five did. Agents use `open_run` with
 `test` set to `warmup` or `post`.
 
+## Predictions
+
+With **Judging** and **Quiz** on, the **Predictions** card opens the previous
+quiz's two predictions as scored quiz questions for participants:
+
+- **Predict the Final winner**, after the finalists are announced and before
+  they pitch. Finalist teams cannot see or answer it.
+- **Predict the top scenario**: which scenario's teams score highest on
+  average in the preliminary rounds.
+
+Close a prediction before the result is known. Once the Final is published (or
+preliminary results are released, for the scenario), **Resolve from results**
+sets the winning option and reveals it, so it scores on the leaderboard. Tied
+scenarios all count as correct. If the Final lineup changed after the
+prediction opened, finish it instead; it does not score. Agent actions:
+`open_prediction` (`about`: `final` or `scenario`, optional `points`, default 2)
+and `resolve_prediction`.
+
 ## People's Choice
 
 With **Judging** on, the **People's Choice** card opens one vote for the Final's

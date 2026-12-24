@@ -1207,6 +1207,9 @@ ENGAGEMENT_CONTROL = actions(
     copy_quiz_bank=({'revision':ENGAGEMENT_REV,'payload':obj({},())}, ('revision','payload')),
     open_peoples_choice=({'revision':ENGAGEMENT_REV,'payload':obj({'audiences':array(choices('participant','guest'),2,1,uniqueItems=True)},())},
                          ('revision','payload')),
+    open_prediction=({'revision':ENGAGEMENT_REV,'payload':obj({'about':choices('final','scenario'),'points':integer(1,100),
+                         'audiences':array(choices('participant','guest'),2,1,uniqueItems=True)},('about',))}, ('revision','payload')),
+    resolve_prediction=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     share_leaderboard=({'revision':ENGAGEMENT_REV,'payload':obj({'show':choices('standings','champion','off'),
                            'prize':string(200)},('show',))}, ('revision','payload')),
 )

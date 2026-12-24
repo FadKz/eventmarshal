@@ -583,6 +583,22 @@
     updateRuns();
     root.append(runs);
     if (state.modules?.quiz !== false) { const board = element('section', null, 'engagement-desk-card'); drawLeaderboard(board); root.append(board); }
+    if (state.judging && state.modules?.quiz !== false) {
+      const predict = element('section', null, 'engagement-desk-card');
+      predict.append(element('h3', 'Predictions'),
+        element('p', 'Participants predict an outcome for quiz points. Open the Final winner prediction after announcing the finalists and before they pitch; finalist teams cannot answer it. Close a prediction before the result is known, then resolve it from the published results to score it.'));
+      const openAbout = new Set(state.runs.filter(run => run.status === 'open' && run.snapshot.prediction).map(run => run.snapshot.prediction.about));
+      predict.append(button('Predict the Final winner', () => { if (confirm('Open the Final winner prediction now?')) command('open_prediction', {about:'final'}); }, openAbout.has('final')));
+      predict.append(button('Predict the top scenario', () => { if (confirm('Open the top scenario prediction now?')) command('open_prediction', {about:'scenario'}); }, openAbout.has('scenario')));
+      state.runs.filter(run => run.status === 'open' && run.snapshot.prediction).forEach(run => {
+        const row = element('div', null, 'engagement-library-item');
+        const status = run.delivery?.status;
+        row.append(element('span', `${run.snapshot.title} · ${status === 'revealed' ? 'resolved' : status || 'ready'}`));
+        if (status === 'closed') row.append(button('Resolve from results', () => command('resolve_prediction', {run_id:run.id})));
+        predict.append(row);
+      });
+      root.append(predict);
+    }
     if (state.judging && state.modules?.engagement !== false) {
       const vote = element('section', null, 'engagement-desk-card');
       vote.append(element('h3', 'People’s Choice'),
