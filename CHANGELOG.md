@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- People first: teams are now an optional group. An event uses teams while Judging is on or
+  teams have more than one person; otherwise the roster is a plain list of people with an
+  optional organisation, and the Registration Desk, help queue and role assignments name
+  the person without a team. With Judging off, a walk-in takes the next free place and the
+  event grows by one place when it is full, so Registration no longer has to ask Admin for
+  capacity. New agent resource `people.list` and command `people.walk_in`. Help requests
+  have no judging topic while Judging is off.
 - The participant app's tabs are now Today, Agenda, My event and More. My event holds
   the cards for what this event uses: My pitch and Customer nominations when Judging
   is on, My results when Judging or the quiz is on, and Guides & references. More

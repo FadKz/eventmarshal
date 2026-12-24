@@ -669,6 +669,24 @@ def _remove_team(s, args, actor, principal):
     return _save_roster(s, rows, actor, allow_empty=True)
 
 
+@resource('people.list', 'Read every named participant as a person, with their team only when the event uses teams.',
+          'roster:read', obj(PAGE))
+def _people(s, args):
+    import event_people
+    return dict(_page(event_people.people(s), args, 'people'), settings=event_people.summary(s))
+
+
+@command('people.walk_in', 'Register a walk-in in the next free place. With Judging off, a place is added when the event is full.',
+         'roster:write', obj({'name': string(80, 1), 'company': string(80), 'checked_in': BOOL}, ('name',)), risk='routine')
+def _walk_in(s, args, actor, principal):
+    import registration_desk
+    try:
+        pair, member = registration_desk.walk_in(s, args, actor)
+    except registration_desk.Conflict as error:
+        _conflict(str(error))
+    return {'pair': pair, 'member': member, 'name': args['name'].strip(), 'checked_in': bool(args.get('checked_in'))}
+
+
 def _attendees(s):
     return s.kv_get('attendees') or {'participants': {}, 'directory': {}}
 

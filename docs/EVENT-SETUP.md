@@ -48,6 +48,29 @@ are in use:
 With Judging off, Event size accepts zero judges. Set at least one judge before
 turning Judging back on.
 
+## People and teams
+
+Every participant is a person on the roster. Teams are an optional group:
+
+- The event **uses teams** while Judging is on, or when Event settings put more than one
+  person in each team. Then the roster, the Registration Desk and the help queue show team
+  numbers, and with Judging also stations and rounds.
+- Otherwise each person has a place of their own. Admin › People & access › Roster is a
+  plain list of names with an optional organisation, and the desk, help queue and role
+  assignments show the person's name without a team.
+
+Each person keeps a stable place number behind the scenes, so their sign-in, help
+requests, check-in and workspace stay attached to them when the list changes.
+
+**Walk-ins.** With Judging off, Registration never runs out of room. A walk-in takes the
+next free place, and when every place is taken the event grows by one place. Admin can
+also add places with **Add 10 places**, or by importing a longer spreadsheet
+(`name, organisation`). With Judging on, the number of places decides stations and
+rounds, so it is changed only by Admin in Event settings.
+
+Agents use `people.list` to read everyone as a person and `people.walk_in` to register
+an arrival without choosing a place.
+
 ## Admin and agents
 
 - `GET /api/admin/event` returns the record, the templates, each module with the

@@ -5,7 +5,7 @@ const {JSDOM}=require('jsdom');
 const html=fs.readFileSync('static/registration.html','utf8');
 const script=fs.readFileSync('static/registration.js','utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function fixture(){
+async function fixture(people){
  const dom=new JSDOM(html,{url:'https://event.example.com/registration#participants',runScripts:'outside-only'});
  const w=dom.window;w.setInterval=()=>0;w.scrollTo=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
@@ -13,7 +13,7 @@ async function fixture(){
  let state={revision:'v1',roster_locked:false,rehearsal:true,teams:[
   {pair:1,partner:'Acme',station:2,round:1,scenario:'Customer A',members:[{id:1,name:'Zoë Example',checked_in:false,has_password:false},{id:2,name:'Sam Example',checked_in:true,checked_in_at:1800000000,has_password:true}]},
   {pair:10,partner:'Second company',station:3,round:2,scenario:'Customer B',members:[{id:1,name:'Alex Example',checked_in:false,has_password:true},{id:2,name:'',checked_in:false,has_password:false}]}
- ]};
+ ],...(people?{people}:{})};
  const calls=[];let pending,fail;
  w.confirm=()=>true;
  w.EM={esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),profile:{mount(){}},api:async(path,options)=>{
@@ -21,6 +21,7 @@ async function fixture(){
   const b=options.body;calls.push(b);if(pending)await pending;if(fail)throw fail;
   const person=state.teams.find(t=>t.pair===b.pair)?.members.find(p=>p.id===b.member);
   if(b.action==='checkin'){person.checked_in=b.checked_in;person.checked_in_at=b.checked_in?Date.now()/1000:null;state.revision='v'+(calls.length+1);}
+  if(b.action==='walk_in'){const pair=Math.max(...state.teams.map(t=>t.pair))+1;state.teams.push({pair,partner:b.company||'',station:0,round:0,scenario:'',members:[{id:1,name:b.name,checked_in:b.checked_in,checked_in_at:Date.now()/1000,has_password:false}]});return {ok:true,pair,member:1,state:structuredClone(state)};}
   return {ok:true,state:structuredClone(state)};
  }};
  w.eval(script);await tick();
@@ -156,5 +157,24 @@ test('PDF preview stops when the registration session cannot retrieve the roster
   assert.equal(f.doc.getElementById('registration-report').hidden,true);
   assert.equal(f.doc.getElementById('registration-app').hidden,true);
   assert.equal(f.doc.getElementById('registration-signin').hidden,false);
+ }finally{f.close();}
+});
+
+test('without teams the desk lists organisations and a walk-in needs no slot',async()=>{
+ const f=await fixture({grouped:false,growable:true,judging:false,team_size:1});try{
+  f.state.teams.forEach(team=>team.members.forEach(member=>{if(!member.name)member.name='Filled Example';}));
+  f.doc.querySelector('#refresh-registration').click();await tick();
+  assert.match(f.doc.querySelector('thead').textContent,/Organisation/);
+  assert.doesNotMatch(f.doc.querySelector('tbody').textContent,/Station|Round/);
+  const add=f.doc.querySelector('#add-participant');assert.equal(add.disabled,false);
+  add.click();
+  assert.equal(f.doc.querySelector('#registration-slot-field').hidden,true);
+  assert.match(f.doc.querySelector('#registration-edit-help').textContent,/new place is added/);
+  const form=f.doc.querySelector('#registration-form');form.elements.participant.value='Walk Example';form.elements.company.value='Acme';
+  form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();await tick();
+  assert.equal(f.calls.at(-1).action,'walk_in');assert.equal(f.calls.at(-1).name,'Walk Example');
+  const receipt=f.doc.querySelector('#registration-receipt');assert.equal(receipt.hidden,false);assert.match(receipt.textContent,/Walk Example is checked in/);
+  f.doc.querySelector('[data-action="details"][data-slot="1:2"]').click();
+  const panel=f.doc.querySelector('#registration-detail');assert.doesNotMatch(panel.textContent,/Your team|Swap participants/);
  }finally{f.close();}
 });

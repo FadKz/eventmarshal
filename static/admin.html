@@ -69,7 +69,7 @@ const post = (path, body = {}) => EM.api(path, {body}, EM.staff.token);
 const TABS = {
   overview: ['Today', 'Check event readiness and open the tools you need.'],
   event: ['Event basics', 'Name, dates, venue, event type and the modules this event uses.'],
-  people: ['People & access', 'Manage role assignments, the team roster and passwords.'],
+  people: ['People & access', 'Manage role assignments, the roster and passwords.'],
   profiles: ['View as a person', 'Preview an interface or help someone using their assigned access.'],
   agenda: ['Agenda', 'Plan sections, schedule breaks and review timing changes before publishing.'],
   content: ['Event content', 'Edit the judging materials and the presentation program.'],
@@ -78,7 +78,7 @@ const TABS = {
   activity: ['Visitor activity', 'Review sign-ins, page views and recorded actions.'],
   system: ['System', 'Check the event configuration and manage rehearsal data.']
 };
-const PEOPLE = {accounts: 'People and roles', credentials: 'Participant passwords', roster: 'Team roster', access: 'Staff passwords'};
+const PEOPLE = {accounts: 'People and roles', credentials: 'Participant passwords', roster: 'Roster', access: 'Staff passwords'};
 const EXPORTS = {
   scores: '/api/desk/export.csv', content: '/api/desk/content.json',
   backup: '/api/desk/backup.json', cards: '/api/desk/cards'
@@ -640,7 +640,7 @@ async function vAccounts(message = '') {
   const generation = sectionKey;
   const [data, rosterResult] = await Promise.all([get('/api/admin/accounts'), get('/api/desk/roster')]);
   if (!active || generation !== sectionKey) return;
-  EM.accounts.mount($('main'), {...data, roster: rosterResult.roster, stations: DS.stations.map(station=>station.station),
+  EM.accounts.mount($('main'), {...data, roster: rosterResult.roster, grouped: rosterResult.people?.grouped !== false, stations: DS.stations.map(station=>station.station),
     mode: EM.workspaceMode, actorId: EM.profile.identity?.account_id,
     save: body => post('/api/admin/accounts', body),
     invite: body => post('/api/admin/accounts/invite', body),
@@ -968,7 +968,7 @@ async function showEventFiles(generation) {
   }
 }
 // ───────── Roster ─────────
-let ROWS = null, RDIRTY = false;
+let ROWS = null, RDIRTY = false, rosterPeople = null;
 const eventConfig = () => DS.configuration || DS.config || {team_size: 2, team_count: DS.pairs, judge_count: DS.stations.length, rounds: DS.rounds || Math.ceil(DS.pairs / DS.stations.length)};
 const memberCapacity = pair => Math.max(0,Math.min(eventConfig().team_size,(eventConfig().participant_count || eventConfig().team_count*eventConfig().team_size)-(pair-1)*eventConfig().team_size));
 const rsc = row => ({round: row.round || Math.ceil(row.pair / eventConfig().judge_count), station: row.station || ((row.pair - 1) % eventConfig().judge_count) + 1});
@@ -977,8 +977,9 @@ async function vRoster() {
   if (!roster) {
     const result = await get('/api/desk/roster');
     if (generation !== sectionKey) return;
-    roster = result.roster; ROWS = null;
+    roster = result.roster; rosterPeople = result.people || null; ROWS = null;
   }
+  if (rosterPeople && !rosterPeople.grouped) return vPeopleList(generation);
   const size = eventConfig().team_size;
   if (!ROWS) {
     const by = {}; roster.forEach(r => by[r.pair] = r);
@@ -1041,6 +1042,67 @@ async function vRoster() {
   };
 }
 
+
+// Without teams, the roster is a plain list of people: one place each.
+function vPeopleList(generation) {
+  const limit = rosterPeople.max_people || 1000;
+  if (!ROWS) {
+    const by = {}; roster.forEach(r => by[r.pair] = r);
+    ROWS = Array.from({length: rosterPeople.capacity}, (_, i) => {
+      const r = by[i + 1] || {}, old = EM.memberList(r)[0] || {};
+      const partner = r.partner && r.partner !== 'Team ' + (i + 1) ? r.partner : '';
+      return {pair: i + 1, partner, members: [{id: 1, name: old.name || '', coach: old.coach || 0}]};
+    }); RDIRTY = false;
+  }
+  const organisations = [...new Set(ROWS.map(r => r.partner).filter(Boolean))];
+  $('main').innerHTML = '<div class="card"><div class="row"><div class="grow"><h2>People</h2><div class="small mut" id="rsum"></div></div><button class="btn" id="rsave">Save people</button></div>' +
+    '<p class="small mut">This event does not use teams, so each person has a place of their own. Registration can add walk-ins at the door. Turn on Judging in Event basics, or set more than one person per team in Event settings, to group people into teams.</p>' +
+    '<datalist id="rpl">' + organisations.map(p => '<option value="' + EM.esc(p) + '">').join('') + '</datalist>' +
+    '<div class="table-scroll"><table id="rt"><tr><th>#</th><th>Name</th><th>Organisation</th></tr>' +
+    ROWS.map((r, i) => '<tr data-i="' + i + '"><td class="small mut">' + r.pair + '</td>' +
+      '<td><input type="text" data-f="name" maxlength="80" aria-label="Person ' + r.pair + ' name" value="' + EM.esc(r.members[0].name) + '" placeholder="Name"></td>' +
+      '<td><input type="text" list="rpl" data-f="partner" maxlength="80" aria-label="Person ' + r.pair + ' organisation" value="' + EM.esc(r.partner) + '" placeholder="Optional"></td></tr>').join('') +
+    '</table></div><div class="row"><button class="btn ghost sm" id="radd"' + (ROWS.length >= limit ? ' disabled' : '') + '>Add 10 places</button></div><p id="rmsg" class="small" role="status"></p></div>' +
+    '<details class="card"><summary><b>Import or download a spreadsheet</b></summary><p class="small mut">One line per person: <b>name, organisation</b>. Paste comma or tab separated rows. New places are added when the list is longer than the event. Check the table before saving.</p>' +
+    '<textarea id="rcsv" aria-label="Spreadsheet rows" style="min-height:140px"></textarea><div class="row"><button class="btn alt sm" id="rimp">Fill the table</button><button class="btn ghost sm" id="rexp">Download CSV</button>' +
+    '<button class="btn ghost sm" id="rclr">Clear all</button></div></details>';
+  const sum = () => {
+    const names = ROWS.map(r => r.members[0].name.trim()).filter(Boolean), lower = names.map(n => n.toLowerCase()), dup = lower.filter((n, i) => lower.indexOf(n) !== i);
+    $('rsum').textContent = names.length + (names.length === 1 ? ' person' : ' people') + ' · ' + (ROWS.length - names.length) + ' open places' + (dup.length ? ' · Duplicate names: ' + [...new Set(dup)].join(', ') : '') + (RDIRTY ? ' · Unsaved changes' : '');
+  };
+  document.querySelectorAll('#rt [data-f]').forEach(inp => inp.oninput = () => {
+    const row = ROWS[+inp.closest('tr').dataset.i];
+    if (inp.dataset.f === 'name') row.members[0].name = inp.value; else row.partner = inp.value;
+    RDIRTY = true; sum();
+  }); sum();
+  const grow = count => { const start = ROWS.length; for (let i = 0; i < count && ROWS.length < limit; i++) ROWS.push({pair: start + i + 1, partner: '', members: [{id: 1, name: '', coach: 0}]}); };
+  $('radd').onclick = () => { grow(10); RDIRTY = true; vPeopleList(generation); };
+  $('rimp').onclick = () => {
+    let records = $('rcsv').value.split(/\r?\n/).filter(line => line.trim()).map(parseRosterLine);
+    if (records.length && records[0][0].toLowerCase() === 'name') records.shift();
+    if (records.some(c => c.length > 2 || !c[0])) { $('rmsg').textContent = 'Each line needs a name, then an optional organisation.'; return; }
+    if (records.length > limit) { $('rmsg').textContent = 'An event can list up to ' + limit + ' people.'; return; }
+    if (!records.length) { $('rmsg').textContent = 'No rows found.'; return; }
+    // Fill empty places first, then add places for the rest.
+    const empty = ROWS.filter(r => !r.members[0].name.trim());
+    if (records.length > empty.length) grow(records.length - empty.length);
+    const free = ROWS.filter(r => !r.members[0].name.trim());
+    records.forEach((c, i) => { free[i].members[0].name = c[0]; free[i].partner = c[1] || ''; });
+    RDIRTY = true; vPeopleList(generation);
+  };
+  $('rexp').onclick = () => {
+    const rows = [['name', 'organisation'], ...ROWS.filter(r => r.members[0].name.trim()).map(r => [r.members[0].name, r.partner])];
+    EM.saveFile(new Blob([rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'}), 'eventmarshal-people.csv');
+  };
+  $('rclr').onclick = () => { if (confirm('Clear every name in this list? Changes apply only after Save people. Access for removed people stops working.')) { ROWS.forEach(r => { r.members[0].name = ''; r.partner = ''; }); RDIRTY = true; vPeopleList(generation); } };
+  $('rsave').onclick = async e => {
+    const button = e.currentTarget; button.disabled = true;
+    try { const result = await post('/api/desk/roster', {rows: ROWS, grow_to: ROWS.length}); roster = ROWS = null; RDIRTY = false;
+      if (generation !== sectionKey) return; DS = await get('/api/desk/state').catch(() => DS); await vRoster();
+      if (generation === sectionKey) setStatus('Saved ' + result.rows + ' places.');
+    } catch (error) { fail(error, generation); } finally { button.disabled = false; }
+  };
+}
 
 function parseRosterLine(line) {
   if (line.includes('\t')) return line.split('\t').map(field => field.trim());

@@ -74,8 +74,10 @@ def snapshot(s):
         teams.append(team)
     credentials = sorted((row['id'], row['revision']) for row in issued.values())
     revision = hashlib.sha256(json.dumps([teams, credentials], sort_keys=True).encode()).hexdigest()
+    import event_people
     return {'teams': teams, 'revision': revision, 'rehearsal': s.event_access.active_dataset(s) == 'rehearsal',
-            'roster_locked': s.event_config._running(s) or s.event_config._final_started(s)}
+            'roster_locked': s.event_config._running(s) or s.event_config._final_started(s),
+            'people': event_people.summary(s)}
 
 
 def slot(s, body, prefix='', occupied=True):
@@ -148,8 +150,9 @@ def update_roster(s, body, action, actor):
         person.update(original)
         row, person = target, replacement
     for pair in pairs:
-        clock = s.clock_public(pairs[pair]['station'])
-        started = clock['round'] > pairs[pair]['round'] or (clock['round'] == pairs[pair]['round'] and clock['started_any'])
+        # Without judging a team has no station or round, so nothing has begun.
+        clock = s.clock_public(pairs[pair]['station']) if pairs[pair]['station'] else None
+        started = bool(clock) and (clock['round'] > pairs[pair]['round'] or (clock['round'] == pairs[pair]['round'] and clock['started_any']))
         scored = s.DB.execute("SELECT 1 FROM sheets WHERE pair=? AND kind IN ('round','final') AND voided=0", (pair,)).fetchone()
         if started or scored:
             raise Conflict('This assignment has begun or has a score. Ask the Scoring Desk to handle the change.')
@@ -164,6 +167,21 @@ def update_roster(s, body, action, actor):
             current['participants'][f'{other_pair}:{other_member}'] = other_meta
         s.kv_set('attendees', current)
     s.audit(actor, 'registration-'+action, f'Team {row["pair"]} / member {person["id"]}')
+
+
+def walk_in(s, body, actor):
+    """Register a new arrival without asking staff to pick a team slot."""
+    import event_people
+    name_field(body.get('name'), 'participant name')
+    with s.LOCK:
+        if s.event_config._running(s) or s.event_config._final_started(s):
+            raise Conflict('Judging is underway. Ask the Scoring Desk to handle team changes.')
+        try:
+            pair, member = event_people.place_walk_in(s)
+        except event_people.Full as error:
+            raise Conflict(str(error)) from None
+        update_roster(s, dict(body, pair=pair, member=member), 'register', actor)
+    return pair, member
 
 
 def credential_action(s, h, body, action, actor):
@@ -283,7 +301,10 @@ def handle(s, h, path, body=None):
             if body.get('revision') != snapshot(s)['revision']:
                 raise Conflict('Registration changed. Refresh and review the participant before retrying.')
             action = body.get('action')
-            if action in ('register', 'correct', 'move', 'swap'):
+            if action == 'walk_in':
+                pair, member = walk_in(s, body, ident['role'])
+                result = {'ok': True, 'pair': pair, 'member': member}
+            elif action in ('register', 'correct', 'move', 'swap'):
                 update_roster(s, body, action, ident['role'])
                 result = {'ok': True}
             elif action == 'checkin':
