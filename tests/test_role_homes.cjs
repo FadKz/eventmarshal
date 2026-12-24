@@ -26,7 +26,7 @@ try {
  for(const [device,width,height] of [['phone',390,844],['ipad',820,1180],['desktop',1440,1000]])for(const [role,password,route,ready] of [
  ['guest','Review-Quiz-Guest9!','/event','#overview'],['judge','Review-Quiz-Judge9!','/judge/1','#judge-home'],
  ['organizer','Review-Quiz-Desk9!','/organizer','#desk-home'],['scoring','Review-Quiz-Desk9!','/scoring','#desk-home'],
- ['registration','Review-Registration9!','/registration','#registration-home'],['admin','Review-Quiz-Admin9!','/admin','.role-hero']]){
+ ['registration','Review-Registration9!','/registration','#registration-workspace'],['admin','Review-Quiz-Admin9!','/admin','.role-hero']]){
  const context=await browser.newContext({viewport:{width,height},isMobile:device==='phone',hasTouch:device!=='desktop'});
  response=await context.request.post(base+'/api/access/login',{data:{password}});assert(response.ok(),role);
  await context.addCookies((await context.cookies()).map(c=>({...c,secure:false})));
@@ -43,7 +43,7 @@ try {
  await page.locator('#judge-home-open').click();await page.locator('#bnote').click();assert.equal(await page.locator('#notes').inputValue(),'A clear customer-focused pitch.');await page.locator('#notes').fill('');await page.locator('#sx').click();await page.locator('#judge-home-tab').click();assert(await page.locator('#judge-home').isVisible());await page.reload();await page.locator('#judge-home').waitFor({state:'visible'});await page.evaluate(()=>stopJudge('Session ended'));assert.equal(await page.locator('#judge-home-team').textContent(),'');assert.equal(await page.locator('#judge-home-announcement').textContent(),'');assert(await page.locator('#app').isHidden());}
  if(role==='scoring'){await page.locator('[data-home-tab=run]').first().click();assert.equal(await page.locator('#nav [data-t=quiz]').count(),0);}
  if(role==='organizer'){await page.locator('[data-home-tab=quiz]').click();await page.locator('.quiz-desk').waitFor({state:'visible'});assert.equal(await page.locator('#nav [data-t=scores]').count(),0);}
- if(role==='registration'){await page.locator('[data-registration-action=waiting]').click();assert(await page.locator('#registration-search').isVisible());assert.equal(await page.locator('#registration-filter').inputValue(),'waiting');await page.locator('#registration-home-tab').click();assert(await page.locator('#registration-home').isVisible());}
+ if(role==='registration'){await page.locator('#registration-filter [data-filter=waiting]').click();assert(await page.locator('#registration-search').isVisible());await page.locator('#registration-desk-tab').click();assert(await page.locator('#registration-desk').isVisible());await page.locator('#registration-checkin-tab').click();assert(await page.locator('#registration-workspace').isVisible());}
  if(role==='admin'){await page.locator('.role-action-grid [data-jump=accounts]').click();await page.locator('[data-account-index]').first().waitFor({state:'visible'});await page.locator('#nav [data-t=overview]').click();await page.locator('.role-hero').waitFor({state:'visible'});}
  await context.close();console.log(role+' '+device+' passed');
  }

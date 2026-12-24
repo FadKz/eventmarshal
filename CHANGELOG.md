@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- The Registration Desk is one check-in screen built around search
+  (docs/REGISTRATION-WORKFLOW.md):
+  - Type part of a name and press Enter to check in. Small spelling mistakes still find the
+    person, and Enter never acts when there is any doubt about who is meant.
+  - A team can be checked in together, the receipt says where to send people and who is
+    still missing, and a side list shows incomplete teams and people who have not signed in.
+  - Two desks no longer block each other: a check-in, sign-in QR or walk-in depends only on
+    that person, not on the whole list being unchanged.
+  - Check-ins made while the connection is down are kept on the page and saved when it is back.
+  - Adding a walk-in shows people already on the list, asks before adding the same name twice
+    and suggests teams that need someone.
+  - The sign-in QR card says when the phone has signed in, and can open after each check-in.
+- Export PDF is readable again (it printed white text on white) and uses the event's time zone.
 - Go Live no longer removes people who registered themselves in Live unless an Admin
   chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
   (after downloading the registrations); the choice is part of the confirmed plan and audit.
