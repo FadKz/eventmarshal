@@ -106,6 +106,28 @@ class SelfRegistration(links.base.unittest.TestCase):
         me, cookie = self.anonymous('/api/access/email/verify', {'flow': flow['flow'], 'code': code})
         self.assertEqual(self.call('GET', '/api/access/me', cookie=cookie)[0]['role'], 'participant')
 
+    def test_the_email_carries_no_form_text_and_removed_people_leave_no_answers(self):
+        self.open()
+        self.register(name='Claim your prize at evil.example')
+        self.assertNotIn('evil.example', self.sent[-1][2])
+        self.anonymous('/api/access/signup/confirm', {'token': self.link()})
+        self.assertEqual(len(self_registration.answers(S)), 1)
+        # Admin removes the person: their answers go with their place.
+        self.call('POST', '/api/desk/roster', {'rows': [{'pair': 1, 'partner': '', 'members': [{'id': 1, 'name': '', 'coach': 0}]}]})
+        admin, _ = self.call('GET', '/api/admin/signup')
+        self.assertEqual(admin['registered'], 0)
+        self.assertEqual(self_registration.answers(S), {})
+
+    def test_a_link_for_a_known_address_is_used_up(self):
+        self.open()
+        self.register()
+        first = self.link()
+        self.register(name='Ada Again')
+        second = self.link()
+        self.anonymous('/api/access/signup/confirm', {'token': first})
+        self.anonymous('/api/access/signup/confirm', {'token': second}, status=409)
+        self.anonymous('/api/access/signup/confirm', {'token': second}, status=403)
+
     def test_a_robot_filling_the_hidden_field_gets_nothing(self):
         self.open()
         self.register(website='http://spam.example')

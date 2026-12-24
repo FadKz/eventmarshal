@@ -39,7 +39,21 @@ it up in **Admin › People & access › Self-registration**.
 
 - The form has rate limits per address and per network address, and a hidden field
   that only robots fill in.
+- The confirmation email contains no text from the form, so the form cannot be used to
+  send someone a message.
+- When a person loses their place (removed, moved or replaced), their answers are deleted.
 - Links are single-use and stored only as digests. They wait for a button press, so
   mail scanners that open links use nothing.
+
+## Going Live
+
+Run **Go Live** (Rehearsal → Live) *before* you open registration. Going Live replaces
+Live data with a fresh event, so anyone who already registered in Live is removed. The
+Go Live preview says how many people that is. Registration settings are kept but closed.
+
+## Limits on abuse
+
+Besides the per-address and per-network limits, no more than 100 people can confirm in
+an hour, however many addresses are used. Set a **Limit** for public events.
 
 Not included yet: ticket types, a waitlist and an approval queue.

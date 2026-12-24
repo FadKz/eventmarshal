@@ -31,7 +31,7 @@ import event_mail
 import public_origin
 
 SETTINGS = 'signup_settings'
-ANSWERS = 'signup_answers'
+ANSWER = 'signup_answer:'  # one kv row per place: signup_answer:<pair>:<member>
 PAGE = '/register'
 FORM = '/api/access/signup'
 START = '/api/access/signup/start'
@@ -44,6 +44,9 @@ CONFIRM_TTL = 72 * 3600
 MAX_FIELDS = 5
 IP_LIMIT, IP_WINDOW = 10, 15 * 60
 EMAIL_LIMIT, EMAIL_WINDOW = 3, 15 * 60
+# However many addresses and networks are used, no more than this many new
+# places per hour: a script cannot fill or grow the event quickly.
+CONFIRM_LIMIT, CONFIRM_WINDOW = 100, 3600
 SENT = ('Thanks. Check your email: we sent a link to finish your registration. '
         'It works for 3 days. If it does not arrive, check your spam folder.')
 LINK_INVALID = 'This registration link is not valid any more. Fill in the form again to get a new one.'
@@ -76,18 +79,34 @@ def settings(s):
 
 
 def answers(s):
-    return _kv(s, ANSWERS, {})
+    return {row['k'][len(ANSWER):]: json.loads(row['v'])
+            for row in _db(s).execute("SELECT k,v FROM kv WHERE k LIKE ?", (ANSWER + '%',))}
+
+
+def _holder(s, pair, member):
+    """The active participant credential holding this place in Live, if any."""
+    row = s.event_access.auth_db(s).execute(
+        "SELECT c.id FROM account_grants g JOIN access_credentials c ON c.account_id=g.account_id AND c.active=1 "
+        "WHERE g.role='participant' AND g.dataset='live' AND g.pair=? AND g.member=?", (pair, member)).fetchone()
+    return row['id'] if row else None
 
 
 def _registered(s):
-    """Self-registered people whose place still holds their name."""
-    import event_config
-    result = {}
+    """Self-registered people who still hold their place. Answers of people who
+    lost their place (removed, moved, replaced) are deleted, not just hidden."""
+    if not _live_active(s):
+        return {}
+    result, stale = {}, []
     for key, item in answers(s).items():
         pair, member = (int(x) for x in key.split(':'))
-        row = event_config.roster_row(s, pair) if _live_active(s) else None
-        if row and 1 <= member <= len(row['members']) and row['members'][member - 1]['name'] == item['name']:
+        if _holder(s, pair, member) == item.get('credential'):
             result[key] = item
+        else:
+            stale.append(key)
+    if stale:
+        db = _db(s)
+        with db:
+            db.executemany('DELETE FROM kv WHERE k=?', [(ANSWER + key,) for key in stale])
     return result
 
 
@@ -246,9 +265,10 @@ def start(s, h, body):
                        'consent': hashlib.sha256(config['consent'].encode()).hexdigest() if config['consent'] else '',
                        'created': time.time()}
             token = auth_store.issue_challenge(s, db, 'signup.confirm', payload, CONFIRM_TTL)
+            # The form's text never goes into the email: anyone can type any address.
             message = '\n'.join([
-                'Finish your registration', '', 'Hello ' + name + ',', '',
-                'Open this link and press Continue to confirm your place:',
+                'Finish your registration', '',
+                'Someone, hopefully you, registered this address for an event. Open this link and press Continue to confirm the place:',
                 public_origin.configured() + '/welcome#signup=' + token, '',
                 'The link works once and expires in 3 days. After that you can sign in any time with this email address.',
                 'If you did not register, ignore this email.'])
@@ -307,21 +327,29 @@ def confirm(s, h, body):
             expected = hashlib.sha256(config['consent'].encode()).hexdigest() if config['consent'] else ''
             if payload['consent'] != expected:
                 raise Conflict('The event changed its registration terms. Fill in the form again to agree to the new ones.')
-            if db.execute('SELECT 1 FROM person_accounts WHERE email=? AND active=1', (payload['email'],)).fetchone():
+            known = db.execute('SELECT 1 FROM person_accounts WHERE email=? AND active=1', (payload['email'],)).fetchone()
+            if known:
+                # Used up (and committed) before refusing, so the link stops working.
                 auth_store.consume_challenge(s, db, 'signup.confirm', body['token'])
-                raise Conflict('This email address is already registered. Sign in with your email instead.')
-            if _full(s, config):
+            elif _full(s, config):
                 raise Conflict('Sorry, registration is full.')
+            elif _over_confirm(s, db):
+                raise Conflict('Registration is very busy. Try your link again in a few minutes.')
+            # Use the link up in its own committed step before taking a place: of two
+            # presses of one link, on any instance, only one gets past here.
+            elif not auth_store.consume_challenge(s, db, 'signup.confirm', body['token']):
+                h.send(403, {'error': LINK_INVALID})
+                return
+        if known:
+            raise Conflict('This email address is already registered. Sign in with your email instead.')
         # The roster lives in the event data, access in the sign-in database: take the place first.
         try:
             pair, member = registration_desk.walk_in(
                 s, {'name': payload['name'], 'company': payload['organisation'], 'checked_in': False}, 'self-registration')
         except registration_desk.Conflict as error:
-            raise Conflict(str(error)) from None
+            raise Conflict(str(error) + ' Fill in the form again to get a new link.') from None
         try:
             with db:
-                if not auth_store.consume_challenge(s, db, 'signup.confirm', body['token']):
-                    raise Conflict(LINK_INVALID)
                 created = access.create_credential(s, 'participant', payload['name'], pair, member)['credential']
                 credential = db.execute('SELECT * FROM access_credentials WHERE id=?', (created['id'],)).fetchone()
                 db.execute('UPDATE person_accounts SET email=? WHERE id=?', (payload['email'], credential['account_id']))
@@ -329,22 +357,31 @@ def confirm(s, h, body):
         except BaseException:
             _release_place(s, pair, member, payload['name'])
             raise
-        event_commands._update_participant(s, {'pair': pair, 'member': member, 'email': payload['email']},
-                                           'self-registration', {})
-        stored = answers(s)
-        stored['%d:%d' % (pair, member)] = {'name': payload['name'], 'email': payload['email'],
-                                            'organisation': payload['organisation'], 'answers': payload['answers'],
-                                            'consent': bool(payload['consent']), 'registered': time.time()}
-        _put(s, ANSWERS, stored)
+        # The person is registered and signed in; what follows only adds detail.
+        try:
+            _put(s, ANSWER + '%d:%d' % (pair, member),
+                 {'name': payload['name'], 'email': payload['email'], 'credential': credential['id'],
+                  'organisation': payload['organisation'], 'answers': payload['answers'],
+                  'consent': bool(payload['consent']), 'registered': time.time()})
+            event_commands._update_participant(s, {'pair': pair, 'member': member, 'email': payload['email']},
+                                               'self-registration', {})
+        except Exception as error:  # noqa: BLE001
+            s.audit('self-registration', 'signup-details-failed', type(error).__name__)
         s.audit('self-registration', 'signup-confirmed', json.dumps({'pair': pair, 'member': member}))
     account_links._signed_in_response(s, h, token, ttl, credential, 'signup')
+
+
+def _over_confirm(s, db):
+    from account_links import _over
+    return _over(s, db, 'signup-confirm-all', CONFIRM_LIMIT, CONFIRM_WINDOW)
 
 
 def _release_place(s, pair, member, name):
     """Undo the place taken for a registration that could not finish."""
     import event_config
     row = event_config.roster_row(s, pair)
-    if not row or row['members'][member - 1]['name'] != name:
+    # Leave the place alone if it now belongs to someone with access.
+    if not row or row['members'][member - 1]['name'] != name or _holder(s, pair, member):
         return
     row['members'][member - 1]['name'] = ''
     rows = [r for r in event_config.list_roster(s) if r['pair'] != pair]
