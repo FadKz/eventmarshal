@@ -13,19 +13,16 @@ import event_workspace
 S = access.S
 
 class AgentAPI(unittest.TestCase):
-    def test_quiz_availability_requires_separate_agent_admin_scope(self):
-        self.principal['scopes'] += ['engagement:read','engagement:write']; self.save_grant()
+    def test_quiz_availability_is_read_from_event_basics_and_the_old_scope_is_accepted(self):
+        self.principal['scopes'] += ['engagement:read','engagement:write','engagement:admin']; self.save_grant()
         with patch.dict(os.environ, {'EVENTMARSHAL_ENGAGEMENT_V2':'1'}):
             code, capabilities = self.req('capabilities')
+            self.assertEqual(code, 200, capabilities)
             self.assertNotIn('engagement.settings', [item['name'] for item in capabilities['data']['commands']])
-            self.principal['scopes'].append('engagement:admin'); self.save_grant()
-            body = self.prepared('engagement.settings', {'revision':0,'enabled':False})
-            code, result = self.req('execute', body)
-            self.assertEqual(code, 200, result)
-            self.assertFalse(S.kv_get('engagement_catalog_v1')['quiz_enabled'])
             code, result = self.req('read', {'resource':'engagement.state','arguments':{}})
             self.assertEqual(code, 200, result)
-            self.assertFalse(result['data']['quiz_enabled'])
+            self.assertTrue(result['data']['quiz_enabled'])
+            self.assertEqual(result['data']['managed_by'], 'event_basics')
 
     def test_agent_can_confirm_combining_questions(self):
         import engagement_catalog as catalog

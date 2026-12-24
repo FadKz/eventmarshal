@@ -13,7 +13,7 @@ import server
 
 @unittest.skipUnless(os.environ.get('EVENTMARSHAL_TEST_DATABASE_URL'), 'Disposable PostgreSQL URL required')
 class PostgresConcurrency(unittest.TestCase):
-    def test_disabling_quiz_and_opening_question_are_serialized(self):
+    def test_two_instances_opening_the_same_question_are_serialized(self):
         environment = {'EVENTMARSHAL_DB_BACKEND':'postgres', 'EVENTMARSHAL_DATABASE_URL':os.environ['EVENTMARSHAL_TEST_DATABASE_URL'],
                        'EVENTMARSHAL_DB_SCHEMA_PREFIX':'engtest_' + uuid4().hex[:12]}
         with patch.dict(os.environ, environment):
@@ -40,10 +40,12 @@ class PostgresConcurrency(unittest.TestCase):
         with patch.dict(os.environ, {'EVENTMARSHAL_ENGAGEMENT_V2':'1'}), ThreadPoolExecutor(max_workers=2) as pool:
             opening = pool.submit(attempt, 0, 'open_question', {'run_id':run['id'],
                 'question_id':run['snapshot']['questions'][0]['id'], 'duration':None}, organizer)
-            disabling = pool.submit(attempt, 1, 'set_quiz_enabled', {'enabled':False}, admin)
-            self.assertCountEqual([opening.result(), disabling.result()], ['accepted','conflict'])
+            second = pool.submit(attempt, 1, 'open_question', {'run_id':run['id'],
+                'question_id':run['snapshot']['questions'][0]['id'], 'duration':None}, admin)
+            self.assertCountEqual([opening.result(), second.result()], ['accepted','conflict'])
         state = catalog._read(connections[0], catalog.KEY, catalog.empty())
-        self.assertEqual(bool(state['runs'][0].get('delivery')), state.get('quiz_enabled',True))
+        self.assertEqual(state['revision'], 4)
+        self.assertEqual(len(state['runs'][0].get('deliveries', [])), 0)
 
     def test_one_hundred_attendees_record_distinct_answers(self):
         environment = {'EVENTMARSHAL_DB_BACKEND': 'postgres',

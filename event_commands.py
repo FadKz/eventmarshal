@@ -1184,7 +1184,7 @@ ENGAGEMENT_CONTROL = actions(
     save=({'revision':ENGAGEMENT_REV,'payload':ENGAGEMENT_DRAFT}, ('revision','payload')),
     publish=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID},('activity_id',))}, ('revision','payload')),
     archive_draft=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'archive':BOOL},('activity_id','archive'))}, ('revision','payload')),
-    open_run=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'version':VERSION},('activity_id','version'))}, ('revision','payload')),
+    open_run=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'version':VERSION,'minutes':integer(1,10080)},('activity_id','version'))}, ('revision','payload')),
     finish_run=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     open_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'question_id':ENGAGEMENT_ID,'duration':ENGAGEMENT_DURATION,'auto_reveal':BOOL},('run_id','question_id'))}, ('revision','payload')),
     close_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
@@ -1201,7 +1201,9 @@ ENGAGEMENT_CONTROL = actions(
     copy_legacy_pack=({'revision':ENGAGEMENT_REV,'payload':obj({'pack_id':ENGAGEMENT_ID,
                            'source_digest':string(64,64,pattern='^[0-9a-f]{64}$')},('pack_id','source_digest'))}, ('revision','payload')),
     open_session_rating=({'revision':ENGAGEMENT_REV,'payload':obj({'agenda_item_id':AGENDA_ID,
-                           'audiences':array(choices('participant','guest'),2,1,uniqueItems=True)},('agenda_item_id',))}, ('revision','payload')),
+                           'audiences':array(choices('participant','guest'),2,1,uniqueItems=True),
+                           'minutes':integer(1,10080)},('agenda_item_id',))}, ('revision','payload')),
+    copy_quiz_bank=({'revision':ENGAGEMENT_REV,'payload':obj({},())}, ('revision','payload')),
 )
 
 
@@ -1217,7 +1219,7 @@ def _engagement_state(s, args):
     state = engagement_catalog.desk_view(s.kv_get(engagement_catalog.KEY) or engagement_catalog.empty())
     collection = args.get('collection','activities')
     values = state.get('qa', []) if collection == 'questions' else state[collection]
-    return {'revision':state['revision'], 'collection':collection, 'quiz_enabled':state.get('quiz_enabled', True), 'question_settings':state.get('qa_settings', {}),
+    return {'revision':state['revision'], 'collection':collection, **engagement_catalog.availability(s), 'question_settings':state.get('qa_settings', {}),
             **_page(values, {'limit':20, **args}, collection)}
 
 
@@ -1226,19 +1228,6 @@ def _engagement_state(s, args):
 def _engagement_legacy_preview(s, args):
     _engagement_enabled()
     return engagement_catalog.legacy_preview(s.DB)
-
-
-@command('engagement.settings', 'Enable or disable new quiz launches for this event. Confirm the exact workspace and setting.',
-         ['engagement:read','engagement:admin'], obj({'revision':ENGAGEMENT_REV,'enabled':BOOL}, ('revision','enabled')))
-def _engagement_settings(s, args, actor, principal):
-    _engagement_enabled()
-    identity = {'role':'admin', 'credential_id':'agent:' + principal['id'], 'label':principal['label']}
-    try:
-        engagement_catalog.execute(s, 'set_quiz_enabled', {'enabled':args['enabled']}, expected_revision=args['revision'],
-                                   request_id=uuid.UUID(principal['idempotency_key']).hex, identity=identity)
-    except engagement_catalog.Conflict as error:
-        _conflict(str(error))
-    return {'enabled':args['enabled'], 'revision':s.kv_get(engagement_catalog.KEY)['revision']}
 
 
 @command('engagement.control', 'Create and publish activities or control a run. Confirm the exact action, workspace, version and audience before execution.',

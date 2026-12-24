@@ -185,6 +185,8 @@ def prepare(environment: MutableMapping[str, str], scratch: Path = Path("/tmp/ev
             EVENTMARSHAL_DEMO_ROLE_PASSWORDS="1",
             EVENTMARSHAL_STABLE_DEMO_CONTEXT="1",
         )
+        # The demo shows the Engagement Hub; set the variable to 0 to hide it.
+        environment.setdefault("EVENTMARSHAL_ENGAGEMENT_V2", "1")
         return command + ["--rehearsal"]
 
     for name in DEMO_ONLY:

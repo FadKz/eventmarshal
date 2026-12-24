@@ -73,6 +73,10 @@ role: `admin`, `organizer`, `scoring`, `registration`, `judge`, `participant`
 and `guest`. This behavior requires `EVENTMARSHAL_DEMO_ROLE_PASSWORDS=1`, which the
 Vercel entrypoint sets; normal deployments retain the stronger password rules.
 
+The demo also shows the Engagement Hub (`EVENTMARSHAL_ENGAGEMENT_V2=1` is the
+demo default). Set `EVENTMARSHAL_ENGAGEMENT_V2=0` in the Vercel project to hide
+it. Event mode and other deployments keep it off unless you set it.
+
 ### Sign-in on the demo
 
 The demo keeps the role-named passwords and the owner password, and leaves the

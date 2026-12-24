@@ -215,6 +215,10 @@
       card.append(node('p', survey.agenda_item_id ? 'SESSION RATING' : 'SURVEY', 'engagement-eyebrow'));
       const title = node('h2', survey.title); title.id = `survey-title-${survey.id}`; title.tabIndex = -1; card.append(title);
       if (survey.description) card.append(node('p', survey.description));
+      if (survey.closes_at && !survey.submitted) {
+        const until = new Date(survey.closes_at * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        card.append(node('p', `Open until ${until}.`, 'small mut'));
+      }
       const status = node('p', survey.submitted ? 'Thank you. Your answers were sent.' : 'Your answers are anonymous to the event team.', 'small mut');
       status.setAttribute('role', 'status');
       const form = node('form', null, 'engagement-survey-form');
