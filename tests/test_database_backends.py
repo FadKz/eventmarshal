@@ -162,7 +162,9 @@ class RawCursor:
         self._rows = []
 
     def execute(self, statement, parameters=()):
-        self.raw.statements.append(statement)
+        self.raw.messages = getattr(self.raw, "messages", 0) + 1
+        for part in statement.split("; ", 1) if statement.startswith("SET LOCAL search_path") else [statement]:
+            self.raw.statements.append(part)
         self.description, self._rows = None, []
         for fragment, outcome in getattr(self.raw, "responses", ()):
             if fragment in statement:
@@ -171,6 +173,9 @@ class RawCursor:
                 self.description = [SimpleNamespace(name=name) for name in outcome[0]]
                 self._rows = list(outcome[1])
                 break
+
+    def nextset(self):
+        return None
 
     def fetchall(self):
         rows, self._rows = self._rows, []
@@ -255,6 +260,92 @@ class PostgresConnectionLockTests(unittest.TestCase):
         self.connection.commit()
         self.assertTrue(self.free_for_other_threads(), "connection stayed locked after a repeated begin")
         self.assertEqual(self.raw.statements, ["BEGIN", "COMMIT"])
+
+
+class SharedReadTests(unittest.TestCase):
+    """Rows kept for one GET request must never outlive a write or leave their request."""
+
+    SETTING = "SELECT v FROM kv WHERE k=?"
+    TEAM = "SELECT * FROM roster WHERE pair=?"
+
+    def setUp(self):
+        try:
+            import psycopg  # noqa: F401
+        except ImportError:
+            self.skipTest("psycopg is required for the PostgreSQL connection wrapper")
+        import database
+        self.database = database
+        self.raw = RawConnection()
+        self.raw.messages = 0
+        self.raw.responses = [
+            ("SELECT v,k FROM kv", (("v", "k"), [("1", "mode"), ("2", "sclock:3")])),
+            ("SELECT r.*,r.pair FROM roster r", (("pair", "p1", "pair"), [(1, "Ana", 1), (2, "Bo", 2)])),
+            ("SELECT * FROM roster WHERE pair", (("pair", "p1"), [(1, "Ana")])),
+            ("SELECT v FROM kv WHERE k", (("v",), [("other",)])),
+        ]
+        self.connection = database.PostgresConnection(self.raw, "eventmarshal_live", "postgres")
+
+    def ask(self, statement, *values):
+        return self.connection.execute(statement, values).fetchone()
+
+    def test_a_lone_statement_is_one_message(self):
+        self.ask(self.TEAM, 1)
+        self.assertEqual(self.raw.messages, 1)
+        self.assertEqual(self.raw.statements[0], 'SET LOCAL search_path TO "eventmarshal_live"')
+
+    def test_a_transaction_selects_the_schema_once(self):
+        with self.connection:
+            self.ask(self.TEAM, 1)
+            self.ask(self.TEAM, 1)
+        self.assertEqual(sum(item.startswith("SET LOCAL") for item in self.raw.statements), 1)
+
+    def test_settings_arrive_together_and_missing_ones_are_known(self):
+        with self.database.request_reads():
+            self.assertEqual(self.ask(self.SETTING, "mode")[0], "1")
+            self.assertEqual(self.ask(self.SETTING, "sclock:3")["v"], "2")
+            self.assertIsNone(self.ask(self.SETTING, "reveal"))
+            self.assertEqual(self.raw.messages, 1)
+            self.ask(self.SETTING, "event_quiz")
+            self.ask(self.SETTING, "event_quiz")
+            self.assertEqual(self.raw.messages, 3, "answers and quiz state are always read again")
+
+    def test_a_second_team_loads_every_team(self):
+        with self.database.request_reads():
+            self.assertEqual(list(self.ask(self.TEAM, 1)), [1, "Ana"])
+            self.assertEqual(list(self.ask(self.TEAM, 2)), [2, "Bo"])
+            self.assertEqual(self.ask(self.TEAM, 2).keys(), ("pair", "p1"))
+            self.assertIsNone(self.ask(self.TEAM, 3))
+        self.assertEqual(self.raw.messages, 2)
+
+    def test_writes_and_transactions_drop_kept_rows(self):
+        with self.database.request_reads():
+            self.ask(self.SETTING, "mode")
+            self.connection.execute("UPDATE kv SET v='9' WHERE k='mode'")
+            self.ask(self.SETTING, "mode")
+            self.assertEqual(self.raw.messages, 3)
+            with self.connection:
+                self.ask(self.SETTING, "mode")
+                self.ask(self.SETTING, "mode")
+            self.assertEqual(self.raw.messages, 5, "nothing is kept inside a transaction")
+            self.ask(self.SETTING, "mode")
+            self.assertEqual(self.raw.messages, 6)
+            self.database.begin_immediate(self.connection)
+            self.ask(self.SETTING, "mode")
+            self.assertEqual(self.raw.messages, 7)
+            self.connection.commit()
+            self.ask(self.SETTING, "mode")
+            self.assertEqual(self.raw.messages, 8)
+
+    def test_nothing_is_kept_outside_a_request_or_for_another_thread(self):
+        self.ask(self.SETTING, "mode")
+        self.ask(self.SETTING, "mode")
+        self.assertEqual(self.raw.messages, 2)
+        with self.database.request_reads():
+            self.ask(self.SETTING, "mode")
+            worker = threading.Thread(target=self.ask, args=(self.SETTING, "mode"))
+            worker.start()
+            worker.join()
+            self.assertEqual(self.raw.messages, 4)
 
 
 class TimestampConversionTests(unittest.TestCase):

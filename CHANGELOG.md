@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Pages load much faster on PostgreSQL and Supabase. A query now takes one network round
+  trip instead of four, a GET request reads the event settings, the roster and the
+  signed-in account once instead of dozens of times, and page views no longer wait for the
+  activity-log clean-up. Sign-in and permission checks are unchanged.
+- Browsers keep the shared scripts and styles until the next release instead of
+  downloading them on every page. Pages ask for them with a version in the address.
 - Go Live no longer removes people who registered themselves in Live unless an Admin
   chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
   (after downloading the registrations); the choice is part of the confirmed plan and audit.
