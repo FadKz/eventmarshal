@@ -300,7 +300,7 @@ async function refresh(force = false) {
     if (!DS) $('desk-status').textContent = '';
     DS = state;
     const engagementNav = $('nav').querySelector('[data-t="engagement"]');
-    if (engagementNav) engagementNav.hidden = !state.engagement_v2;
+    if (engagementNav) engagementNav.hidden = !state.engagement_v2 || (state.modules && !state.modules.quiz && !state.modules.engagement);
     recv = Date.now();
     if (scores) SC = scores;
     if (calibration) calib = calibration;
