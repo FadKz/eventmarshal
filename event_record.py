@@ -205,6 +205,8 @@ def _text(value, label, limit, required=False):
     if not isinstance(value, str):
         raise ValueError('%s must be text.' % label)
     value = ' '.join(value.split())
+    if any('\ud800' <= c <= '\udfff' for c in value):
+        raise ValueError('%s has characters that cannot be shown.' % label)
     if required and not value:
         raise ValueError('Enter the %s.' % label.lower())
     if len(value) > limit:

@@ -31,6 +31,7 @@ import event_assistant
 import event_operations
 import participant_workspace
 import event_quiz
+import event_design
 import event_record
 import event_people
 import self_registration
@@ -54,7 +55,8 @@ PUBLIC_ASSETS = frozenset((
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
-    'passkeys.js', 'welcome.js',
+    'passkeys.js', 'welcome.js', 'live-theme.js', 'live-theme.css', 'screen-design.js', 'screen-design.css', 'event-logo.js',
+    *('fonts/%s.woff2' % name for name in ('bricolage-grotesque', 'dm-serif-display', 'barlow-condensed', 'fredoka')), 'fonts/OFL.txt',
 ))
 DATA = os.environ.get("EVENTMARSHAL_DATA") or os.path.join(HERE, "data")    # EVENTMARSHAL_DATA: a mounted volume when run in a container
 ROUND_SECONDS = 900          # 10 pitch + 3 feedback + 2 change over
@@ -1094,6 +1096,12 @@ def _public_state_snapshot(names, presenter=False):
     pr = program_now(); items = agenda()
     base["program"] = {"index": pr["i"], "mode": pr.get("mode", "manual"), "since": pr.get("since"), "announce": pr.get("room_announce", pr.get("announce", "")), "total": len(items),
                        "items": [{"time": a.get("time"), "title": a.get("title"), "line": a.get("line", ""), "do": a.get("do", []), "min": a.get("min", 0), "who": a.get("who", "")} for a in items]}
+    base["logo"] = event_design.logo(sys.modules[__name__])
+    if presenter:
+        design = event_design.published(sys.modules[__name__])
+        # Sections are matched to agenda positions here, so the screen never needs agenda IDs.
+        base["design"] = dict(design, sections=[design["sections"].get(item["id"]) for item in event_design._agenda(sys.modules[__name__])]
+                              if design["sections"] else [])
     quiz_state = None
     if presenter and record["modules"]["quiz"]:
         app = sys.modules[__name__]
@@ -1790,6 +1798,9 @@ class Handler(BaseHTTPRequestHandler):
             data = f.read()
         if hosted() and ct == 'text/html':
             data = re.sub(br"<body(?=[ >])", b'<body data-scoped="1"', data, count=1)
+        if ct == "text/html":
+            identity = event_design.page_attributes(sys.modules[__name__], named=name in ('live.html', 'board.html')).encode('utf-8', 'replace')
+            data = re.sub(br"<body(?=[ >])", lambda match: match[0] + identity, data, count=1)
         if ct == "text/html" and WORKSPACE:
             attrs = ('<body data-event-context="%s" data-event-mode="%s"' % (WORKSPACE.context, WORKSPACE.mode)).encode()
             data = re.sub(br"<body(?=[ >])", attrs, data, count=1)
@@ -1877,7 +1888,7 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.isfile(file_path):
                 with open(file_path, 'rb') as source:
                     data = source.read()
-                content_type = {'css': 'text/css; charset=utf-8', 'js': 'application/javascript', 'png': 'image/png'}[name.rsplit('.', 1)[-1]]
+                content_type = {'css': 'text/css; charset=utf-8', 'js': 'application/javascript', 'png': 'image/png', 'woff2': 'font/woff2', 'txt': 'text/plain; charset=utf-8'}[name.rsplit('.', 1)[-1]]
                 self.send_response(200)
                 self.send_header('Content-Type', content_type)
                 self.send_header('Content-Length', str(len(data)))
@@ -1955,6 +1966,8 @@ class Handler(BaseHTTPRequestHandler):
             if module and not event_record.enabled(sys.modules[__name__], module):
                 return self.module_off_page(module)
             if event_record.handle_get(sys.modules[__name__], self, path):
+                return
+            if event_design.handle_get(sys.modules[__name__], self, path):
                 return
             authed = site_ok(self.headers); viewer = viewer_scope(self.headers, q)
             if event_operations.handle(sys.modules[__name__], self, path):
@@ -2179,7 +2192,7 @@ class Handler(BaseHTTPRequestHandler):
                 # It checks the root session itself and never uses profile headers.
                 if path != registration_desk.REDEEM and event_profiles.guard(sys.modules[__name__], self, path, write=True):
                     return
-                serialized = path.startswith("/api/desk/") and path not in ("/api/desk/ai-summary", "/api/desk/engagement-ai")
+                serialized = path.startswith("/api/desk/") and path not in ("/api/desk/ai-summary", "/api/desk/engagement-ai", event_design.AI_PATH)
                 with LOCK if serialized else nullcontext():
                     self._dispatch_POST(b)
             finally:
@@ -2201,6 +2214,8 @@ class Handler(BaseHTTPRequestHandler):
             if event_record.guard(sys.modules[__name__], self, path):
                 return
             if event_record.handle_post(sys.modules[__name__], self, path, b):
+                return
+            if event_design.handle_post(sys.modules[__name__], self, path, b):
                 return
             if event_roles.handle(sys.modules[__name__],self,path,b):
                 return
@@ -2508,7 +2523,8 @@ class Handler(BaseHTTPRequestHandler):
                 with LOCK:
                     for t in ("sheets", "audit"):
                         DB.execute("DELETE FROM " + t)
-                    DB.execute("DELETE FROM kv WHERE k NOT IN ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration', 'event_record')")
+                    kept = ('workspace_control', 'workspace_seeded', 'schema_version', 'event_configuration', 'event_record') + event_design.KEYS
+                    DB.execute("DELETE FROM kv WHERE k NOT IN (%s)" % ",".join("?" * len(kept)), kept)
                     DB.commit()
                 LIVE.clear(); audit("desk", "reset"); return self.send(200, {"ok": True})
             return self.send(404, {"error": "not found"})

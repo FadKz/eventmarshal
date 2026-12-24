@@ -59,6 +59,27 @@ class LiveTransition(unittest.TestCase):
         record = event_record.get(S)
         self.assertEqual((record['name'], record['modules']['quiz'], record['saved']), ('Synthetic Workshop', False, True))
 
+    def test_design_and_logo_survive_going_live(self):
+        import event_design
+        image = ('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAFElEQVR42mNk+M9QzzCKRgOB9AEAZQgPAf9kK3cAAAAASUVORK5CYII=')
+        event_design.save_logo(S, {'revision': 0, 'image': image}, 'test-admin')
+        event_design.change(S, 'publish', 0, 'test-admin', design={'template': 'gala'})
+        self.assertTrue(self.apply()['applied'])
+        self.assertEqual(event_design.published(S)['template'], 'gala')
+        self.assertEqual(event_design.logo(S)['url'], '/event-logo?v=1')
+        self.assertEqual(event_design._read(S, event_design.LOGO_IMAGE_KEY), image)
+
+    def test_design_and_logo_survive_a_live_reset(self):
+        import event_design
+        event_design.change(S, 'publish', 0, 'test-admin', design={'template': 'gala'})
+        event_design._write(self.controller.live, event_design.LOGO_KEY, {'revision': 4, 'width': 40, 'height': 20})
+        self.controller.live.commit()
+        self.fixture.switch('live')
+        code, body, _ = self.fixture.request('POST', '/api/desk/reset', {'confirm': 'RESET'}, cookie=self.fixture.admin)
+        self.assertEqual(code, 200, body)
+        self.assertEqual(event_design.published(S)['template'], 'gala')
+        self.assertEqual(event_design.logo(S)['url'], '/event-logo?v=4')
+
     def test_self_registered_people_block_until_an_admin_discards_them(self):
         live = self.controller.live
         live.execute("INSERT INTO kv(k,v) VALUES('signup_answer:3:1','{}'),('signup_answer:4:1','{}')")

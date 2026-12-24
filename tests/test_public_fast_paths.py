@@ -74,7 +74,7 @@ class PublicFastPaths(unittest.TestCase):
         for name in os.listdir(static):
             if name.endswith(('.html', '.js', '.css')):
                 with open(os.path.join(static, name), encoding='utf-8') as source:
-                    wanted.update(re.findall(r'/static/([A-Za-z0-9._-]+)', source.read()))
+                    wanted.update(re.findall(r'/static/([A-Za-z0-9._/-]+)', source.read()))
         self.assertIn('passkeys.js', wanted)
         self.assertIn('welcome.js', wanted)
         for name in sorted(wanted):

@@ -26,6 +26,8 @@
 .eventmarshal-nav-brand { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .eventmarshal-nav .eventmarshal-nav-brand > a { padding-inline: 0 5px; }
 .eventmarshal-nav-brand strong { font-size: 17px; font-weight: 600; }
+.eventmarshal-nav-logo { display: block; height: 34px; width: auto; max-width: min(200px, 40vw); object-fit: contain; object-position: left center; }
+.eventmarshal-nav-logo[data-plate="light"] { padding: 3px 7px; border-radius: 7px; background: #fff; }
 .eventmarshal-nav-mark, .eventmarshal-nav-avatar {
   display: inline-grid;
   flex: none;

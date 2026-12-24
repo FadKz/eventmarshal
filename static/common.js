@@ -254,7 +254,7 @@ EM.nav = {
     nav.dataset.display=this.compact?'compact':this.privateDisplay?'presenter':'site';
     if(['/live','/board'].includes(this.path))nav.dataset.screen=this.path.slice(1);
     nav.innerHTML='<div class="eventmarshal-nav-inner">'+
-      (this.compact?'':'<div class="eventmarshal-nav-brand"><span class="eventmarshal-nav-mark" aria-hidden="true">EM</span><strong>EventMarshal</strong></div>')+
+      (this.compact?'':'<div class="eventmarshal-nav-brand">'+this.mark()+'</div>')+
       '<span id="workspace-badge" class="eventmarshal-nav-rehearsal" aria-label="Rehearsal — sample data" title="Rehearsal — sample data" hidden>Rehearsal</span>'+
       (this.compact?'':'<nav class="eventmarshal-nav-current" aria-label="Site navigation"></nav><div class="eventmarshal-nav-account"></div>')+
       '</div>';
@@ -280,6 +280,14 @@ EM.nav = {
     this.measure=measure;
     this.render();
     if(EM.profile.hosted && this.trackProfile)EM.profile.mount();
+  },
+  // The event's own logo, set in Event basics, replaces the EventMarshal mark.
+  // Room screens show the event name until there is one.
+  mark() {
+    const {eventLogo,eventLogoPlate,eventName}=document.body.dataset;
+    if(eventLogo)return '<img class="eventmarshal-nav-logo" data-plate="'+EM.esc(eventLogoPlate || 'none')+'" src="'+EM.esc(eventLogo)+'" alt="'+EM.esc(eventName || 'Event')+'">';
+    if(eventName)return '<strong>'+EM.esc(eventName)+'</strong>';
+    return '<span class="eventmarshal-nav-mark" aria-hidden="true">EM</span><strong>EventMarshal</strong>';
   },
   closeMenu(focus=false) {
     if(!this.open)return;
@@ -434,7 +442,7 @@ EM.nav = {
     const dashboards=child?[]:this.dashboards(me);
     const help=this.help(me);
     const entries=unified?dashboards.map(d=>this.link(d.url,d.label,d.role===me?.dashboard)).join(''):this.entries(me,locked);
-    const brand='<span class="eventmarshal-nav-mark" aria-hidden="true">EM</span><strong>EventMarshal</strong>';
+    const brand=this.mark();
     const home=this.home(me);
     const homeUrl=profile.hosted?'/home':home?.[0] || '/';
     this.update(this.brand,this.privateDisplay || profile.transitioning ? brand :
@@ -730,7 +738,7 @@ EM.navTiles = {
   overview: ['today', '#0a84ff'], home: ['today', '#0a84ff'], event: ['star', '#5e5ce6'], people: ['people', '#30d158'], profiles: ['eye', '#5e5ce6'],
   agenda: ['cal', '#ff453a'], content: ['doc', '#ff9f0a'], reports: ['chart', '#30b0c7'], notifications: ['bell', '#ff375f'],
   activity: ['globe', '#0a84ff'], system: ['gear', '#8e8e93'], run: ['timer', '#ff9f0a'], scores: ['star', '#ffd60a'],
-  quiz: ['quiz', '#ff9f0a'], audience: ['qa', '#bf5af2'], participants: ['people', '#30d158'], display: ['show', '#5e5ce6'],
+  quiz: ['quiz', '#ff9f0a'], audience: ['qa', '#bf5af2'], participants: ['people', '#30d158'], display: ['show', '#5e5ce6'], design: ['tv', '#bf5af2'],
   final: ['trophy', '#ffd60a'], calib: ['sliders', '#30b0c7'], messages: ['msg', '#30b0c7'], attendees: ['help', '#ff453a']
 };
 EM.iconSvg = function (name, size = 16) {

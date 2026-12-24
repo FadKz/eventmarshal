@@ -11,7 +11,7 @@
 <link href="/static/engagement-desk.css" rel="stylesheet"/>
 <link href="/static/audience-questions.css" rel="stylesheet"/>
 <link href="/static/judging-operations.css" rel="stylesheet"/>
-<link href="/static/role-home.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
+<link href="/static/role-home.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/><link href="/static/live-theme.css" rel="stylesheet"/><link href="/static/screen-design.css" rel="stylesheet"/></head>
 <body class="role-home-page">
 <main class="login" hidden="" id="login">
 <h1>Event Desk</h1>
@@ -64,6 +64,8 @@
 <script src="/static/audience-questions.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/participant-desk.js"></script>
+<script src="/static/live-theme.js"></script>
+<script src="/static/screen-design.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const get = path => EM.api(path, null, EM.staff.token);
@@ -76,6 +78,7 @@ const TABS = {
   audience: ['Audience questions', 'Create and send optional questions and share results with attendees.'],
   participants: ['Participants', 'Post updates, release team feedback and review customer nominations.'],
   display: ['Live View', 'Control the audience screen and check what it shows before sharing.'],
+  design: ['Screen design', 'Choose how the room screen looks, preview any part of the day, then publish.'],
   final: ['Final', 'Select finalists and manage the stage order.'],
   calib: ['Calibration', 'Run the mock pitch and compare judge scores against the answer key.']
 };
@@ -102,7 +105,7 @@ if (dashboard === 'organizer') {
 }
 const scoringNav = ['home','run','scores','final'];
 if (dashboard === 'scoring') {
-  for (const key of ['quiz','display','audience']) delete TABS[key];
+  for (const key of ['quiz','display','design','audience']) delete TABS[key];
   $('app').dataset.workspace = 'scoring';
   $('ops-nav-title').hidden = false;
   $('ops-nav-title').textContent = 'Judging Operations';
@@ -153,7 +156,7 @@ async function start() {
     const session = await EM.staff.session();
     if (!session.authenticated) return login('');
     if (EM.staff.hosted && location.pathname === '/desk') {
-      const key = location.hash.slice(1), target = ['run','scores','final','calib'].includes(key) ? 'scoring' : ['display','quiz','quiz-editor','audience','attendees',...Object.values(PARTICIPANT_VIEWS).map(([,anchor])=>anchor)].includes(key) ? 'organizer' : null;
+      const key = location.hash.slice(1), target = ['run','scores','final','calib'].includes(key) ? 'scoring' : ['display','design','quiz','quiz-editor','audience','attendees',...Object.values(PARTICIPANT_VIEWS).map(([,anchor])=>anchor)].includes(key) ? 'organizer' : null;
       const allowed = (session.dashboards || []).some(item => item.id === target || item.role === target);
       location.replace(target && allowed ? '/' + target + location.hash : '/home');
       return;
@@ -198,7 +201,7 @@ $('desk-out').onclick = async () => {
 EM.bindHelp($('desk-help'), () => EM.staff.token, '/api/help?context=desk');
 
 const organizerNav = [
-  ['Event day', [['home','Current cue & readiness'],['display','Programme & projector'],['messages','Announcements & delivery']]],
+  ['Event day', [['home','Current cue & readiness'],['display','Programme & projector'],['design','Themes, graphics & logo'],['messages','Announcements & delivery']]],
   ['Engagement', [['quiz','Scored questions'],['audience','Polls & feedback'],['engagement','New activity workspace']]],
   ['Participants', [['attendees','Help & nominations']]]
 ];
@@ -229,6 +232,7 @@ function select(key, focus) {
   window.EventQuiz?.clear();
   window.EngagementDesk?.clear();
   window.AudienceQuestions?.clear();
+  EM.screenDesign?.unmount();
   EM.operations?.clear?.();
   quizEditor = key === 'quiz-editor' && Object.hasOwn(TABS, 'quiz');
   participantView = participantDestination || 'updates';
@@ -431,6 +435,10 @@ function draw(force) {
   if (tab === 'display') {
     if (!$('present-frame')) vDisplay();
     updateDisplay();
+    return;
+  }
+  if (tab === 'design') {
+    if (!EM.screenDesign?.mounted) EM.screenDesign?.mount($('main'), {get, post, url: () => presenterURL('/live')});
     return;
   }
   if (tab === 'quiz') {
