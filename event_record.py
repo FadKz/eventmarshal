@@ -66,7 +66,14 @@ ROUTES = {
     'quiz': ('/api/desk/quiz', '/api/desk/quiz/', '/api/participant/quiz', '/api/participant/quiz/'),
     'engagement': ('/api/desk/audience', '/api/desk/audience/', '/api/participant/audience',
                    '/api/participant/audience/'),
+    # The Engagement Hub runs quizzes (Quiz) as well as polls, surveys, session
+    # ratings and audience questions (Audience engagement). Its routes stay open
+    # while either module is on; each hub action then checks its own module.
+    'hub': ('/api/desk/engagement', '/api/desk/engagement/', '/api/desk/engagement-ai', '/api/admin/engagement-settings',
+            '/api/participant/engagement', '/api/engagement/'),
 }
+# Gates that are open while any of their modules is on.
+SHARED = {'hub': ('quiz', 'engagement')}
 # Pages owned by a module (served HTML). The page itself explains the module is off.
 PAGES = {'judging': ('/judge', '/judge/', '/board', '/scoring')}
 
@@ -76,9 +83,10 @@ COMMANDS = {
                 'display.reveal', 'display.mode'),
     'quiz': ('quiz.',),
     'engagement': ('audience.',),
+    'hub': ('engagement.',),
 }
 # Dashboards that belong to a module. Their grants are kept but not offered.
-ROLES = {'judge': 'judging', 'scoring': 'judging'}
+ROLES = {'judge': 'judging', 'scoring': 'judging', 'operator': 'hub'}
 
 NAME_LENGTH = 120
 VENUE_LENGTH = 160
@@ -129,7 +137,10 @@ def get(s):
 
 
 def enabled(s, module):
-    return get(s)['modules'].get(module, True)
+    switches = get(s)['modules']
+    if module in SHARED:
+        return any(switches.get(name, True) for name in SHARED[module])
+    return switches.get(module, True)
 
 
 def modules(s):
@@ -281,13 +292,32 @@ def lock_reason(s, module):
             if any(isinstance(r, dict) and r.get('status') == 'open' and (r.get('end') is None or r['end'] > at)
                    for r in quiz.get('runs', [])):
                 return 'Close the open quiz question before turning the quiz off.'
+            if _hub_live(kv, ('quiz',)):
+                return 'Close the open Engagement Hub quiz question before turning the quiz off.'
         if module == 'engagement':
             audience = kv('audience_questions_v1') or {}
             at = int(time.time() * 1000)
             if any(p.get('status') == 'live' and (p.get('closesAt') is None or at < p['closesAt'])
                    for p in audience.get('packs', []) if isinstance(p, dict)):
                 return 'Close the live audience questions before turning audience engagement off.'
+            if _hub_live(kv, ('poll', 'survey')):
+                return 'Close the open poll or survey before turning audience engagement off.'
     return ''
+
+
+def _hub_live(kv, kinds):
+    """An Engagement Hub run of these kinds is collecting answers right now."""
+    at = time.time()
+    for run in (kv('engagement_catalog_v1') or {}).get('runs', []):
+        if not isinstance(run, dict) or run.get('status') != 'open' or (run.get('snapshot') or {}).get('kind') not in kinds:
+            continue
+        if run['snapshot']['kind'] == 'survey':
+            return True
+        delivery = run.get('delivery') or {}
+        if delivery.get('status') == 'paused' or (delivery.get('status') == 'open'
+                                                    and (delivery.get('ends_at') is None or delivery['ends_at'] > at)):
+            return True
+    return False
 
 
 def agenda_conflicts(s, chosen):
@@ -402,6 +432,9 @@ def command_module(name):
 
 
 def off_message(module):
+    if module in SHARED:
+        return '%s are turned off for this event. An Admin can turn one on in Event basics.' % (
+            ' and '.join(MODULE_LABELS[name] for name in SHARED[module]))
     return '%s is turned off for this event. An Admin can turn it on in Event basics.' % MODULE_LABELS[module]
 
 
@@ -418,7 +451,10 @@ def role_enabled(s, role, current=None):
     """Whether a dashboard role belongs to a module that is on. Pass the
     switches read once per request so every check sees the same answer."""
     module = ROLES.get(role)
-    return not module or (current or modules(s)).get(module, True)
+    current = current or modules(s)
+    if module in SHARED:
+        return any(current.get(name, True) for name in SHARED[module])
+    return not module or current.get(module, True)
 
 
 def scene_allowed(s, scene, current=None):

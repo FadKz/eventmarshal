@@ -42,8 +42,17 @@ are in use:
 
 - Judging stays on while Live has score sheets, the Final has started, or a pitch
   clock is running. Rehearsal data does not count.
-- Quiz stays on while a quiz question is open.
-- Audience engagement stays on while audience questions are live.
+- Quiz stays on while a quiz question is open, in the quiz or the Engagement Hub.
+- Audience engagement stays on while audience questions are live, or while an
+  Engagement Hub poll question or survey is open.
+
+The Engagement Hub serves both modules. Its routes, its `engagement.*` agent
+commands and the Engagement Operator dashboard stay available while Quiz or
+Audience engagement is on, and answer `module_off` with module `hub` only when
+both are off. Inside the hub, quizzes need Quiz, and polls, surveys, session
+ratings and audience questions need Audience engagement. Staff can still close,
+reveal and finish a run, stop sharing it and archive drafts after its module is
+turned off.
 
 With Judging off, Event size accepts zero judges. Set at least one judge before
 turning Judging back on.
