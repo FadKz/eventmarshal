@@ -143,6 +143,16 @@ answered question after confirmation. It does not transfer votes; use the
 records and identifies copyable Audience drafts without changing them. Use a
 confirmed `copy_legacy_pack` action with the preview digest to copy a draft;
 the source stays intact and historical results remain in their original stores.
+A quiz or poll draft may include `plan` (`mode` `manual` or `autopilot`, `seconds`,
+`reveal`, `pause`), and each question its own `seconds`. `start_autopilot` with a
+`run_id` sends every remaining question on the server's clock, optionally from `at`
+(Unix seconds, at most seven days ahead) and with `hall` to show it on the hall.
+`skip_question` ends the open question or the wait, and `stop_autopilot` returns to
+manual sending. Autopilot moves on by itself, so `skip_question`, `close_question`,
+`pause_question` and `extend_question` take the `step` they are meant for: the
+delivery ID and status you read, such as `<delivery id>:open`, or `none` before the
+first question. It is required once a run has used Autopilot. One confirmed `start_autopilot` sends and reveals all remaining
+questions, so state that when asking for confirmation.
 `copy_quiz_bank` (empty payload) copies the previous quiz's questions into a
 quiz draft and a poll draft once. `open_run` for a survey and
 `open_session_rating` accept `minutes` (1 to 10080) to close it on its own.

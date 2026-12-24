@@ -60,6 +60,8 @@
 <script src="/static/common.js"></script>
 <script src="/static/event-operations.js"></script>
 <script src="/static/event-quiz.js"></script>
+<script src="/static/engagement-editor.js"></script>
+<script src="/static/engagement-import.js"></script>
 <script src="/static/engagement-desk.js"></script>
 <script src="/static/audience-questions.js"></script>
 <script src="/static/assistant.js"></script>
@@ -98,7 +100,7 @@ if (dashboard === 'organizer') {
   TABS.display=['Run of show','Move through cues and check what the room is seeing.'];
   TABS.quiz=['Quiz','Prepare questions, run the scored quiz and review results.'];
   TABS.audience=['Audience questions','Send unscored polls and feedback questions.'];
-  TABS.engagement=['Engagement Hub','Create and run interactive activities.'];
+  TABS.engagement=['Engagement','Prepare quizzes, polls and surveys, run them live and see the results.'];
   delete TABS.participants;
   TABS.messages=['Messages','Choose where your message should appear and check delivery.'];
   TABS.attendees=['Attendee support','Answer private help requests and manage customer nominations.'];
@@ -202,7 +204,7 @@ EM.bindHelp($('desk-help'), () => EM.staff.token, '/api/help?context=desk');
 
 const organizerNav = [
   ['Event day', [['home','Current cue & readiness'],['display','Programme & projector'],['design','Themes, graphics & logo'],['messages','Announcements & delivery']]],
-  ['Engagement', [['quiz','Scored questions'],['audience','Polls & feedback'],['engagement','New activity workspace']]],
+  ['Engagement', [['quiz','Scored questions'],['audience','Polls & feedback'],['engagement','Quizzes, polls, surveys and questions']]],
   ['Participants', [['attendees','Help & nominations']]]
 ];
 $('nav').innerHTML = dashboard === 'organizer'
@@ -305,6 +307,8 @@ async function refresh(force = false) {
     DS = state;
     const engagementNav = $('nav').querySelector('[data-t="engagement"]');
     if (engagementNav) engagementNav.hidden = !state.engagement_v2 || (state.modules && !state.modules.quiz && !state.modules.engagement);
+    // One entry replaces the earlier Quiz and Audience questions screens, which can no longer send.
+    for (const key of ['quiz', 'audience']) { const item = $('nav').querySelector('[data-t="'+key+'"]'); if (item) item.hidden = !!state.engagement_v2; }
     recv = Date.now();
     if (scores) SC = scores;
     if (calibration) calib = calibration;
@@ -447,7 +451,7 @@ function draw(force) {
   }
   if (tab === 'engagement') {
     if (DS.engagement_v2) window.EngagementDesk?.mount($('main'), get, post, {ai:!!DS.engagement_ai});
-    else $('main').textContent = 'Engagement Hub is not enabled.';
+    else $('main').textContent = 'Engagement is not enabled.';
     return;
   }
   if (tab === 'audience') {
@@ -517,12 +521,13 @@ function vHome() {
      quiz:'Quiz',audience:'Audience question',final:'Final',awards:'Awards',message:'Message'};
    const room=DS.room || {};
    const prepare=[
+     ...(DS.engagement_v2 ? [['engagement','Prepare questions','Write or import a quiz, poll or survey.']] : [
      ['quiz-editor','Question editor','Edit quiz questions and preview the phone layout.'],
-     ['audience','Prepare a poll','Create unscored questions and save them as a draft.'],
+     ['audience','Prepare a poll','Create unscored questions and save them as a draft.']]),
      ['participant-nominations','Customer nominations','Check the submission window and export responses.']
    ];
    const operate=[
-     ['quiz','Run quiz','Send a scored question and track answers.'],
+     DS.engagement_v2 ? ['engagement','Run a quiz or poll','Send questions and watch the answers.'] : ['quiz','Run quiz','Send a scored question and track answers.'],
      ['participant-help','Help inbox','Claim requests and send private replies.'],
      ['participant-delivery','Notification delivery','Review delivery status and test enrolled devices.']
    ];

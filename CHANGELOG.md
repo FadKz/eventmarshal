@@ -30,6 +30,17 @@
 - Event logo: Admin uploads it in Event basics and it replaces the EventMarshal mark on every
   page and on the room screen. Without a logo the room screen shows the event name.
 - The room screen no longer shows an empty quiz leaderboard.
+- Engagement is one area with Prepare, Run and Results tabs. With
+  `EVENTMARSHAL_ENGAGEMENT_V2` on, it replaces the Quiz and Audience questions entries in
+  the organizer's sidebar; their earlier results open from Results.
+- New question editor: tick the correct answer, add per-question time, see the phone as you
+  type, and get warnings such as a question that takes longer to read than its time.
+- Autopilot sends a quiz or poll by itself, now or at a set time, and can be paused, skipped
+  or taken over. It runs on the server's clock and needs no open browser. Manual sending
+  stays the default. New agent actions `start_autopilot`, `skip_question`, `stop_autopilot`.
+- Import questions from a pasted list, CSV or text file. Where AI drafting is enabled, it can
+  also find the questions in a transcript or propose new ones, for review before saving.
+- An attendee's open question stays on screen when it closes, so they see the answer.
 - Go Live no longer removes people who registered themselves in Live unless an Admin
   chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
   (after downloading the registrations); the choice is part of the confirmed plan and audit.
