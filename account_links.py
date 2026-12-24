@@ -342,20 +342,30 @@ def email_start(s, h, body):
         if busy:
             h.send(429, {'error': 'Too many sign-in emails. Wait a few minutes.'}); return
         account = db.execute('SELECT * FROM person_accounts WHERE email=? AND active=1', (email,)).fetchone()
-        _, credential = _account(s, db, account['id']) if account else (None, None)
-        roles = _roles(s, account['id']) if credential else []
-        if credential and roles and 'guest' not in roles and not s.oidc.staff_blocked(s, credential):
-            code, nonce = '%06d' % secrets.randbelow(1000000), secrets.token_hex(16)
-            flow = auth_store.issue_challenge(s, db, 'email.signin', {'attempts': 0, 'nonce': nonce, 'code': _code_mac(s, nonce, code)},
-                                              EMAIL_TTL, subject=account['id'])
-            message = '\n'.join([
-                'EventMarshal sign-in', '', 'Your sign-in code is: ' + code, '',
-                'Or open this link and press Continue:', welcome_url('email', flow + '.' + code), '',
-                'The code works once, for 10 minutes. If you did not ask to sign in, ignore this email.'])
+        if account:
+            message, issued = email_signin_message(s, db, account, with_flow=True)
+            flow = issued or flow
     if message:
         # Sent after answering, so the response time does not reveal whether the address has an account.
         threading.Thread(target=event_mail.send_system, args=(s, email, 'Your EventMarshal sign-in code', message), daemon=True).start()
     h.send(200, {'ok': True, 'flow': flow, 'message': SENT})
+
+
+def email_signin_message(s, db, account, lead='', with_flow=False):
+    """Issue an email sign-in code for an account and return the email text, or None
+    when this account cannot sign in by email. Caller holds LOCK and a transaction."""
+    _, credential = _account(s, db, account['id'])
+    roles = _roles(s, account['id']) if credential else []
+    message = flow = None
+    if credential and roles and 'guest' not in roles and not s.oidc.staff_blocked(s, credential):
+        code, nonce = '%06d' % secrets.randbelow(1000000), secrets.token_hex(16)
+        flow = auth_store.issue_challenge(s, db, 'email.signin', {'attempts': 0, 'nonce': nonce, 'code': _code_mac(s, nonce, code)},
+                                          EMAIL_TTL, subject=account['id'])
+        message = '\n'.join([
+            'EventMarshal sign-in', '', *([lead, ''] if lead else []), 'Your sign-in code is: ' + code, '',
+            'Or open this link and press Continue:', welcome_url('email', flow + '.' + code), '',
+            'The code works once, for 10 minutes. If you did not ask to sign in, ignore this email.'])
+    return (message, flow) if with_flow else message
 
 
 def email_verify(s, h, body):

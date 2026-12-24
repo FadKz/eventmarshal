@@ -194,6 +194,10 @@ def _plan(s, guest_policy):
                          'Sign everyone out and invalidate old QR links and prepared agent actions.',
                          'Keep Rehearsal event history, audit and delivery receipts. Send no notifications.',
                          'Retain shared Guest access.' if guest_policy=='retain' else 'Revoke shared Guest access; configure new Guest access separately.']}
+    signed_up = c.live.execute("SELECT count(*) FROM kv WHERE k LIKE 'signup_answer:%'").fetchone()[0]
+    if signed_up:
+        public['effects'].insert(0, '%d %s registered themselves in Live. Going Live removes them and closes self-registration: download the registrations first and ask them to register again.'
+                                 % (signed_up, 'person' if signed_up == 1 else 'people'))
     return public, source, retired, judges
 
 
@@ -340,7 +344,11 @@ def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke'):
                 db.execute("INSERT INTO account_grants(account_id,role,dataset,station,pair,member,subject) VALUES(?,'judge','live',?,0,0,'') ON CONFLICT(account_id,role,dataset) DO UPDATE SET station=excluded.station,pair=0,member=0,subject=''", (g['account_id'],g['station']))
             # Admin setup state survives, so a used recovery value never works again.
             # The event record describes the event, not its data, so it survives too.
-            db.execute("DELETE FROM kv WHERE k NOT IN ('schema_version','auth_setup_complete','auth_recovery_digest','event_record')")
+            db.execute("DELETE FROM kv WHERE k NOT IN ('schema_version','auth_setup_complete','auth_recovery_digest','event_record','signup_settings')")
+            # Registration settings survive, closed: the people who used them are gone.
+            row = db.execute("SELECT v FROM kv WHERE k='signup_settings'").fetchone()
+            if row:
+                db.execute("UPDATE kv SET v=? WHERE k='signup_settings'", (json.dumps(dict(json.loads(row['v']), open=False)),))
             quiz = event_quiz.empty_quiz()
             old_quiz = _get(c.rehearsal, event_quiz.KEY, {})
             quiz.update(enabled=True, edits=deepcopy(old_quiz.get('edits', {})), prize=old_quiz.get('prize', ''))
