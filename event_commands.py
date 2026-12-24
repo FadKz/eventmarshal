@@ -1204,6 +1204,8 @@ ENGAGEMENT_CONTROL = actions(
                            'audiences':array(choices('participant','guest'),2,1,uniqueItems=True),
                            'minutes':integer(1,10080)},('agenda_item_id',))}, ('revision','payload')),
     copy_quiz_bank=({'revision':ENGAGEMENT_REV,'payload':obj({},())}, ('revision','payload')),
+    open_peoples_choice=({'revision':ENGAGEMENT_REV,'payload':obj({'audiences':array(choices('participant','guest'),2,1,uniqueItems=True)},())},
+                         ('revision','payload')),
     share_leaderboard=({'revision':ENGAGEMENT_REV,'payload':obj({'show':choices('standings','champion','off'),
                            'prize':string(200)},('show',))}, ('revision','payload')),
 )

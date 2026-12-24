@@ -118,6 +118,16 @@ removes it. Agents use `share_leaderboard` with `show` set to `standings`,
 `champion` or `off`, and read `engagement.state` with `collection` set to
 `leaderboard`.
 
+## People's Choice
+
+With **Judging** on, the **People's Choice** card opens one vote for the Final's
+teams once their pitches are over (the Final is in review or completed), as
+the previous quiz does. It is an unscored poll for participants (agents can
+add guests with `audiences`). Members of the finalist teams cannot vote, do not
+see it and get no phone alert. Results stay hidden until you close and reveal
+the question; share it on the hall from the run. Agent action:
+`open_peoples_choice`.
+
 ## Audience questions
 
 In **Audience questions**, the Organizer enables submissions for participants,

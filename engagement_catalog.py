@@ -58,6 +58,7 @@ PAYLOAD_FIELDS = {
     'open_session_rating': ({'agenda_item_id','audiences','minutes'}, {'agenda_item_id'}),
     'copy_quiz_bank': (set(), set()),
     'share_leaderboard': ({'show','prize'}, {'show'}),
+    'open_peoples_choice': ({'audiences'}, set()),
 }
 
 
@@ -177,6 +178,9 @@ def save_draft(state, payload, *, expected_revision):
              'audiences': list(audiences), 'questions': clean}
     if agenda_item_id:
         draft['agenda_item_id'] = agenda_item_id
+    if prior and prior['draft'].get('peoples_choice'):
+        # Finalist teams stay unable to vote in an edited People's Choice.
+        draft['peoples_choice'] = deepcopy(prior['draft']['peoples_choice'])
     if prior:
         prior['draft'] = draft
     else:
@@ -942,6 +946,44 @@ def open_session_rating(state, item, audiences, *, expected_revision, minutes=No
     return open_run(state, activity['id'], latest['version'], expected_revision=state['revision'], minutes=minutes)
 
 
+# ── People's Choice ────────────────────────────────────────────────────
+# As in the previous quiz: once the finalists have pitched, attendees vote for
+# one finalist team; members of the finalist teams do not vote. It is an
+# unscored poll, so its result is shown only when the organizer reveals it.
+PEOPLES_CHOICE_PROMPT = 'Which finalist team gets your vote for People’s Choice?'
+
+
+def finalists_for_vote(service):
+    """The Final's teams, once their pitches are over, as vote options."""
+    final = service.final_event.get(service)
+    if final.get('status') not in {'review', 'completed'} or len(final.get('pairs', [])) < 2:
+        raise Conflict('Open People’s Choice after the finalist pitches.')
+    return [{'pair': pair, 'label': 'Team %d' % pair} for pair in final['pairs']][:8]
+
+
+def open_peoples_choice(state, finalists, audiences, *, expected_revision):
+    _revision(state, expected_revision)
+    if any(run['status'] == 'open' and run['snapshot'].get('peoples_choice') for run in state['runs']):
+        raise Conflict('People’s Choice is already open.')
+    draft = save_draft(state, {'title': 'People’s Choice', 'kind': 'poll',
+                               'audiences': audiences or ['participant'],
+                               'questions': [{'type': 'single', 'prompt': PEOPLES_CHOICE_PROMPT,
+                                              'options': [item['label'] for item in finalists]}]},
+                       expected_revision=state['revision'])
+    activity = _activity(state, draft['id'])
+    activity['draft']['peoples_choice'] = {'pairs': [item['pair'] for item in finalists]}
+    publish(state, draft['id'], expected_revision=state['revision'])
+    run = open_run(state, draft['id'], 1, expected_revision=state['revision'])
+    return open_question(state, run['id'], run['snapshot']['questions'][0]['id'],
+                         expected_revision=state['revision'], duration=None)
+
+
+def voting_excluded(run, identity):
+    """Whether this attendee is on a finalist team of this People's Choice."""
+    pairs = (run['snapshot'].get('peoples_choice') or {}).get('pairs', [])
+    return bool(pairs) and identity.get('role') == 'participant' and identity.get('pair') in pairs
+
+
 def survey_csv(state, workspace, run_id):
     """One anonymous row per survey response, in a random-free stable order."""
     def safe(value):
@@ -1118,6 +1160,8 @@ def _apply(state, action, payload, expected_revision, db=None):
     if action == 'resend_question':
         return resend_question(state, payload.get('run_id'), expected_revision=expected_revision, duration=payload.get('duration', 15),
                                auto_reveal=payload.get('auto_reveal', False))
+    if action == 'open_peoples_choice':
+        return open_peoples_choice(state, payload['finalists'], payload.get('audiences'), expected_revision=expected_revision)
     if action == 'share_leaderboard':
         return share_leaderboard(state, payload.get('show'), payload.get('rows', []), prize=payload.get('prize'),
                                  expected_revision=expected_revision)
@@ -1385,7 +1429,9 @@ def _module_on(service, kind):
 def availability(service):
     """Which hub activities the event's module switches allow right now."""
     modules = {'quiz': _module_on(service, 'quiz'), 'engagement': _module_on(service, 'poll')}
-    return {'modules': modules, 'quiz_enabled': modules['quiz'], 'managed_by': 'event_basics'}
+    record = getattr(service, 'event_record', None)
+    judging = record is None or record.enabled(service, 'judging')
+    return {'modules': modules, 'quiz_enabled': modules['quiz'], 'judging': judging, 'managed_by': 'event_basics'}
 
 
 def _require_module(service, kind):
@@ -1396,7 +1442,7 @@ def _require_module(service, kind):
 
 def _action_kind(state, action, payload):
     """The activity kind an action works on, or None when it touches no activity."""
-    if action in {'configure_questions', 'moderate_question', 'merge_question', 'open_session_rating'}:
+    if action in {'configure_questions', 'moderate_question', 'merge_question', 'open_session_rating', 'open_peoples_choice'}:
         return 'survey' if action == 'open_session_rating' else 'poll'
     if action in {'copy_quiz_bank', 'share_leaderboard'}:
         return 'quiz'
@@ -1473,7 +1519,7 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                 raise Conflict('Request ID was already used for a different operation.')
             return deepcopy(receipt['result'])
         state = _read(db, KEY, empty())
-        if action in {'open_question','resend_question'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
+        if action in {'open_question','resend_question','open_peoples_choice'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
             raise Conflict('Close the existing quiz or audience question before starting an Engagement Hub question.')
         kind = _action_kind(state, action, payload)
         if kind and action not in WIND_DOWN and not (action == 'share_hall' and payload.get('share') is False) \
@@ -1482,6 +1528,13 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
         applied = payload
         if action == 'open_session_rating':
             applied = {**payload, 'agenda_item': _agenda_item(service, payload.get('agenda_item_id'))}
+        if action == 'open_peoples_choice' or (action == 'open_run' and (next(
+                (item for item in state['activities'] if item['id'] == payload.get('activity_id')), None) or {}
+                ).get('draft', {}).get('peoples_choice')):
+            if not service.event_record.enabled(service, 'judging'):
+                raise Conflict('People’s Choice needs Judging. Turn on Judging in Event basics.')
+        if action == 'open_peoples_choice':
+            applied = {**payload, 'finalists': finalists_for_vote(service)}
         if action == 'share_leaderboard' and payload.get('show') != 'off':
             applied = {**payload, 'rows': standings(state, _participant_names(service, state))}
         result = _apply(state, action, applied, expected_revision, db)
@@ -1503,7 +1556,7 @@ def _alert(service, action, kind, payload, result, state):
     audience questions do. An alert never blocks or undoes the command."""
     push = getattr(service, 'event_push', None)
     opens_survey = action == 'open_session_rating' or (action == 'open_run' and kind == 'survey')
-    if push is None or not (opens_survey or action in {'open_question', 'resend_question'}):
+    if push is None or not (opens_survey or action in {'open_question', 'resend_question', 'open_peoples_choice'}):
         return
     run_id = payload.get('run_id') or (result or {}).get('id')
     run = next((item for item in state.get('runs', []) if item['id'] == run_id), None)
@@ -1511,9 +1564,11 @@ def _alert(service, action, kind, payload, result, state):
     if run is None or 'participant' not in run['snapshot'].get('audiences', ['participant']):
         return
     duration = payload.get('duration', 15) if action in {'open_question', 'resend_question'} else None
+    finalists = (run['snapshot'].get('peoples_choice') or {}).get('pairs', [])
     try:
         push.enqueue(service, 'question' if kind == 'quiz' else 'audience',
-                     ttl=min(300, duration) if isinstance(duration, int) and duration > 0 else 300)
+                     ttl=min(300, duration) if isinstance(duration, int) and duration > 0 else 300,
+                     **({'recipients': lambda credential, pair: pair not in finalists} if finalists else {}))
     except Exception:  # noqa: BLE001 - alerts are best effort
         pass
 
@@ -1536,6 +1591,8 @@ def answer(service, run_id, delivery_id, choice, *, identity, survey=False):
                 run = _find_run(state, run_id)
                 if audience not in run['snapshot'].get('audiences', ['participant']):
                     raise PermissionError('This activity is not open to your audience.')
+                if voting_excluded(run, identity):
+                    raise PermissionError('Finalist teams do not vote in People’s Choice.')
                 _require_module(service, run['snapshot']['kind'])
                 receipt = (submit_survey(state, run_id, principal, choice) if survey
                            else submit_survey_guard(run) or submit_answer(state, run_id, delivery_id, principal, choice))
@@ -1650,7 +1707,8 @@ def handle(service, handler, path, body=None):
                 candidates = [run for run in state['runs'] if run['status'] == 'open' and run.get('delivery')
                               and modules.get(run['snapshot']['kind'], False)]
                 run = max(candidates, key=lambda item: item['delivery']['opened_at']) if candidates else None
-                if run and audience not in run['snapshot'].get('audiences', ['participant']):
+                if run and (audience not in run['snapshot'].get('audiences', ['participant'])
+                            or voting_excluded(run, identity)):
                     run = None
                 own = next((run.get('responses', {}).get(item['id'], {}).get(principal)
                     for item in [*run.get('deliveries', []), run['delivery']]
