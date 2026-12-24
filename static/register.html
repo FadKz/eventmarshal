@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Register | EventMarshal</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/event.css">
+  <link rel="stylesheet" href="/static/ui.css">
+</head>
+<body>
+  <main class="event-shell event-main">
+    <section class="card event-section" aria-labelledby="register-title">
+      <p class="small mut" id="register-when"></p>
+      <h1 id="register-title">Register</h1>
+      <p id="register-status" role="status">Loading the registration form…</p>
+      <p id="register-intro" hidden></p>
+      <form id="register-form" hidden novalidate>
+        <label class="event-field" for="register-name">Your name
+          <input id="register-name" type="text" name="name" autocomplete="name" maxlength="80" required>
+        </label>
+        <label class="event-field" for="register-email">Email address
+          <input id="register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        </label>
+        <label class="event-field" for="register-organisation">Organisation (optional)
+          <input id="register-organisation" type="text" name="organisation" autocomplete="organization" maxlength="80">
+        </label>
+        <div id="register-questions"></div>
+        <label class="register-website" aria-hidden="true" style="position:absolute;left:-10000px">Leave this empty
+          <input name="website" tabindex="-1" autocomplete="off">
+        </label>
+        <p id="register-consent-field" hidden><label><input type="checkbox" name="consent"> <span id="register-consent"></span></label></p>
+        <p><button class="btn" id="register-submit" type="submit">Register</button></p>
+        <p class="small mut">We email you a link to confirm. Your place is saved when you open it.</p>
+      </form>
+      <p id="register-error" class="event-form-error" role="alert"></p>
+      <p class="small mut"><a href="/">Already registered? Sign in</a></p>
+      <noscript>Open this page in a browser with JavaScript enabled.</noscript>
+    </section>
+  </main>
+  <script src="/static/register.js"></script>
+</body>
+</html>

@@ -125,10 +125,12 @@ def _staff_credential_changes(db, accounts):
     return changes,blockers
 
 
-def _plan(s, guest_policy):
+def _plan(s, guest_policy, discard_signups=False):
     c = s.WORKSPACE
     if guest_policy not in ('revoke', 'retain'):
         raise Conflict('Choose whether shared Guest access is revoked or retained.')
+    if not isinstance(discard_signups, bool):
+        raise Conflict('Choose whether people who registered themselves are discarded.')
     if c.mode != 'rehearsal' or c.rehearsal is None:
         raise Conflict('Select Rehearsal before preparing Live.')
     blockers = []
@@ -141,6 +143,12 @@ def _plan(s, guest_policy):
             blockers.append(name + ' has a notification still sending. Wait for its receipt.')
         if db.execute("SELECT count(*) FROM assistant_jobs WHERE status NOT IN ('completed','failed','unknown','cancelled','expired')").fetchone()[0]:
             blockers.append(name + ' has active Assistant work. Complete or cancel it first.')
+    # Self-registered people are real attendees. Going Live never removes them
+    # unless an Admin has chosen to, after downloading their registrations.
+    signed_up = c.live.execute("SELECT count(*) FROM kv WHERE k LIKE 'signup_answer:%'").fetchone()[0]
+    if signed_up and not discard_signups:
+        blockers.append('%d %s registered themselves in Live. Download the registrations in Self-registration, then choose to discard them here to continue.'
+                        % (signed_up, 'person has' if signed_up == 1 else 'people have'))
     source = _content(s, c.root / 'rehearsal', c.rehearsal)
     blockers.extend(s.validate_content(source))
     clock_values = [json.loads(r[0]) for r in c.rehearsal.execute("SELECT v FROM kv WHERE k='clock' OR k LIKE 'sclock:%'")]
@@ -179,9 +187,11 @@ def _plan(s, guest_policy):
             path = folder/name
             files[str(path.relative_to(c.root))] = _hash(path.read_bytes()) if path.exists() else None
     digest = _hash(_json({'live':_snapshot(c.live), 'rehearsal':_snapshot(c.rehearsal),
-                         'files':files, 'content':source, 'target':TARGET, 'guest_policy':guest_policy}).encode())
+                         'files':files, 'content':source, 'target':TARGET, 'guest_policy':guest_policy,
+                         'discard_signups':discard_signups}).encode())
     public = {'ready':not blockers, 'blockers':blockers, 'plan_digest':digest,
               'configuration':event_config._validate(TARGET), 'guest_policy':guest_policy,
+              'self_registered':signed_up, 'discard_signups':discard_signups,
               'retained_staff_accounts':sum(v['kind']=='staff' for v in accounts.values()),
               'disabled_staff_accounts':sum(v['kind']=='staff' and not v['active'] for v in accounts.values()),
               'retired_participant_accounts':sum(v['kind']=='participant' for v in accounts.values()),
@@ -194,12 +204,15 @@ def _plan(s, guest_policy):
                          'Sign everyone out and invalidate old QR links and prepared agent actions.',
                          'Keep Rehearsal event history, audit and delivery receipts. Send no notifications.',
                          'Retain shared Guest access.' if guest_policy=='retain' else 'Revoke shared Guest access; configure new Guest access separately.']}
+    if signed_up and discard_signups:
+        public['effects'].insert(0, 'Discard %d %s who registered themselves in Live and close self-registration. They must register again.'
+                                 % (signed_up, 'person' if signed_up == 1 else 'people'))
     return public, source, retired, judges
 
 
-def preview(s, guest_policy='revoke'):
+def preview(s, guest_policy='revoke', discard_signups=False):
     with s.LOCK:
-        return _plan(s, guest_policy)[0]
+        return _plan(s, guest_policy, discard_signups)[0]
 
 
 def _backup(c):
@@ -285,17 +298,18 @@ def _after_commit():
     """Fault-injection seam for durability tests."""
 
 
-def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke'):
+def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke', discard_signups=False):
     c = s.WORKSPACE
     if confirm != 'PREPARE LIVE' or not isinstance(operation_id, str) or not 8 <= len(operation_id) <= 128:
         raise Conflict('Review the preview, then type PREPARE LIVE to activate the prepared event.')
     with c.write(), s.LOCK:
         previous = receipt(c.live)
         if previous and previous['operation_id']==operation_id and previous['actor']==actor:
-            if previous['plan_digest'] != plan_digest or previous['guest_policy'] != guest_policy:
+            if (previous['plan_digest'] != plan_digest or previous['guest_policy'] != guest_policy
+                    or previous.get('discard_signups', False) != discard_signups):
                 raise Conflict('This operation identifier was already used for a different plan.')
             return dict(previous, replayed=True)
-        plan, content, retired, judges = _plan(s, guest_policy)
+        plan, content, retired, judges = _plan(s, guest_policy, discard_signups)
         if plan_digest != plan['plan_digest']:
             raise Conflict('The event or accounts changed. Refresh the transition preview before continuing.')
         if not plan['ready']:
@@ -312,7 +326,8 @@ def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke'):
         control = {'mode':'live', 'context':uuid.uuid4().hex}
         result = {'applied':True, 'replayed':False, 'transition_id':transition_id,
                   'operation_id':operation_id, 'actor':actor, 'plan_digest':plan_digest,
-                  'guest_policy':guest_policy, 'context':control['context'], 'mode':'live',
+                  'guest_policy':guest_policy, 'discard_signups':discard_signups,
+                  'discarded_signups':plan['self_registered'] if discard_signups else 0, 'context':control['context'], 'mode':'live',
                   'backup_reference':str(backup.relative_to(c.root)), 'created':time.time(),
                   'retained_staff_accounts':plan['retained_staff_accounts'],
                   'retired_participant_accounts':plan['retired_participant_accounts'],
@@ -340,7 +355,11 @@ def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke'):
                 db.execute("INSERT INTO account_grants(account_id,role,dataset,station,pair,member,subject) VALUES(?,'judge','live',?,0,0,'') ON CONFLICT(account_id,role,dataset) DO UPDATE SET station=excluded.station,pair=0,member=0,subject=''", (g['account_id'],g['station']))
             # Admin setup state survives, so a used recovery value never works again.
             # The event record describes the event, not its data, so it survives too.
-            db.execute("DELETE FROM kv WHERE k NOT IN ('schema_version','auth_setup_complete','auth_recovery_digest','event_record')")
+            db.execute("DELETE FROM kv WHERE k NOT IN ('schema_version','auth_setup_complete','auth_recovery_digest','event_record','signup_settings')")
+            # Registration settings survive, closed: the people who used them are gone.
+            row = db.execute("SELECT v FROM kv WHERE k='signup_settings'").fetchone()
+            if row:
+                db.execute("UPDATE kv SET v=? WHERE k='signup_settings'", (json.dumps(dict(json.loads(row['v']), open=False)),))
             quiz = event_quiz.empty_quiz()
             old_quiz = _get(c.rehearsal, event_quiz.KEY, {})
             quiz.update(enabled=True, edits=deepcopy(old_quiz.get('edits', {})), prize=old_quiz.get('prize', ''))
@@ -362,7 +381,8 @@ def apply(s, plan_digest, confirm, operation_id, actor, guest_policy='revoke'):
             db.executemany('INSERT INTO team_assignments(pair,station,round_no,scenario) VALUES(?,?,?,?)',
                            [(pair,(pair-1)%8+1,(pair-1)//8+1,event_config._default_scenario(scenario_source,pair,8)) for pair in range(1,21)])
             db.execute('INSERT INTO audit(ts,actor,action,detail) VALUES(?,?,?,?)',
-                       (time.time(),actor,'live-transition',_json({'transition_id':transition_id,'plan_digest':plan_digest,'backup_reference':result['backup_reference']})))
+                       (time.time(),actor,'live-transition',_json({'transition_id':transition_id,'plan_digest':plan_digest,'backup_reference':result['backup_reference'],
+                              'discarded_signups':result['discarded_signups']})))
             if not database.is_server(db):
                 _write(c.root/'content.json', new_content)
             _after_publish()
@@ -389,11 +409,12 @@ def handle(s, h, body=None):
     try:
         body = body or {}
         policy = body.get('guest_policy', 'revoke')
+        discard = body.get('discard_signups', False)
         if body.get('action', 'preview') == 'preview':
-            result = preview(s, policy)
+            result = preview(s, policy, discard)
         elif body['action'] == 'apply':
             result = apply(s,body.get('plan_digest'),body.get('confirm'),body.get('operation_id'),
-                           ident.get('credential_id') or 'owner-admin',policy)
+                           ident.get('credential_id') or 'owner-admin',policy,discard)
         else:
             raise Conflict('Choose Preview or Prepare Live.')
         h.send(200, result)

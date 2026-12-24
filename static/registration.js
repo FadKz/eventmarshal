@@ -5,7 +5,17 @@
   let state, editor, handoff, selected, receipt, busy = false, generation = 0, request = 0;
 
   function status(message) { $('registration-status').textContent = message; }
-  function teamRef(team) { return 'Team ' + team.pair + ' · Station ' + team.station + ' · Round ' + team.round; }
+  // Teams are optional: shown only while Judging is on or teams have more than one person.
+  const grouped = () => state?.people?.grouped !== false;
+  const judging = () => state?.people?.judging !== false;
+  const organisation = team => team.partner && team.partner !== 'Team ' + team.pair ? team.partner : '';
+  function teamRef(team) {
+    if (!grouped()) return organisation(team);
+    return 'Team ' + team.pair + (judging() && team.station ? ' · Station ' + team.station + ' · Round ' + team.round : '');
+  }
+  // A walk-in needs no slot when the event has room to grow, or no teams to choose from.
+  const quickWalkIn = () => !grouped() || (state?.people?.growable && !openSlots().length);
+  const canAdd = () => !state.roster_locked && (openSlots().length > 0 || !!state.people?.growable);
   function openSlots() {
     return state.teams.flatMap(team => team.members.filter(member => !member.name).map(member => ({team, member})));
   }
@@ -34,17 +44,17 @@
     const item=resolve(selected);if(!item){if($('registration-detail').open)$('registration-detail').close();return;}
     const {team,person}=item;
     $('registration-detail-error').textContent='';
-    $('registration-detail-content').innerHTML='<h2 id="registration-detail-title">'+esc(person.name)+'</h2><p>'+esc(team.partner)+'</p><p class="registration-assignment">'+esc(teamRef(team))+'</p><p class="mut">'+esc(team.scenario)+'</p><p><span class="arrival-status '+(person.checked_in?'present':'')+'">'+(person.checked_in?'Checked in'+(person.checked_in_at?' · '+timeLabel(person.checked_in_at):''):'Awaiting arrival')+'</span></p><div class="row">'+
-      control(team,person,'checkin',person.checked_in?'Undo check-in':'Check in',person.checked_in?'ghost':'alt')+control(team,person,'qr','Show sign-in QR','')+'</div><h3>Your team</h3><ul class="registration-teammates">'+team.members.map(member=>'<li><strong>'+esc(member.name || 'Open slot')+'</strong><span>'+(!member.name?'Available':member.checked_in?'Checked in':'Awaiting arrival')+'</span></li>').join('')+'</ul><p class="small mut">Confirm identity before sharing access. A QR is private, single-use and expires after five minutes.</p><details><summary>Manage team &amp; access</summary><p class="small mut">'+(state.roster_locked?'Team changes are locked while judging is underway. Contact the Scoring Desk.':'Name or team changes require fresh participant access.')+'</p><div class="registration-secondary">'+
-      control(team,person,'correct','Correct name')+control(team,person,'move','Move to an open slot')+control(team,person,'swap','Swap participants')+
+    $('registration-detail-content').innerHTML='<h2 id="registration-detail-title">'+esc(person.name)+'</h2><p>'+esc(organisation(team))+'</p>'+(grouped()?'<p class="registration-assignment">'+esc(teamRef(team))+'</p>':'')+(judging()&&team.scenario?'<p class="mut">'+esc(team.scenario)+'</p>':'')+'<p><span class="arrival-status '+(person.checked_in?'present':'')+'">'+(person.checked_in?'Checked in'+(person.checked_in_at?' · '+timeLabel(person.checked_in_at):''):'Awaiting arrival')+'</span></p><div class="row">'+
+      control(team,person,'checkin',person.checked_in?'Undo check-in':'Check in',person.checked_in?'ghost':'alt')+control(team,person,'qr','Show sign-in QR','')+'</div>'+(grouped()?'<h3>Your team</h3><ul class="registration-teammates">'+team.members.map(member=>'<li><strong>'+esc(member.name || 'Open slot')+'</strong><span>'+(!member.name?'Available':member.checked_in?'Checked in':'Awaiting arrival')+'</span></li>').join('')+'</ul>':'')+'<p class="small mut">Confirm identity before sharing access. A QR is private, single-use and expires after five minutes.</p><details><summary>'+(grouped()?'Manage team &amp; access':'Manage name &amp; access')+'</summary><p class="small mut">'+(state.roster_locked?'Team changes are locked while judging is underway. Contact the Scoring Desk.':'Name or team changes require fresh participant access.')+'</p><div class="registration-secondary">'+
+      control(team,person,'correct','Correct name')+(grouped()?control(team,person,'move','Move to an open slot')+control(team,person,'swap','Swap participants'):'')+
       (person.has_password?control(team,person,'reset','Reset password')+control(team,person,'revoke','Revoke access'):control(team,person,'issue','Issue typed password'))+'</div></details>';
   }
   function showReceipt(key) {
     const item=resolve(key);if(!item || !item.person.checked_in)return;
     const {team,person}=item;receipt={key,name:person.name};
     $('registration-receipt-title').textContent=person.name+' is checked in';
-    $('registration-receipt-assignment').textContent=teamRef(team)+' · '+team.partner;
-    $('registration-receipt-actions').innerHTML=control(team,person,'qr','Show sign-in QR','')+control(team,person,'details','View team');
+    $('registration-receipt-assignment').textContent=grouped()?[teamRef(team),organisation(team)].filter(Boolean).join(' · '):organisation(team);
+    $('registration-receipt-actions').innerHTML=control(team,person,'qr','Show sign-in QR','')+control(team,person,'details',grouped()?'View team':'Details');
     $('registration-receipt').hidden=false;
     $('registration-receipt-title').focus();
   }
@@ -54,9 +64,10 @@
     $('total-present').textContent=present;
     $('total-expected').textContent=named.length-present;
     $('total-open').textContent=openSlots().length;
-    $('add-participant').disabled=state.roster_locked || !openSlots().length;
+    $('total-open').nextElementSibling.textContent=grouped()?'Open slots':'Open places';
+    $('add-participant').disabled=!canAdd();
     $('registration-home-add').disabled=$('add-participant').disabled;
-    $('registration-home-status').textContent=state.roster_locked?'Team changes are locked. Ask the Scoring Desk about changes to teams already judging.':'Confirm identity before showing a QR, changing a password or moving a team member.';
+    $('registration-home-status').textContent=state.roster_locked?'Team changes are locked. Ask the Scoring Desk about changes to teams already judging.':(grouped()?'Confirm identity before showing a QR, changing a password or moving a team member.':'Confirm identity before showing a QR or changing a password.');
     const query=normalize($('registration-search').value.trim()),filter=$('registration-filter').value;
     const rows=named.filter(({team,person})=>{
       if(filter==='waiting' && person.checked_in || filter==='present' && !person.checked_in || filter==='access' && person.has_password || filter==='incomplete' && !team.members.some(member=>!member.name))return false;
@@ -64,7 +75,7 @@
       const text=normalize([person.name,team.partner,teamRef(team)].join(' '));
       return query.split(/\s+/).every(word=>text.includes(word));
     }).sort((a,b)=>a.person.name.localeCompare(b.person.name,undefined,{sensitivity:'base'}) || a.team.pair-b.team.pair || a.person.id-b.person.id);
-    $('registration-list').innerHTML=rows.length?'<table class="registration-table" aria-label="Participant arrivals"><thead><tr><th scope="col">Participant</th><th scope="col">Team / assignment</th><th scope="col">Arrival</th><th scope="col">Actions</th></tr></thead><tbody>'+rows.map(({team,person})=>'<tr><th scope="row"><strong>'+esc(person.name)+'</strong><span class="registration-company">'+esc(team.partner || 'Company not set')+'</span></th><td data-label="Assignment"><strong>Team '+team.pair+'</strong><span class="registration-sub">Station '+team.station+' · Round '+team.round+'</span></td><td data-label="Arrival"><span class="arrival-status '+(person.checked_in?'present':'')+'">'+(person.checked_in?'Checked in':'Awaiting arrival')+'</span><span class="registration-sub">'+(person.checked_in?timeLabel(person.checked_in_at):person.has_password?'Access ready':'Access needed')+'</span></td><td class="registration-row-actions">'+
+    $('registration-list').innerHTML=rows.length?'<table class="registration-table" aria-label="Participant arrivals"><thead><tr><th scope="col">Participant</th><th scope="col">'+(grouped()?'Team / assignment':'Organisation')+'</th><th scope="col">Arrival</th><th scope="col">Actions</th></tr></thead><tbody>'+rows.map(({team,person})=>'<tr><th scope="row"><strong>'+esc(person.name)+'</strong>'+(grouped()?'<span class="registration-company">'+esc(organisation(team) || 'Company not set')+'</span>':'')+'</th>'+(grouped()?'<td data-label="Assignment"><strong>Team '+team.pair+'</strong>'+(judging()?'<span class="registration-sub">Station '+team.station+' · Round '+team.round+'</span>':'')+'</td>':'<td data-label="Organisation">'+esc(organisation(team) || '—')+'</td>')+'<td data-label="Arrival"><span class="arrival-status '+(person.checked_in?'present':'')+'">'+(person.checked_in?'Checked in':'Awaiting arrival')+'</span><span class="registration-sub">'+(person.checked_in?timeLabel(person.checked_in_at):person.has_password?'Access ready':'Access needed')+'</span></td><td class="registration-row-actions">'+
       (person.checked_in?'':control(team,person,'checkin','Check in','alt'))+control(team,person,'details','Details')+'</td></tr>').join('')+'</tbody></table>':'<div class="registration-empty"><h3>No participants found</h3><p>Try a name, company or team number, or clear the filters.</p></div>';
     $('registration-count').textContent=rows.length+' of '+named.length+' participants · '+present+' checked in · '+(named.length-present)+' awaiting arrival';
     $('registration-app').hidden=false;
@@ -132,6 +143,7 @@
   }
 
   function reportMarkup(snapshot) {
+    const teamsOn = snapshot.people?.grouped !== false, judgingOn = snapshot.people?.judging !== false;
     const teams = [...snapshot.teams].sort((a,b)=>a.pair-b.pair);
     const roster = teams.flatMap(team=>team.members.filter(member=>member.name).map(member=>({team,member})));
     roster.sort((a,b)=>a.member.name.localeCompare(b.member.name,undefined,{sensitivity:'base'}) ||
@@ -145,24 +157,24 @@
       const arrival = member.checked_in ? 'Checked in' : 'Awaiting arrival';
       const time = member.checked_in && member.checked_in_at ? ' · ' + esc(reportTime.format(member.checked_in_at*1000)) : '';
       return '<tr><th scope="row" dir="auto">'+esc(member.name)+'</th><td dir="auto">'+esc(team.partner || '—')+
-        '</td><td>'+esc(team.pair)+'</td><td>'+arrival+time+'</td></tr>';
+        '</td>'+(teamsOn?'<td>'+esc(team.pair)+'</td>':'')+'<td>'+arrival+time+'</td></tr>';
     }).join('');
     const assignmentRows = teams.map(team=>{
       const members = team.members.map(member=>'<li><bdi>'+esc(member.name || 'Open slot')+'</bdi></li>').join('');
       return '<tr><th scope="row">'+esc(team.pair)+'</th><td dir="auto">'+esc(team.partner || '—')+
-        '</td><td><ul>'+members+'</ul></td><td>Station '+esc(team.station)+'<br>Round '+esc(team.round)+
-        '</td><td dir="auto">'+esc(team.scenario || '—')+'</td></tr>';
+        '</td><td><ul>'+members+'</ul></td>'+(judgingOn?'<td>Station '+esc(team.station)+'<br>Round '+esc(team.round)+
+        '</td><td dir="auto">'+esc(team.scenario || '—')+'</td>':'')+'</tr>';
     }).join('');
     return '<h1 id="registration-report-title" tabindex="-1">EventMarshal Registration</h1>' + meta +
-      '<p class="report-totals">'+present+' checked in · '+(roster.length-present)+' awaiting arrival · '+vacant+(vacant===1?' open slot':' open slots')+'</p>'+
+      '<p class="report-totals">'+present+' checked in · '+(roster.length-present)+' awaiting arrival · '+vacant+(teamsOn?(vacant===1?' open slot':' open slots'):(vacant===1?' open place':' open places'))+'</p>'+
       '<h2>Check-in list</h2><table aria-label="Alphabetical check-in list" class="report-check-in"><thead><tr>'+
-      '<th scope="col">Participant</th><th scope="col">Company</th><th scope="col">Team</th><th scope="col">Arrival</th>'+
+      '<th scope="col">Participant</th><th scope="col">'+(teamsOn?'Company':'Organisation')+'</th>'+(teamsOn?'<th scope="col">Team</th>':'')+'<th scope="col">Arrival</th>'+
       '</tr></thead><tbody>'+(registrationRows || '<tr><td colspan="4">No participants registered.</td></tr>')+'</tbody></table>'+
-      '<section class="report-assignment-page"><h2>Team assignments</h2>'+meta+
+      (!teamsOn ? '' : '<section class="report-assignment-page"><h2>Team assignments</h2>'+meta+
       '<table aria-label="Team assignments" class="report-assignments"><thead><tr>'+
       '<th scope="col">Team</th><th scope="col">Company</th><th scope="col">Participants</th>'+
-      '<th scope="col">Assignment</th><th scope="col">Scenario</th></tr></thead><tbody>'+
-      (assignmentRows || '<tr><td colspan="5">No team slots configured.</td></tr>')+'</tbody></table></section>';
+      (judgingOn?'<th scope="col">Assignment</th><th scope="col">Scenario</th>':'')+'</tr></thead><tbody>'+
+      (assignmentRows || '<tr><td colspan="5">No team slots configured.</td></tr>')+'</tbody></table></section>');
   }
 
   async function openReport() {
@@ -208,9 +220,10 @@
       state = result.state;
       $('registration-updated').textContent='Updated '+timeLabel(Date.now()/1000);
       render();
+      if (body.action === 'walk_in') Object.assign(body, {pair: result.pair, member: result.member});
       const item=resolve(body.pair+':'+body.member);
       status(body.action === 'checkin' ? (item?.person.name || 'Participant')+(body.checked_in ? ' checked in.' : ': check-in cleared.') : 'Saved.');
-      if ((body.action==='checkin' || body.action==='register') && body.checked_in) { if($('registration-edit').open)$('registration-edit').close(); if($('registration-detail').open)$('registration-detail').close(); showReceipt(body.pair+':'+body.member); }
+      if (['checkin','register','walk_in'].includes(body.action) && body.checked_in) { if($('registration-edit').open)$('registration-edit').close(); if($('registration-detail').open)$('registration-detail').close(); showReceipt(body.pair+':'+body.member); }
       if (result.password || result.qr_image) { if($('registration-detail').open)$('registration-detail').close(); showAccess(result,body); }
       return true;
     } catch (error) {
@@ -247,7 +260,8 @@
     const slots = action === 'swap' ? state.teams.flatMap(other => other.members
       .filter(member => member.name && (other.pair !== team.pair || member.id !== person.id))
       .map(member => ({team: other, member}))) : openSlots();
-    if (action !== 'correct' && !slots.length) {
+    const quick = action === 'register' && quickWalkIn();
+    if (action !== 'correct' && !slots.length && !quick) {
       const message=action==='swap'?'There is no other participant to swap with.':'There are no open slots. Ask Admin about capacity.';
       status(message);if($('registration-detail').open)$('registration-detail-error').textContent=message;return;
     }
@@ -258,9 +272,13 @@
     $('registration-edit-title').textContent = {register:'Register walk-in',correct:'Correct participant name',move:'Move participant',swap:'Swap participants'}[action];
     $('registration-edit-help').textContent = action === 'move' ? 'Move ' + person.name + '. Check-in follows them. Issue fresh access after the move.'
       : action === 'swap' ? 'Swap ' + person.name + ' with another participant. Issue fresh access for both after the swap.'
-      : action === 'correct' ? 'Correct ' + person.name + '’s name. Issue fresh access if the name changes.' : 'Choose an open spot and confirm the participant’s name.';
+      : action === 'correct' ? 'Correct ' + person.name + '’s name. Issue fresh access if the name changes.'
+      : quick ? (slots.length || !state.people?.growable ? 'Confirm the person’s name. They get the next free place.' : 'Confirm the person’s name. Every place is taken, so a new place is added for them.')
+      : 'Choose an open spot and confirm the participant’s name.';
     $('registration-edit-error').textContent = '';
-    $('registration-slot-field').hidden = action === 'correct';
+    editor.quick = quick;
+    $('registration-slot-field').hidden = action === 'correct' || quick;
+    $('registration-company-field').firstChild.textContent = grouped() ? 'Company for a new team' : 'Organisation (optional)';
     $('registration-name-field').hidden = ['move','swap'].includes(action);
     $('registration-company-field').hidden = ['correct','swap'].includes(action);
     $('registration-checkin-field').hidden = action !== 'register';
@@ -279,7 +297,9 @@
     const form = event.currentTarget;
     const [pair, member] = form.elements.slot.value.split(':').map(Number);
     const body = {action: draft.action};
-    if (draft.action === 'register') Object.assign(body, {pair, member, name: form.elements.participant.value,
+    if (draft.action === 'register' && draft.quick) Object.assign(body, {action: 'walk_in', name: form.elements.participant.value,
+      company: form.elements.company.value, checked_in: form.elements.checked_in.checked});
+    else if (draft.action === 'register') Object.assign(body, {pair, member, name: form.elements.participant.value,
       company: form.elements.company.value, checked_in: form.elements.checked_in.checked});
     else {
       Object.assign(body, {pair: draft.team.pair, member: draft.person.id});

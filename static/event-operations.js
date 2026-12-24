@@ -104,10 +104,10 @@ EM.operations = (() => {
       const open = requests.filter(request=>['open','claimed'].includes(request.status)).sort((a,b)=>a.created-b.created);
       const closed = requests.filter(request=>!['open','claimed'].includes(request.status)).slice(-10).reverse();
       const cards = open.map(request=>'<article class="operations-request" data-request="'+esc(request.id)+
-        '"><div class="row"><strong class="grow">'+esc(request.name)+' · Team '+request.team+'</strong><span class="pill '+
+        '"><div class="row"><strong class="grow">'+esc(request.label || (request.name+' · Team '+request.team))+'</strong><span class="pill '+
         (request.status==='open'?'gray':'ok')+'">'+(request.status==='open'?'New':'Claimed')+'</span></div><p class="small mut">'+
         esc(waited(request))+' · sent '+esc(clockTime(request.created))+(request.status==='claimed' && request.claimed_by?' · handled by '+esc(request.claimed_by):'')+
-        (request.roster_changed?' · Registration has since changed this team place':'')+'</p><p>'+
+        (request.roster_changed?' · Registration has since changed this place':'')+'</p><p>'+
         esc(data.categories?.[request.category] || request.category)+'</p><p>'+esc(request.message)+'</p>'+
         '<label>Private reply<textarea rows="2" maxlength="500" data-reply>'+
         esc(replies.has(request.id)?replies.get(request.id):request.reply)+'</textarea></label><div class="row">'+
@@ -125,8 +125,8 @@ EM.operations = (() => {
       if (participant) {
         EM.messages?.replace('help',data.requests.filter(r=>r.reply).map(r=>({id:'help:'+r.id+':'+r.updated,
           title:'Reply from the Event Desk',label:'Private help reply',text:r.reply,at:r.updated})));
-        q('[data-content]').innerHTML='<p>Send a short request to the relevant desk. For urgent help, visit the Event Desk in person.</p>'+data.requests.map(r=>'<article class="operations-request"><strong>'+esc(data.categories[r.category])+' · '+esc(r.status)+'</strong><p>'+esc(r.message)+'</p>'+(r.reply?'<p class="operations-reply"><b>From the desk:</b> '+esc(r.reply)+'</p>':'')+(['open','claimed'].includes(r.status)?button('cancel_help','Cancel request','data-id="'+esc(r.id)+'"'):'')+'</article>').join('');
-        if(!q('[data-help-form]'))q('[data-compose]').innerHTML='<details><summary>Ask for help</summary><form data-help-form><label>What do you need?<select name="category">'+Object.entries(data.categories).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label><label>Tell the desk briefly<textarea name="message" required maxlength="500" rows="3" placeholder="For example: I cannot find my teammate"></textarea></label><button class="btn" type="submit">Send help request</button></form></details>';
+        q('[data-content]').innerHTML='<p>Send a short request to the relevant desk. For urgent help, visit the Event Desk in person.</p>'+data.requests.map(r=>'<article class="operations-request"><strong>'+esc(data.categories[r.category] || 'Help request')+' · '+esc(r.status)+'</strong><p>'+esc(r.message)+'</p>'+(r.reply?'<p class="operations-reply"><b>From the desk:</b> '+esc(r.reply)+'</p>':'')+(['open','claimed'].includes(r.status)?button('cancel_help','Cancel request','data-id="'+esc(r.id)+'"'):'')+'</article>').join('');
+        if(!q('[data-help-form]'))q('[data-compose]').innerHTML='<details><summary>Ask for help</summary><form data-help-form><label>What do you need?<select name="category">'+Object.entries(data.categories).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')+'</select></label><label>Tell the desk briefly<textarea name="message" required maxlength="500" rows="3" placeholder="For example: I cannot sign in on my phone"></textarea></label><button class="btn" type="submit">Send help request</button></form></details>';
       } else {
         if (mode === 'delivery') {
           q('[data-content]').innerHTML = (data.push ?

@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Go Live no longer removes people who registered themselves in Live unless an Admin
+  chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
+  (after downloading the registrations); the choice is part of the confirmed plan and audit.
+- Simple self-registration (docs/SELF-REGISTRATION.md). There is a public form at /register
+  with an optional limit, up to five short questions and consent text. Admin manages it
+  in People & access › Self-registration and can download a CSV.
+  - People confirm by an emailed one-time link. Confirming takes their place on the roster,
+    creates participant access with their email and signs them in; later they sign in by email.
+  - It needs a hosted event with mail, in Live data.
+  - The form never reveals whether an address is already registered.
+- The participant Today card is about the person when the event has no teams, and the
+  Final card stays hidden while Judging is off.
+- People first: teams are now an optional group. An event uses teams while Judging is on or
+  teams have more than one person; otherwise the roster is a plain list of people with an
+  optional organisation, and the Registration Desk, help queue and role assignments name
+  the person without a team. With Judging off, a walk-in takes the next free place and the
+  event grows by one place when it is full, so Registration no longer has to ask Admin for
+  capacity. New agent resource `people.list` and command `people.walk_in`. Help requests
+  have no judging topic while Judging is off.
+- Adding places for walk-ins only appends empty places: clocks and existing assignments are
+  untouched, the change is audited, and the places are taken back if the save that needed
+  them fails. Admin's roster save is refused when the roster changed meanwhile, so a stale
+  table can't erase a walk-in. Staff help cards show topic labels, not raw keys.
+- Participant "event time" stamps use the event's time zone from Event basics, not UTC.
 - The staff sidebar's background now runs the full height of long pages.
 - The participant phone's My event and More screens are grouped lists with colored icon
   tiles, desk notes carry the megaphone tile, and the agenda uses neutral times with a blue

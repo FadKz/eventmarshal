@@ -268,6 +268,57 @@ def schedule_warnings(s, c=None):
     return warnings
 
 
+def grow_capacity(s, participant_count, actor='system'):
+    """Add empty places without touching anything already set up.
+
+    Only for events with Judging off. Unlike update(), clocks, the Final and
+    existing team assignments are left alone: new places only ever append."""
+    current = config(s)
+    candidate = validate_for(s, dict({key: current[key] for key in LIMITS}, participant_count=participant_count))
+    if candidate['participant_count'] < current['participant_count']:
+        raise ValueError('Adding places cannot remove existing ones.')
+    if candidate['participant_count'] == current['participant_count']:
+        return current
+    with s.LOCK, s.DB:
+        _put(s.DB, candidate)
+        if candidate['judge_count']:
+            for pair in range(current['team_count'] + 1, candidate['team_count'] + 1):
+                s.DB.execute('INSERT OR IGNORE INTO team_assignments(pair,station,round_no,scenario) VALUES(?,?,?,?)',
+                             (pair, (pair - 1) % candidate['judge_count'] + 1, (pair - 1) // candidate['judge_count'] + 1,
+                              _default_scenario(s, pair, candidate['judge_count'])))
+    _apply_aliases(s, candidate)
+    s.audit(actor, 'event-configuration', json.dumps({'participant_count': candidate['participant_count'],
+                                                      'previous': current['participant_count'], 'reason': 'add places'}))
+    return candidate
+
+
+def shrink_unused(s, participant_count, actor='system'):
+    """Undo grow_capacity() when the save that needed the places failed.
+    Only empty places at the end are removed."""
+    current = config(s)
+    if participant_count >= current['participant_count']:
+        return
+    candidate = _validate(dict({key: current[key] for key in LIMITS}, participant_count=participant_count))
+    with s.LOCK:
+        for row in list_roster(s):
+            limit = member_capacity(candidate, row['pair'])
+            if any(item['name'].strip() for item in row['members'] if item['id'] > limit):
+                return
+        with s.DB:
+            _put(s.DB, candidate)
+            s.DB.execute('DELETE FROM team_assignments WHERE pair>?', (candidate['team_count'],))
+            s.DB.execute('DELETE FROM roster_members WHERE pair>?', (candidate['team_count'],))
+            s.DB.execute('DELETE FROM roster WHERE pair>?', (candidate['team_count'],))
+    _apply_aliases(s, candidate)
+    s.audit(actor, 'event-configuration', json.dumps({'participant_count': participant_count, 'reason': 'undo added places'}))
+
+
+def roster_revision(s):
+    import hashlib
+    rows = [{key: row[key] for key in ('pair', 'partner', 'members')} for row in list_roster(s)]
+    return hashlib.sha256(json.dumps([config(s)['participant_count'], rows], sort_keys=True).encode()).hexdigest()
+
+
 def update(s, values):
     current = config(s)
     candidate = validate_for(s, values)

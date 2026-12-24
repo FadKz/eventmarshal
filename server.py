@@ -32,6 +32,8 @@ import event_operations
 import participant_workspace
 import event_quiz
 import event_record
+import event_people
+import self_registration
 import engagement_catalog
 import engagement_ai
 import audience_questions
@@ -48,7 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 PUBLIC_ASSETS = frozenset((
     'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
-    'event-basics.js', 'event-basics.css',
+    'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
@@ -1987,6 +1989,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if oidc.handle_get(sys.modules[__name__], self, path, q):
                 return
+            if self_registration.handle_get(sys.modules[__name__], self, path):
+                return
             if path == "/welcome":
                 return self.page("welcome.html")
             if event_access.handle_get(sys.modules[__name__], self, path, q):
@@ -2098,7 +2102,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/desk/roster":
                 with LOCK:
                     rows = event_config.list_roster(sys.modules[__name__])
-                return self.send(200, {"roster": rows})
+                    people = event_people.summary(sys.modules[__name__])
+                    revision = event_config.roster_revision(sys.modules[__name__])
+                return self.send(200, {"roster": rows, "people": people, "revision": revision})
             if path == "/api/desk/invites" and hosted():
                 return self.send(200, {"stations": judge_access()})
             if path == "/api/desk/links":
@@ -2232,6 +2238,8 @@ class Handler(BaseHTTPRequestHandler):
             if passkeys.handle_post(sys.modules[__name__], self, path, b):
                 return
             if account_links.handle_post(sys.modules[__name__], self, path, b):
+                return
+            if self_registration.handle_post(sys.modules[__name__], self, path, b):
                 return
             if oidc.handle_post(sys.modules[__name__], self, path, b):
                 return
@@ -2460,7 +2468,24 @@ class Handler(BaseHTTPRequestHandler):
                         if not isinstance(b.get("csv",""),str):
                             raise ValueError("Provide roster CSV text or a list of team rows.")
                         rows=parse_roster(b.get("csv",""))
-                    count=event_config.save_roster(sys.modules[__name__],rows)
+                    with LOCK:
+                        me=sys.modules[__name__]
+                        # A stale table must not erase walk-ins registered meanwhile.
+                        if "revision" in b and b.get("revision")!=event_config.roster_revision(me):
+                            return self.send(409,{"error":"The roster changed while you were editing, for example a walk-in at the desk. Reload and make your changes again."})
+                        grow_to=b.get("grow_to")
+                        current=event_config.config(me)["participant_count"]
+                        if grow_to is not None:
+                            # With Judging off, Admin can add places for more people.
+                            if type(grow_to) is not int or grow_to<current:
+                                raise ValueError("Choose a number of places that keeps everyone already listed.")
+                            if grow_to>current:
+                                event_people.grow(me,grow_to-current,"admin")
+                        try:
+                            count=event_config.save_roster(me,rows)
+                        except BaseException:
+                            event_config.shrink_unused(me,current,"admin")
+                            raise
                 except ValueError as error:
                     return self.send(400,{"error":str(error)})
                 audit("desk","roster","%d teams"%count)

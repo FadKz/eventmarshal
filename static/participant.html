@@ -265,7 +265,9 @@
     const detail = item => '<li><h3>' + esc(item.title) + '</h3><p>' + esc(item.text) + '</p></li>';
     const setText = (id, value) => { const text = String(value ?? ''); if ($(id).textContent !== text) $(id).textContent = text; };
     const setHTML = (id, value) => { if ($(id).innerHTML !== value) $(id).innerHTML = value; };
-    const timeText = value => Number.isFinite(value) && value > 0 ? new Intl.DateTimeFormat('en-GB', {timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value * 1000)) + ' event time' : '';
+    // Times are shown in the event's own time zone (Event basics), not the phone's.
+    const eventZone = () => { try { const zone = guideState?.timezone || 'UTC'; new Intl.DateTimeFormat('en-GB', {timeZone: zone}); return zone; } catch { return 'UTC'; } };
+    const timeText = value => Number.isFinite(value) && value > 0 ? new Intl.DateTimeFormat('en-GB', {timeZone:eventZone(),hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(value * 1000)) + ' event time' : '';
     const scenarioId = person => person?.scenario?.id ?? person?.scenario;
 
     // Bound requests so a stalled connection can be retried without overlapping polls.
@@ -280,11 +282,16 @@
     function assignment(person, scenarios) {
       const scenario = scenarios.find(item => item.id === scenarioId(person));
       const allMembers = [person?.name, ...(person?.teammates || (person?.teammate ? [person.teammate] : []))].filter(Boolean);
-      const facts = [['Team members',allMembers.length > 1 ? allMembers.slice(0,-1).join(', ') + ' and ' + allMembers.at(-1) : allMembers.join('')],['Company',person?.partner]].filter(([,value])=>value);
+      const organisation = person?.partner && person.partner !== 'Team ' + person?.pair ? person.partner : '';
+      const facts = (guideState?.grouped === false ? [['Name',person?.name],['Organisation',organisation]]
+        : [['Team members',allMembers.length > 1 ? allMembers.slice(0,-1).join(', ') + ' and ' + allMembers.at(-1) : allMembers.join('')],['Company',person?.partner]]).filter(([,value])=>value);
       setText('name', person?.name || '');
-      setText('assignment-heading', person?.pair ? 'Team ' + person.pair : 'Your assignment is pending');
-      setText('today-team', person?.pair ? 'Team ' + person.pair : '');
-      $('today-team').hidden = !person?.pair;
+      // Teams are optional: without them the card is about the person.
+      const grouped = guideState?.grouped !== false;
+      setText('assignment-heading', !person?.pair ? 'Your assignment is pending' : grouped ? 'Team ' + person.pair : 'Your registration');
+      setText('today-team', person?.pair && grouped ? 'Team ' + person.pair : '');
+      $('today-team').hidden = !person?.pair || !grouped;
+      document.querySelector('.participant-team-details summary').textContent = grouped ? 'Team members and company' : 'Your details';
       const judging = guideState?.modules?.judging !== false;
       // Stations, rounds and customer briefs only exist when the event is judged.
       setText('assignment-note', judging ? scenario?.title || person?.scenario?.title || 'Ask the event desk about your assignment.' : '');
@@ -365,6 +372,8 @@
     }
 
     function setFinal(final) {
+      // Without judging there is no Final and no customer brief to point to.
+      if (guideState?.modules?.judging === false) { $('participant-final').hidden = true; setHTML('participant-final', ''); setText('assignment-note', ''); return; }
       const selected = final?.qualified === true, phase = EM.finalStatus(final), teams = final?.pairs || [];
       const index = teams.findIndex(team => (typeof team === 'object' ? team.pair : team) === participantState?.pair);
       const code = liveState?.action?.code;

@@ -575,7 +575,9 @@ def guide_data(s):
     import event_record
     event=s.CONTENT['event'];record=event_record.public(s)
     guide.update(title=record['name'],date=record['date_text'],venue=record['venue'] or event.get('venue',''),
-                 modules=record['modules'],event_type=record['type'])
+                 modules=record['modules'],event_type=record['type'],timezone=record.get('timezone') or 'UTC')
+    import event_people
+    guide['grouped']=event_people.grouped(s)
     guide['content_version'] = s.CONTENT.get('content_version', 1)
     guide['schedule']=[{'time':a.get('time',''),'title':a.get('title',''),'detail':a.get('line',''),
                         'min':a.get('min',0)} for a in s.agenda()]
