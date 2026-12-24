@@ -1549,11 +1549,18 @@ def hall_view(state):
         return None
     question = player['questions'][0]
     view = {'title': player['title'], 'kind': player['kind'], 'prompt': question['prompt'],
-            'status': player['delivery']['status'], 'ends_at': player['delivery']['ends_at']}
+            'status': player['delivery']['status'], 'ends_at': player['delivery']['ends_at'],
+            'opened_at': player['delivery']['opened_at'], 'progress': player['progress']}
+    if _autopilot_on(run) and run['autopilot']['status'] == 'running':
+        view['next_at'] = run['autopilot']['queue'][0]['opens_at']
+    if question['type'] in {'single', 'multi', 'true_false'}:
+        # The same choices attendees see on their phones; what is correct stays hidden.
+        view['options'] = question['options']
     if player['delivery']['status'] == 'revealed':
         if question.get('correct'):
-            view['options'] = question['options']
             view['correct'] = question['correct']
+        if question.get('explanation'):
+            view['explanation'] = question['explanation']
         stats = next(item for item in desk_view(state)['runs'] if item['id'] == run['id'])['analytics']
         if stats['distribution'] is not None:
             view['distribution'] = stats['distribution']
@@ -1574,8 +1581,11 @@ def hall_quiz(service):
         return None
     options = [{'key': chr(ord('A') + index), 'text': text} for index, text in enumerate(view.get('options', []))]
     result = {'kind': 'question', 'prompt': view['prompt'], 'status': view['status'],
-              'end': view['ends_at'], 'options': options,
+              'start': view['opened_at'], 'end': view['ends_at'], 'options': options,
+              'activity': view['kind'], 'progress': view['progress'], 'next': view.get('next_at'),
               'results_pending': view['status'] == 'closed'}
+    if 'explanation' in view:
+        result['explanation'] = view['explanation']
     if 'correct' in view:
         result['correct'] = [options[index]['key'] for index in view['correct']]
     if 'distribution' in view:

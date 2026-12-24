@@ -8,6 +8,9 @@
   sign anyone in and stops matching if their place changes hands. Only the Registration Desk
   page may ask for the camera, and pictures are read on the device and never sent. The QR
   reader is jsQR 1.4.0 (docs/licenses/jsQR.txt).
+- Quiz and poll questions fill the hall screen, with a large countdown and the choices in
+  view while a question is open. The answer, its explanation and the result bars appear
+  only after the reveal. It follows the event's screen design, light or dark.
 - Pages load much faster on PostgreSQL and Supabase. A query now takes one network round
   trip instead of four, a GET request reads the event settings, the roster and the
   signed-in account once instead of dozens of times, and page views no longer wait for the

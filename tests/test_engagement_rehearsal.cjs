@@ -169,11 +169,12 @@ async function port() {
       await dialog.getByRole('button', {name:'Return to event'}).click();
     }
     await until(async () => (await tv.locator('body').innerText()).includes('Which answer is correct?'), 'hall question');
-    assert(!(await tv.locator('body').innerText()).includes('Correct answer'), 'hall hides options before reveal');
+    assert.equal(await tv.locator('#room-question li').count() > 1, true, 'hall shows the choices while open');
+    assert.equal(await tv.locator('#room-question li[data-correct]').count(), 0, 'hall hides which choice is correct before reveal');
     const denied = await judge.context.request.get(address+'/api/engagement/player'); assert.equal(denied.status(),403);
     await page.getByRole('button', {name:'Close question'}).click();
     await page.getByRole('button', {name:'Show the answer'}).click();
-    await until(async () => (await tv.locator('body').innerText()).includes('Correct answer'), 'hall reveal');
+    await until(async () => await tv.locator('#room-question li[data-correct]').count() === 1, 'hall reveal');
     assert.equal((await phone1.api('/api/engagement/player')).question.questions[0].explanation, 'Synthetic explanation for the correct answer.');
     assert.deepEqual((await phone1.api('/api/engagement/player')).score, {earned:3,available:3});
     assert.deepEqual((await guest.api('/api/engagement/player')).score, {earned:3,available:3});
