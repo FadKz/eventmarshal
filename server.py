@@ -54,7 +54,7 @@ PUBLIC_ASSETS = frozenset((
     'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css', 'engagement-player.js', 'engagement-player.css',
-    'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-editor.js', 'engagement-import.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
+    'registration.css', 'registration.js', 'jsqr.js', 'registration-join.js', 'live-hall.css', 'live-player.js', 'engagement-editor.js', 'engagement-import.js', 'engagement-desk.js', 'engagement-desk.css', 'engagement-questions.js', 'engagement-settings.js', 'engagement-operator.js',
     'passkeys.js', 'welcome.js', 'live-theme.js', 'live-theme.css', 'screen-design.js', 'screen-design.css', 'event-logo.js',
     *('fonts/%s.woff2' % name for name in ('bricolage-grotesque', 'dm-serif-display', 'barlow-condensed', 'fredoka', 'bitter', 'space-mono', 'unbounded')), 'fonts/OFL.txt',
 ))
@@ -1808,7 +1808,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'")
-        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        # Only the Registration Desk may ask for the camera, to scan check-in codes.
+        camera = "(self)" if urlparse(getattr(self, "path", "")).path == "/registration" else "()"
+        self.send_header("Permissions-Policy", "camera=%s, microphone=(), geolocation=()" % camera)
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()

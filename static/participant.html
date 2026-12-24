@@ -54,7 +54,13 @@
 <div class="participant-message-list" data-message-list></div>
 <div class="participant-message-content" data-message-detail hidden></div>
 </dialog>
-<div data-team-panel="today"><section aria-labelledby="now-title" class="event-hero participant-now"><div aria-label="Event stage" class="participant-phase" id="participant-phase">Your event companion</div>
+<div data-team-panel="today"><section aria-labelledby="checkin-title" class="card event-section participant-checkin" hidden="" id="participant-checkin">
+<svg aria-hidden="true" id="checkin-qr" shape-rendering="crispEdges"><path></path></svg>
+<div><h2 id="checkin-title">Your check-in code</h2>
+<p>Show this at the registration desk when you arrive.</p>
+<p class="participant-checkin-code" id="checkin-code"></p></div>
+</section>
+<section aria-labelledby="now-title" class="event-hero participant-now"><div aria-label="Event stage" class="participant-phase" id="participant-phase">Your event companion</div>
 <div class="participant-now-top"><p class="event-kicker" id="now-label">Happening now</p><span hidden="" id="today-team"></span></div>
 <h2 id="now-title">Getting your next step</h2>
 <p id="now-instruction"></p>
@@ -430,6 +436,16 @@
       return text ? {label:'Next',text} : {label:'Next in the programme',text:state?.program?.next_title || ''};
     }
 
+    // Shown until the desk has checked this person in.
+    function renderCheckin(checkin) {
+      const show = !!checkin?.code && !checkin.checked_in, svg = $('checkin-qr');
+      $('participant-checkin').hidden = !show;
+      setText('checkin-code', show ? checkin.code.slice(0,4) + '-' + checkin.code.slice(4) : '');
+      // Four empty squares around the code are part of the QR standard.
+      if (show) svg.setAttribute('viewBox', [-4,-4,checkin.qr.size + 8,checkin.qr.size + 8].join(' '));
+      svg.querySelector('path').setAttribute('d', show ? checkin.qr.path : '');
+    }
+
     function renderLive(state) {
       liveState = state;
       window.ParticipantPrep?.receive(state);
@@ -453,6 +469,7 @@
       setText('announcement-time',announcement?.text ? timeText(announcement.updated_at) || 'Latest message' : '');
       if (announcement?.updated_at) $('announcement-time').dateTime = new Date(announcement.updated_at * 1000).toISOString();
       else $('announcement-time').removeAttribute('datetime');
+      renderCheckin(state.checkin);
       setFinal(state.final);
       // Clock is a server snapshot, never a speculative local countdown.
       const clock = action.clock;
@@ -498,6 +515,7 @@
       window.ParticipantPrep?.clear();
       for (const id of ['agenda-current', 'team-members']) $(id).replaceChildren();
       $('today-team').hidden = true;
+      renderCheckin(null);
       setText('today-team','');
       window.ParticipantWorkspace?.clear();
       participantState = guideState = liveState = guideVersion = null; assignmentKey = changeKey = ''; lastSuccess = lastReceived = 0;

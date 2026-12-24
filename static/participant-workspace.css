@@ -349,3 +349,10 @@ body:has(.participant-message-sheet[open]) { overflow:hidden; }
   .participant-message-sheet { width:100%; max-width:100%; margin:auto 0 0; border-radius:20px 20px 0 0; }
   .participant-message-content { padding-bottom:max(18px, env(safe-area-inset-bottom)); }
 }
+
+/* Check-in code: a white tile so any scanner can read it. */
+.participant-page .participant-checkin { display: flex; align-items: center; gap: 18px; }
+.participant-page #checkin-qr { flex: none; width: 168px; height: 168px; border-radius: 14px; background: #fff; fill: #000; }
+.participant-page .participant-checkin p { margin: 6px 0 0; color: var(--mut); }
+.participant-page .participant-checkin .participant-checkin-code { color: var(--ink); font-size: 1.25rem; font-weight: 600; letter-spacing: .06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 430px) { .participant-page .participant-checkin { flex-direction: column-reverse; align-items: stretch; text-align: center; } .participant-page #checkin-qr { width: 220px; height: 220px; margin: 0 auto; } }

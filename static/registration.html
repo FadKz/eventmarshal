@@ -30,6 +30,7 @@
 <div class="card registration-find">
 <div class="registration-search-row">
 <label class="registration-search"><span class="registration-sr">Find a person</span><input aria-controls="registration-list" aria-describedby="registration-search-hint" autocapitalize="words" autocomplete="off" autocorrect="off" enterkeyhint="go" id="registration-search" placeholder="Name, organisation or team number" spellcheck="false" type="search"/></label>
+<button aria-label="Scan a check-in code" class="btn ghost" id="registration-scan" type="button"><svg aria-hidden="true" fill="none" height="24" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM14 8h2v2h-2zM8 14h2v2H8zM14 13v3h2"/></svg><span class="registration-wide">Scan</span></button>
 <button class="btn" aria-label="Add walk-in" id="add-participant" type="button"><span class="registration-wide">Add walk-in</span><span aria-hidden="true" class="registration-narrow">+</span></button>
 </div>
 <p class="small mut" id="registration-search-hint">Type a few letters, then press Enter to check in. Spelling doesn’t have to be exact.</p>
@@ -72,6 +73,12 @@
 </div>
 <article id="registration-report-content"></article>
 </section>
+<dialog aria-labelledby="registration-scanner-title" id="registration-scanner">
+<div class="registration-detail-heading"><h2 id="registration-scanner-title">Scan check-in codes</h2><button class="btn sm ghost" id="registration-scanner-close" type="button">Done</button></div>
+<div class="registration-camera"><video autoplay="" id="registration-video" muted="" playsinline=""></video><span aria-hidden="true"></span></div>
+<div class="registration-scan-result" id="registration-scan-result"><div role="status"><strong id="registration-scan-name"></strong><p id="registration-scan-note"></p></div><button class="btn sm ghost" hidden="" id="registration-scan-undo" type="button">Undo</button></div>
+<button class="btn sm ghost" id="registration-scan-flip" type="button">Switch camera</button>
+</dialog>
 <dialog id="registration-detail" aria-labelledby="registration-detail-title"><div class="registration-detail-heading"><p class="registration-eyebrow">Participant details</p><button type="button" class="btn sm ghost" id="registration-detail-close">Close</button></div><div id="registration-detail-content"></div><p id="registration-detail-error" role="alert"></p></dialog>
 <dialog aria-labelledby="registration-edit-title" id="registration-edit">
 <form id="registration-form">
