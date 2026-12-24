@@ -18,9 +18,9 @@ const Art = memo(({name, style}) => <div className="hall-art" aria-hidden="true"
 const Mark = memo(({name}) => <span className="hall-mark" aria-hidden="true" dangerouslySetInnerHTML={{__html:theme()?.mark(name) || ''}}/>);
 const sectionOf = (data, index, scene) => theme()?.section(data.design, data.program.items[index], index, scene) || {icon:'star', layout:'agenda'};
 // Titles run from "Lunch" to a full sentence. Each length gets the largest size that still holds two or three lines.
-const titleSize = (text, wide) => {
+const titleSize = (text, wide, scale = 1) => {
   const n = String(text || '').length, size = n <= 9 ? 190 : n <= 16 ? 158 : n <= 26 ? 128 : n <= 44 ? 102 : n <= 80 ? 78 : 58;
-  return {fontSize:'calc(' + (wide ? size : Math.min(size, 118) * (n > 16 ? .8 : .92)) + 'px * var(--head-scale))'};
+  return {fontSize:'calc(' + (wide ? size * scale : Math.min(size, 118) * (n > 16 ? .8 : .92)) + 'px * var(--head-scale))'};
 };
 // The room clock shows the venue's local time, as the plain renderer does.
 const eventTime = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit'});
@@ -80,29 +80,82 @@ function Ring({left, duration, children}) {
   </svg><div>{children}</div></div>;
 }
 
-function Section({data, scene, now, plan, remaining, reduced, compact}) {
-  const {program} = data;
-  const current = program.items[program.index] || {}, next = program.items[program.index + 1];
-  const {icon, layout} = sectionOf(data, program.index, scene);
-  const graphics = data.design?.graphics || 'illustrated';
-  const title = wide => <Entrance reduced={reduced}><h2 style={titleSize(current.title, wide && !compact)}>{current.title}</h2></Entrance>;
-  if (layout === 'programme') return <div className="hall-section">
-    <When item={current} next={next}/>{title(false)}<Programme data={data}/></div>;
-  if ((layout === 'countdown' || scene === 'prep') && remaining !== null) {
-    const over = remaining <= 0, prep = scene === 'prep';
-    return <div className="hall-section hall-split hall-split-ring">
-      <div>{graphics !== 'none' && <Mark name={icon}/>}<When item={current} next={next}/>{title(true)}<Steps current={current} limit={3}/></div>
-      <Ring left={remaining} duration={plan}>
-        <strong data-over={over || undefined}>{prep && over ? '+' + time(-remaining) : over ? 'Now' : time(remaining)}</strong>
-        <span>{prep ? (over ? 'Running over' : 'Time left to prepare') : over ? 'Starting shortly' : next?.time ? 'Back at ' + next.time : 'left'}</span>
-      </Ring></div>;
-  }
-  if (layout === 'agenda') return <div className="hall-section hall-split">
-    <div>{graphics !== 'none' && <Mark name={icon}/>}<When item={current} next={next}/>{title(false)}<Steps current={current}/></div>
+const countdown = (scene, remaining, next) => {
+  const over = remaining <= 0, prep = scene === 'prep';
+  return {over, value: prep && over ? '+' + time(-remaining) : over ? 'Now' : time(remaining),
+    caption: prep ? (over ? 'Running over' : 'Time left to prepare') : over ? 'Starting shortly' : next?.time ? 'Back at ' + next.time : 'left'};
+};
+// A countdown without the ring: very large figures over a bar.
+function Figures({count, left, duration}) {
+  return <div className="hall-figures"><strong data-over={count.over || undefined}>{count.value}</strong>
+    <i style={{'--left':(duration > 0 ? Math.max(0, Math.min(1, left / duration)) : 0)}}/><span>{count.caption}</span></div>;
+}
+
+// What a section is made of. Each arrangement below puts the same parts together differently.
+function sectionParts({data, scene, remaining}) {
+  const {program} = data, final = scene === 'awards';
+  const current = final ? {title:'Awards', do:['The winners will be announced shortly.']} : program.items[program.index] || {};
+  const next = program.items[program.index + 1];
+  const {icon, layout} = final ? {icon:'awards', layout:'hero'} : sectionOf(data, program.index, scene);
+  const timed = (layout === 'countdown' || scene === 'prep') && remaining !== null && layout !== 'programme';
+  // Long titles with long steps get smaller text, so nothing is cut off.
+  const dense = [current.title, ...(current.do || [])].join('').length > 170;
+  return {current, next, icon, dense, layout: timed ? 'countdown' : layout === 'countdown' ? 'hero' : layout, count: timed ? countdown(scene, remaining, next) : null,
+    graphics: data.design?.graphics || 'illustrated'};
+}
+const arrangementOf = (data, layout, compact) => compact || layout === 'programme' ? 'split' : data.design?.arrangement || 'split';
+
+function Section(props) {
+  const {data, plan, remaining, reduced, compact} = props;
+  const {current, next, icon, layout, count, graphics, dense} = sectionParts(props);
+  const arrangement = arrangementOf(data, layout, compact), drawn = graphics !== 'none';
+  const title = (wide, scale) => <Entrance reduced={reduced}><h2 style={titleSize(current.title, wide && !compact, scale)}>{current.title}</h2></Entrance>;
+  const when = <When item={current} next={next}/>;
+  const art = <Entrance delay={3} reduced={reduced}><Art name={icon} style={graphics}/></Entrance>;
+  if (layout === 'programme') return <div className="hall-section">{when}{title(false)}<Programme data={data}/></div>;
+
+  if (arrangement === 'centered') return <div className={'hall-section hall-centered hall-centered-' + layout}>
+    {layout === 'hero' && drawn && art}{when}{title(true, layout === 'hero' ? .8 : .72)}
+    {layout === 'countdown' ? <Figures count={count} left={remaining} duration={plan}/> : <Steps current={current} limit={layout === 'agenda' ? 4 : 2}/>}
+    {layout === 'agenda' && <Following data={data} count={3}/>}</div>;
+
+  // The large graphic or colour block sits behind the page, drawn by Backing.
+  if (arrangement === 'poster' || arrangement === 'panel') return <div className={'hall-section hall-' + arrangement + '-text' + (dense ? ' hall-dense' : '')}>
+    {when}{title(true, arrangement === 'poster' ? 1.06 : .92)}<Steps current={current} limit={layout === 'agenda' ? 4 : 3}/></div>;
+
+  if (arrangement === 'tiles') return <div className={'hall-section hall-tiles' + (dense ? ' hall-dense' : '')}>
+    <div className="hall-tile hall-tile-main">{drawn && <Mark name={icon}/>}<div>{when}{title(true, .84)}<Steps current={current} limit={layout === 'agenda' ? 4 : 3}/></div></div>
+    <div className="hall-tile hall-tile-feature">{count ? <Figures count={count} left={remaining} duration={plan}/> : drawn ? art : <Agenda data={data} count={3}/>}</div>
+    <Following data={data} count={2}/></div>;
+
+  if (layout === 'countdown') return <div className="hall-section hall-split hall-split-ring">
+    <div>{drawn && <Mark name={icon}/>}{when}{title(true)}<Steps current={current} limit={3}/></div>
+    <Ring left={remaining} duration={plan}><strong data-over={count.over || undefined}>{count.value}</strong><span>{count.caption}</span></Ring></div>;
+  if (layout === 'agenda') return <div className={'hall-section hall-split' + (dense ? ' hall-dense' : '')}>
+    <div>{drawn && <Mark name={icon}/>}{when}{title(false)}<Steps current={current}/></div>
     {!compact && <Agenda data={data}/>}</div>;
-  return <div className={'hall-section hall-split hall-split-art' + (graphics === 'none' || compact ? ' hall-solo' : '')}>
-    <div><When item={current} next={next}/>{title(true)}<Steps current={current} limit={3}/></div>
-    {!compact && graphics !== 'none' && <Entrance delay={3} reduced={reduced}><Art name={icon} style={graphics}/></Entrance>}</div>;
+  return <div className={'hall-section hall-split hall-split-art' + (!drawn || compact ? ' hall-solo' : '')}>
+    <div>{when}{title(true)}<Steps current={current} limit={3}/></div>
+    {!compact && drawn && art}</div>;
+}
+
+// The next items as a row of boxes.
+function Following({data, count}) {
+  const {program} = data, items = program.items.slice(program.index + 1, program.index + 1 + count);
+  if (!items.length) return null;
+  return <ol className="hall-following">{items.map((item, i) => <li key={program.index + i}>
+    <Mark name={sectionOf(data, program.index + 1 + i).icon}/><div><time>{i === 0 ? 'Next' : 'Then'}{item.time ? ' · ' + item.time : ''}</time><strong>{item.title}</strong></div>
+  </li>)}</ol>;
+}
+
+// Behind the page: the oversized graphic of a poster, or the colour block of a panel.
+function Backing(props) {
+  const {data, plan, remaining, reduced, arrangement} = props;
+  const {icon, layout, count, graphics} = sectionParts(props), drawn = graphics !== 'none';
+  const figures = count && <Figures count={count} left={remaining} duration={plan}/>;
+  const art = drawn && <Entrance delay={2} reduced={reduced}><Art name={icon} style={graphics}/></Entrance>;
+  if (arrangement === 'poster') return <div className="hall-backing hall-poster" data-kind={count ? 'figures' : 'art'}>{figures || art}</div>;
+  return <div className="hall-backing hall-panel">{figures || (layout === 'agenda' || !drawn ? <Agenda data={data}/> : art)}</div>;
 }
 
 function Current({current, pitch, steps, reduced}) {
@@ -175,9 +228,6 @@ function Final({data, elapsed, names}) {
 function Awards({data, reduced}) {
   const podium = (data.podium || []).filter(team => [1,2,3].includes(team.rank));
   const winners = data.reveal === 'winners';
-  if (!podium.length) return <div className="hall-section hall-split hall-split-art">
-    <div><Entrance reduced={reduced}><h2 style={titleSize('Awards', true)}>Awards</h2></Entrance><p className="hall-lead">The winners will be announced shortly.</p></div>
-    {data.design?.graphics !== 'none' && <Entrance delay={3} reduced={reduced}><Art name="awards" style={data.design?.graphics}/></Entrance>}</div>;
   return <div className="hall-awards"><h2>{winners ? 'Congratulations' : 'Preliminary top three'}</h2>
     <div className="hall-podium">{[2,1,3].map(rank => {
       const team = podium.find(item => item.rank === rank);
@@ -251,8 +301,10 @@ const Scene = memo(function Scene({data, scene, now, elapsed, stale, top, page, 
   // Standings share the screen once there are any; an empty card says nothing to the room.
   const board = !question && Array.isArray(data.quiz_leaderboard) && data.quiz_leaderboard.length > 0;
   const show = data.design?.show || {};
-  const section = scene === 'info' || scene === 'message' || scene === 'prep' || (scene === 'scores' && data.off);
-  return <AbsoluteFill className={'hall'+(question ? ' hall-quiz-fullscreen' : '')+(board?' hall-has-quiz-board':'')} dir={dir}>
+  const section = scene === 'info' || scene === 'message' || scene === 'prep' || (scene === 'scores' && data.off) || (scene === 'awards' && !(data.podium || []).some(team => team.rank <= 3));
+  const arrangement = section ? arrangementOf(data, sectionParts({data, scene, remaining}).layout, board) : '';
+  return <AbsoluteFill className={'hall'+(question ? ' hall-quiz-fullscreen' : '')+(board?' hall-has-quiz-board':'')+(arrangement ? ' hall-as-' + arrangement : '')} dir={dir}>
+    {(arrangement === 'poster' || arrangement === 'panel') && <Backing {...{data, scene, plan, remaining, reduced, arrangement}}/>}
     {header && !question && <header className="hall-header">
       {data.logo ? <h1><img className="event-logo" data-plate={data.logo.plate} src={data.logo.url} alt={data.event}/></h1> : <h1>{data.event}</h1>}
       <div>{data.rehearsal && <span className="hall-rehearsal">Rehearsal</span>}{show.clock !== false && <time>{eventTime.format(new Date(now*1000))}</time>}</div>
@@ -270,7 +322,7 @@ const Scene = memo(function Scene({data, scene, now, elapsed, stale, top, page, 
             value={clock.started_any ? time(pitchLeft) : '—'}/>}<Progress data={data}/></div></div>}
       {scene === 'scores' && !data.off && <Scores {...{data, names, page, top, rotate, reduced}}/>}
       {scene === 'final' && <Final {...{data, elapsed, names}}/>}
-      {scene === 'awards' && <Awards {...{data,reduced}}/>}
+      {scene === 'awards' && !section && <Awards {...{data,reduced}}/>}
     </div>{board && <QuizBoard rows={data.quiz_leaderboard}/>}</div>
     {!question && (show.progress !== false || show.next !== false) && <footer className="hall-footer">
       {show.progress !== false && <div className="hall-track" aria-label="Programme progress">{program.items.map((item,i) =>

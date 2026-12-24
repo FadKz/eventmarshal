@@ -2,8 +2,9 @@
    type, backdrop and section graphics. Shared by the live screen, the hall
    player and the Screen design page, so a preview is the real thing.
 
-   Whatever a design asks for, the result stays dark and readable: backgrounds
-   are darkened and accents lightened here until they meet contrast. */
+   Whatever a design asks for, the result stays readable: backgrounds move to
+   clearly dark or clearly light, and text colours away from them, until they
+   meet contrast. */
 (function () {
   'use strict';
   // common.js declares EM as a script constant, which is not a window property.
@@ -19,19 +20,29 @@
     for (let step = 0; step < 20 && !ok(color); step++) color = mix(color, target, .08);
     return ok(color) ? color : target;
   }
-  const DARKEST = .022;
+  const DARKEST = .022, LIGHTEST = .55;
+  // A design is light or dark by its background. In-between colours go to the nearer side.
+  const tone = design => luminance(design.background) > .3 ? 'light' : 'dark';
 
   const FALLBACK = {template: 'midnight', background: '#05070d', accent: '#3d9bff', accent2: '#34d6a4', backdrop: 'aurora', font: 'system',
-    corners: 'soft', graphics: 'illustrated', motion: true, logo_size: 'medium', show: {clock: true, progress: true, next: true}, sections: []};
+    corners: 'soft', graphics: 'illustrated', arrangement: 'split', motion: true, logo_size: 'medium', show: {clock: true, progress: true, next: true}, sections: []};
 
+  // --c* are safe for text on every surface. --t* are the same colours as chosen,
+  // for shapes and backdrops, where a light design would otherwise turn muddy.
   function palette(design) {
-    const bg = until(design.background, '#000000', c => luminance(c) <= DARKEST);
-    const surface = mix(bg, '#ffffff', .085), raised = mix(mix(bg, design.accent, .16), '#ffffff', .07);
-    const readable = c => until(c, '#ffffff', x => contrast(x, surface) >= 4.5 && contrast(x, raised) >= 4.5);
-    const accent = readable(design.accent), accent2 = readable(design.accent2);
-    return {'--bg1': bg, '--bg2': mix(bg, design.accent, .2), '--glass': surface, '--glass2': raised, '--line': mix(bg, '#ffffff', .2),
-      '--ink': '#f7f7f9', '--mut': until(mix(bg, '#ffffff', .68), '#ffffff', c => contrast(c, surface) >= 5.5 && contrast(c, raised) >= 5.5), '--c1': accent, '--c2': accent2,
-      '--c4': mix(accent, accent2, .5), '--on1': contrast('#0a0a0c', accent) > contrast('#ffffff', accent) ? '#0a0a0c' : '#ffffff'};
+    const light = tone(design) === 'light', far = light ? '#000000' : '#ffffff';
+    const bg = light ? until(design.background, '#ffffff', c => luminance(c) >= LIGHTEST) : until(design.background, '#000000', c => luminance(c) <= DARKEST);
+    const surface = light ? mix(bg, '#ffffff', .72) : mix(bg, '#ffffff', .085);
+    const raised = light ? mix(mix(bg, design.accent, .1), '#000000', .03) : mix(mix(bg, design.accent, .16), '#ffffff', .07);
+    const text = (c, least = 4.5) => until(c, far, x => [bg, surface, raised].every(on => contrast(x, on) >= least));
+    const on = c => contrast('#0a0a0c', c) > contrast('#ffffff', c) ? '#0a0a0c' : '#ffffff';
+    const accent = text(design.accent), accent2 = text(design.accent2), middle = text(mix(accent, accent2, .5)), warn = text('#ff9f0a');
+    const shape = c => light ? until(c, far, x => contrast(x, bg) >= 1.5) : c;
+    const tint = light ? shape(design.accent) : accent, tint2 = light ? shape(design.accent2) : accent2;
+    return {'--bg1': bg, '--bg2': mix(bg, design.accent, .2), '--glass': surface, '--glass2': raised, '--line': mix(bg, far, light ? .14 : .2),
+      '--ink': light ? '#131318' : '#f7f7f9', '--mut': text(mix(bg, far, light ? .6 : .68), 5.5), '--c1': accent, '--c2': accent2, '--c3': warn, '--c4': middle,
+      '--t1': tint, '--t2': tint2, '--t4': mix(tint, tint2, .5), '--on1': on(accent), '--on2': on(accent2), '--on3': on(warn),
+      '--gold': text('#ffdc75'), '--silver': text('#d1dce8'), '--bronze': text('#f1af82'), '--hot': text('#ff6961'), '--ok': text('#30d158')};
   }
 
   const FONTS = {
@@ -39,7 +50,10 @@
     grotesk: ['"EM Grotesk", system-ui, sans-serif', 700, '-.035em', 1],
     serif: ['"EM Serif", Georgia, serif', 400, '-.012em', 1.06],
     condensed: ['"EM Condensed", "Arial Narrow", system-ui, sans-serif', 700, '-.005em', 1.24],
-    rounded: ['"EM Rounded", ui-rounded, system-ui, sans-serif', 600, '-.012em', 1.02]
+    rounded: ['"EM Rounded", ui-rounded, system-ui, sans-serif', 600, '-.012em', 1.02],
+    slab: ['"EM Slab", Rockwell, Georgia, serif', 750, '-.03em', .96],
+    mono: ['"EM Mono", ui-monospace, Menlo, monospace', 700, '-.055em', .84],
+    wide: ['"EM Wide", system-ui, sans-serif', 700, '-.045em', .76]
   };
   const RADIUS = {soft: 22, round: 44, square: 3};
   const LOGO = {small: .72, medium: 1, large: 1.4};
@@ -104,16 +118,45 @@
     if (layout === 'countdown' && !item?.min) layout = 'hero';
     return {icon, layout};
   }
-  const TONES = '--a:var(--c1);--b:var(--c2);--i:var(--ink);--d:var(--bg1)';
+  function seeded(seed) { return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
+  let drawn = 0; // makes ids unique when several drawings share a page
+  const TONES = '--a:var(--t1);--b:var(--t2);--i:var(--ink);--d:var(--bg1)';
   const mark = name => '<svg class="lt-mark" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + (MARK[name] || MARK.star) + '"/></svg>';
+  const drawing = (body, kind) => '<span class="lt-art lt-art-' + kind + '" style="' + TONES + '"><svg aria-hidden="true" focusable="false" viewBox="0 0 400 400">' + body + '</svg></span>';
+  // The same drawings as line art: shapes keep their place and hide what is behind them.
+  const outline = name => '<g stroke-width="6" stroke-linejoin="round">' + (ART[name] || ART.star).replace(/<\w+ [^>]*fill="#000" opacity="\.2"\/>/g, '')
+    .replace(/stroke="var\(--d\)"/g, 'stroke="var(--i)"').replace(/ stroke-width="\d+"/g, ' stroke-width="6"').replace(/ opacity="[.\d]+"/g, '')
+    .replace(/fill="var\(--([abid])\)"/g, (_, c) => 'fill="var(--d)" stroke="var(--' + (c === 'd' ? 'i' : c) + ')"') + '</g>';
+  // Building-block pattern, different for each subject, with its mark in the large block.
+  function pattern(name) {
+    const next = seeded([...name].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7) % 99991 + 1), pick = n => Math.floor(next() * n);
+    for (let i = 0; i < 4; i++) next();
+    const bx = pick(3), by = pick(3), tones = ['--a', '--b', '--i', '--b', '--a'];
+    let out = '';
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      if (x >= bx && x < bx + 2 && y >= by && y < by + 2) continue;
+      const fill = 'fill="var(' + tones[pick(5)] + ')"', shape = pick(7);
+      out += '<g transform="translate(' + (x * 100 + 50) + ' ' + (y * 100 + 50) + ') rotate(' + pick(4) * 90 + ')" ' + fill + '>' +
+        ['<path d="M-50-50a100 100 0 0 1 100 100h-100z"/>', '<path d="M-50-50h100a50 50 0 0 1-100 0z"/><path d="M-50 0h100a50 50 0 0 1-100 0z"/>', '<circle r="50"/>', '<path d="M-50-50L50 50H-50z"/>',
+          '<path d="M-50-50h100v100h-100z"/><circle r="26" fill="var(--d)"/>', '<path d="M-50-50h20v100h-20zM-10-50h20v100h-20zM30-50h20v100h-20z"/>', '<circle cx="-25" cy="-25" r="13"/><circle cx="25" cy="-25" r="13"/><circle cx="-25" cy="25" r="13"/><circle cx="25" cy="25" r="13"/>'][shape] + '</g>';
+    }
+    return out + '<rect x="' + bx * 100 + '" y="' + by * 100 + '" width="200" height="200" fill="var(--a)"/><svg x="' + (bx * 100 + 38) + '" y="' + (by * 100 + 38) + '" width="124" height="124" viewBox="0 0 24 24" fill="none" stroke="var(--d)" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round"><path d="' + (MARK[name] || MARK.star) + '"/></svg>';
+  }
   function art(name, style = 'illustrated') {
     if (style === 'none') return '';
     if (style === 'icons') return '<span class="lt-art lt-art-mark">' + mark(name) + '</span>';
+    if (style === 'outline') return drawing(outline(name), 'outline');
+    if (style === 'geometric') return drawing(pattern(name), 'geometric');
+    if (style === 'sticker') {
+      const id = 'lt-sticker-' + ++drawn;
+      return drawing('<defs><filter id="' + id + '" x="-10%" y="-10%" width="120%" height="125%"><feMorphology in="SourceAlpha" operator="dilate" radius="11"/><feGaussianBlur stdDeviation="1.200"/><feComponentTransfer result="edge"><feFuncA type="linear" slope="6" intercept="-2.500"/></feComponentTransfer>' +
+        '<feFlood flood-color="#fff"/><feComposite in2="edge" operator="in" result="paper"/><feDropShadow in="paper" dx="0" dy="7" stdDeviation="6" flood-color="#000" flood-opacity=".32" result="cut"/><feMerge><feMergeNode in="cut"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+        '<g filter="url(#' + id + ')" transform="rotate(-7 200 200) translate(16 16) scale(.92)" style="--i:#1d1d24;--d:#fff">' + (ART[name] || ART.star).replace(/ class="lt-[a-z]+"/g, '') + '</g>', 'sticker');
+    }
     return '<span class="lt-art" style="' + TONES + '"><svg aria-hidden="true" focusable="false" viewBox="0 0 400 400"><circle cx="200" cy="200" r="196" fill="var(--a)" opacity=".13"/><g class="lt-lift">' + (ART[name] || ART.star) + '</g></svg></span>';
   }
 
   // ── backdrops ── plain gradients and vectors, so venue laptops stay cool.
-  function seeded(seed) { return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
   const svg = (box, body, extra = '') => '<svg aria-hidden="true" focusable="false" viewBox="' + box + '" preserveAspectRatio="xMidYMid slice"' + extra + '>' + body + '</svg>';
   const BACKDROP = {
     plain: () => '',
@@ -121,21 +164,57 @@
     spotlight: () => '<i class="lt-beam"></i><i class="lt-floor"></i>',
     waves: () => svg('0 0 1600 900', Array.from({length: 9}, (_, n) => {
       const y = 470 + n * 52, h = 90 - n * 5;
-      return '<path d="M-200 ' + y + 'C200 ' + (y - h) + ' 420 ' + (y + h) + ' 800 ' + y + 'S1400 ' + (y - h) + ' 1800 ' + y + 'V1000H-200z" fill="var(' + (n % 2 ? '--c2' : '--c1') + ')" opacity="' + (.035 + n * .004) + '"/>';
+      return '<path d="M-200 ' + y + 'C200 ' + (y - h) + ' 420 ' + (y + h) + ' 800 ' + y + 'S1400 ' + (y - h) + ' 1800 ' + y + 'V1000H-200z" fill="var(' + (n % 2 ? '--t2' : '--t1') + ')" opacity="' + (.035 + n * .004) + '"/>';
     }).join(''), ' class="lt-drift"'),
-    grid: () => '<i class="lt-horizon"></i>' + svg('0 0 1600 900', '<g stroke="var(--c1)" stroke-width="2" opacity=".34">' +
+    grid: () => '<i class="lt-horizon"></i>' + svg('0 0 1600 900', '<g stroke="var(--t1)" stroke-width="2" opacity=".34">' +
       Array.from({length: 25}, (_, n) => '<path d="M' + (800 + (n - 12) * 34) + ' 600L' + (800 + (n - 12) * 260) + ' 900"/>').join('') +
       Array.from({length: 8}, (_, n) => '<path d="M0 ' + (600 + 300 * (n / 8) ** 2) + 'H1600"/>').join('') + '</g>'),
-    rings: () => svg('0 0 1600 900', '<g fill="none" stroke="var(--c1)">' + Array.from({length: 11}, (_, n) =>
+    rings: () => svg('0 0 1600 900', '<g fill="none" stroke="var(--t1)">' + Array.from({length: 11}, (_, n) =>
       '<circle cx="1600" cy="900" r="' + (120 + n * 92) + '" stroke-width="' + (n % 3 ? 1.5 : 4) + '" opacity="' + (.3 - n * .022).toFixed(3) + '"/>').join('') +
-      '</g><g fill="none" stroke="var(--c2)">' + Array.from({length: 5}, (_, n) => '<circle cx="60" cy="0" r="' + (90 + n * 70) + '" stroke-width="1.500" opacity=".16"/>').join('') + '</g>'),
+      '</g><g fill="none" stroke="var(--t2)">' + Array.from({length: 5}, (_, n) => '<circle cx="60" cy="0" r="' + (90 + n * 70) + '" stroke-width="1.500" opacity=".16"/>').join('') + '</g>'),
     confetti: () => {
-      const next = seeded(4242), colour = ['--c1', '--c2', '--ink', '--c4'];
+      const next = seeded(4242), colour = ['--t1', '--t2', '--ink', '--t4'];
       return svg('0 0 1600 900', Array.from({length: 74}, (_, n) => {
         // Kept to the edges, where nothing has to be read.
         const edge = next(), x = edge < .56 ? next() * 1600 : (edge < .78 ? next() * 44 : 1556 + next() * 44), y = edge < .56 ? (edge < .28 ? next() * 30 : 874 + next() * 26) : next() * 900;
         const at = 'transform="translate(' + x.toFixed(0) + ' ' + y.toFixed(0) + ') rotate(' + (next() * 180).toFixed(0) + ')" fill="var(' + colour[n % 4] + ')" opacity="' + (.4 + next() * .5).toFixed(2) + '"';
         return n % 3 === 0 ? '<circle r="' + (6 + next() * 9).toFixed(0) + '" ' + at + '/>' : n % 3 === 1 ? '<rect x="-14" y="-5" width="28" height="10" rx="3" ' + at + '/>' : '<path d="M0-13L12 9H-12z" ' + at + '/>';
+      }).join(''));
+    },
+    dots: () => {
+      const id = 'lt-dots-' + ++drawn;
+      return svg('0 0 1600 900', '<defs><pattern id="' + id + '" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="20" cy="20" r="2.600" fill="var(--t1)"/></pattern>' +
+      '<radialGradient id="' + id + '-fade" cx="1" cy="0" r="1.100"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></radialGradient><mask id="' + id + '-mask"><path fill="url(#' + id + '-fade)" d="M0 0h1600v900H0z"/></mask></defs>' +
+      '<path fill="url(#' + id + ')" mask="url(#' + id + '-mask)" d="M0 0h1600v900H0z"/>');
+    },
+    // Flat shapes that run off the edges, clear of the clock, titles and footer.
+    shapes: () => svg('0 0 1600 900', '<circle cx="1672" cy="440" r="122" fill="var(--t1)"/><path d="M1190 0h230a115 44 0 0 1-230 0z" fill="var(--t2)"/><circle cx="1090" cy="-8" r="46" fill="var(--t1)"/>' +
+      '<path d="M1330 900a74 74 0 0 1 148 0z" fill="var(--t2)"/><path d="M1240 900l42-64 42 64z" fill="var(--t1)"/><path d="M-10 610l56 36v72l-56 36z" fill="var(--t1)"/><circle cx="0" cy="250" r="42" fill="var(--t2)"/>' +
+      '<g fill="none" stroke="var(--t1)" stroke-width="12" stroke-linecap="round"><path d="M640 16q22-26 44 0t44 0 44 0 44 0"/></g>' +
+      '<g fill="var(--ink)" opacity=".8">' + Array.from({length: 12}, (_, n) => '<circle cx="' + (1030 + n % 6 * 24) + '" cy="' + (850 + Math.floor(n / 6) * 22) + '" r="5"/>').join('') + '</g>'),
+    petals: () => {
+      const flower = (x, y, size, colour, fade) => '<g transform="translate(' + x + ' ' + y + ') scale(' + size + ')" fill="var(' + colour + ')" opacity="' + fade + '">' +
+        Array.from({length: 6}, (_, n) => '<path d="M0 0C-46-40-40-120 0-140C40-120 46-40 0 0z" transform="rotate(' + n * 60 + ')"/>').join('') + '<circle r="20" fill="var(--bg1)"/></g>';
+      return svg('0 0 1600 900', flower(1080, -40, 1.5, '--t1', .34) + flower(830, -30, .75, '--t2', .3) + flower(1300, 950, 1.05, '--t2', .3) + flower(1080, 930, .6, '--t1', .34) +
+        flower(1650, 460, .75, '--t1', .3) + flower(-30, 300, .6, '--t2', .3));
+    },
+    hills: () => svg('0 0 1600 900', '<circle cx="1010" cy="84" r="88" fill="var(--t2)" opacity=".42"/><path d="M0 700C260 560 470 590 760 690S1290 780 1600 610V900H0z" fill="var(--t1)" opacity=".11"/>' +
+      '<path d="M0 800C330 690 560 830 860 780S1370 690 1600 770V900H0z" fill="var(--t1)" opacity=".15"/><path d="M0 880C400 810 900 900 1600 830V900H0z" fill="var(--t2)" opacity=".2"/>'),
+    // Double rule with cut corners, like a printed invitation.
+    frame: () => svg('0 0 1600 900', '<g fill="none" stroke="var(--t1)"><path stroke-width="3" d="M58 20H1542A38 38 0 0 0 1580 58V842A38 38 0 0 0 1542 880H58A38 38 0 0 0 20 842V58A38 38 0 0 0 58 20z"/>' +
+      '<path opacity=".5" d="M74 32H1526A44 44 0 0 0 1568 74V826A44 44 0 0 0 1526 868H74A44 44 0 0 0 32 826V74A44 44 0 0 0 74 32z"/></g>'),
+    stripes: () => svg('0 0 1600 900', '<g opacity=".9"><path fill="var(--t2)" d="M0 0h40L0 40z"/><path fill="var(--t1)" d="M60 0h50L0 110V60z"/><path fill="var(--t1)" d="M1600 762v60l-78 78h-60z"/><path fill="var(--t2)" d="M1600 844v56h-56z"/></g>' +
+      '<g stroke="var(--t1)" stroke-width="70" opacity=".05">' + Array.from({length: 9}, (_, n) => '<path d="M' + (n * 210 - 100) + ' -100L' + (n * 210 + 1000) + ' 1000"/>').join('') + '</g>'),
+    rays: () => svg('0 0 1600 900', '<g fill="var(--t1)" opacity=".1">' + Array.from({length: 18}, (_, n) => {
+      const at = a => (1240 + Math.cos(a) * 2000).toFixed(0) + ' ' + (470 + Math.sin(a) * 2000).toFixed(0), a = n * Math.PI / 9;
+      return '<path d="M1240 470L' + at(a) + 'L' + at(a + Math.PI / 18) + 'z"/>';
+    }).join('') + '</g>'),
+    stars: () => {
+      const next = seeded(977);
+      return '<i class="lt-glow a"></i>' + svg('0 0 1600 900', Array.from({length: 130}, (_, n) => {
+        const x = (next() * 1600).toFixed(0), y = (next() * 900).toFixed(0), big = n % 13 === 0;
+        return big ? '<path d="M0-13L2.500-2.500 13 0 2.500 2.500 0 13-2.500 2.500-13 0-2.500-2.500z" transform="translate(' + x + ' ' + y + ')" fill="var(--t2)" opacity=".55"/>' :
+          '<circle cx="' + x + '" cy="' + y + '" r="' + (.8 + next() * 1.6).toFixed(1) + '" fill="var(--ink)" opacity="' + (.15 + next() * .4).toFixed(2) + '"/>';
       }).join(''));
     }
   };
@@ -146,20 +225,50 @@
       '--round': (RADIUS[design.corners] ?? 22) + 'px', '--logo-scale': LOGO[design.logo_size] || 1};
   }
 
+  // A logo made for dark pages can vanish on a light design. Measure it once, and
+  // give it a dark plate when much of it would not stand out.
+  let logoSeen = '';
+  async function fitLogo(logo, background) {
+    const key = (logo?.url || '') + background, root = document.documentElement;
+    if (key === logoSeen) return;
+    logoSeen = key;
+    delete root.dataset.logoPlate;
+    if (!logo || luminance(background) < .3) return;
+    const image = new Image();
+    image.src = logo.url;
+    try {
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 80;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0, 80, 80);
+      const pixels = context.getImageData(0, 0, 80, 80).data;
+      let seen = 0, faint = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i + 3] < 128) continue;
+        seen++;
+        if (contrast(format([pixels[i], pixels[i + 1], pixels[i + 2]]), background) < 1.7) faint++;
+      }
+      if (key === logoSeen && faint > seen * .2) root.dataset.logoPlate = 'dark';
+    } catch { /* the logo is shown as it is */ }
+  }
+
   let applied = '';
-  function apply(design, {backdrop, reduced = false} = {}) {
+  function apply(design, {backdrop, reduced = false, logo = null} = {}) {
     design = {...FALLBACK, ...design};
+    fitLogo(logo, palette(design)['--bg1']);
     const key = JSON.stringify([design, reduced]);
     if (key === applied) return design;
     applied = key;
     const root = document.documentElement;
     for (const [name, value] of Object.entries(vars(design))) root.style.setProperty(name, value);
+    root.dataset.tone = tone(design);
     root.dataset.graphics = design.graphics;
     root.dataset.motion = design.motion && !reduced ? 'on' : 'off';
     if (backdrop) { backdrop.dataset.backdrop = design.backdrop; backdrop.innerHTML = (BACKDROP[design.backdrop] || BACKDROP.plain)(); }
     return design;
   }
 
-  shared.liveTheme = {apply, vars, palette, art, mark, guess, section, contrast, luminance, fallback: FALLBACK, icons: Object.keys(ART),
+  shared.liveTheme = {apply, vars, palette, tone, art, mark, guess, section, contrast, luminance, fallback: FALLBACK, icons: Object.keys(ART),
     backdrop: name => (BACKDROP[name] || BACKDROP.plain)()};
 })();

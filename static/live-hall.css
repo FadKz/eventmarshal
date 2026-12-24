@@ -21,7 +21,7 @@ body.hall-enabled #connection[data-rendered="true"] { display:none; }
 .hall-eyebrow,.hall-label { font-weight:700; color:var(--c2); letter-spacing:0; font-size:30px; }
 .hall-eyebrow { display:flex; justify-content:space-between; gap:18px; min-height:32px; margin-bottom:25px; }
 .hall-eyebrow span { color:var(--c3); }
-.hall-announcement { display:flex; align-items:center; gap:22px; color:#170c00; background:var(--c3); border-radius:var(--round); font-size:38px; font-weight:650;
+.hall-announcement { display:flex; align-items:center; gap:22px; color:var(--on3); background:var(--c3); border-radius:var(--round); font-size:38px; font-weight:650;
   padding:16px 30px; margin-bottom:24px; overflow-wrap:anywhere; max-height:150px; overflow:auto; }
 .hall-content { flex:1; display:grid; min-height:0; overflow:auto; align-items:center; }
 .hall-grid { display:grid; grid-template-columns:minmax(0,1.27fr) minmax(0,1fr); gap:40px; align-items:center; }
@@ -108,7 +108,7 @@ body.hall-enabled #connection[data-rendered="true"] { display:none; }
 .hall .hall-lead { font-size:46px; line-height:1.25; color:var(--mut); max-width:24em; text-wrap:pretty; }
 .hall .hall-steps-list { padding:0; list-style:none; display:grid; gap:22px; font-size:42px; line-height:1.2; }
 .hall-steps-list li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:24px; align-items:start; padding:0; }
-.hall-steps-list b { width:52px; height:52px; display:grid; place-items:center; border-radius:min(var(--round),26px); font-size:29px; color:var(--on1); background:var(--c2); }
+.hall-steps-list b { width:52px; height:52px; display:grid; place-items:center; border-radius:min(var(--round),26px); font-size:29px; color:var(--on2); background:var(--c2); }
 .hall-ring { position:relative; width:100%; max-width:600px; margin-inline:auto; aspect-ratio:1; }
 .hall-ring svg { width:100%; height:100%; transform:rotate(-90deg); }
 .hall-ring circle { fill:none; stroke-width:22; }
@@ -133,14 +133,14 @@ body.hall-enabled #connection[data-rendered="true"] { display:none; }
 .hall-quiz-fullscreen .hall-quiz{max-width:1750px}
 .hall-quiz-title,.hall-quiz-option{display:flex;align-items:center;justify-content:space-between;gap:22px}
 .hall-quiz h2{font-size:54px;line-height:1.08;margin:8px 0 15px}
-.hall-quiz-title strong{font-size:38px;color:#2997ff;white-space:nowrap}
+.hall-quiz-title strong{font-size:38px;color:var(--c1);white-space:nowrap}
 .hall-quiz :is(ol,ul){list-style:none;margin:14px 0;padding:0;display:grid;gap:12px}
-.hall-quiz li{border:1px solid #48484a;border-radius:18px;padding:13px 20px;background:#2c2c2e}
-.hall-quiz li[data-correct=true]{border-color:#0a84ff;background:#0071e32e}
+.hall-quiz li{border:1px solid var(--line);border-radius:18px;padding:13px 20px;background:var(--glass2)}
+.hall-quiz li[data-correct=true]{border-color:var(--c1);background:color-mix(in srgb,var(--c1) 14%,var(--glass))}
 .hall-quiz-option{justify-content:flex-start;font-size:35px;line-height:1.2}
-.hall-quiz-option b{color:#2997ff}.hall-quiz-option span{flex:1}.hall-quiz-option strong{white-space:nowrap}
-.hall-quiz progress{width:100%;height:12px;accent-color:#2997ff}
-.hall-quiz p{font-size:28px;margin:10px 0}.hall-quiz .hall-quiz-prize{color:#ff9f0a;font-weight:700}
+.hall-quiz-option b{color:var(--c1)}.hall-quiz-option span{flex:1}.hall-quiz-option strong{white-space:nowrap}
+.hall-quiz progress{width:100%;height:12px;accent-color:var(--c1)}
+.hall-quiz p{font-size:28px;margin:10px 0}.hall-quiz .hall-quiz-prize{color:var(--c3);font-weight:700}
 
 .hall-has-quiz-board .hall-content { grid-template-columns:minmax(0,2.15fr) minmax(0,1fr); gap:34px; align-items:center; }
 .hall-programme { min-width:0; overflow-wrap:anywhere; }
@@ -164,4 +164,80 @@ body.hall-enabled #connection[data-rendered="true"] { display:none; }
 .hall-quiz-results { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-items:center; gap:34px; }
 .hall-quiz-results .hall-quiz-title h2 { font-size:clamp(56px,5vw,82px); }
 
-.hall-correct { color:#2997ff; font-size:.64em; font-weight:700; }
+.hall-correct { color:var(--c1); font-size:.64em; font-weight:700; }
+
+/* ── arrangements ── the same section, put together differently (see Section in player.jsx) */
+.hall > :not(.hall-backing) { position:relative; z-index:1; }
+.hall-backing { position:absolute; z-index:0; }
+.hall-figures { display:grid; justify-items:center; gap:22px; }
+.hall-figures strong { font-family:var(--font-head); font-weight:var(--head-weight); letter-spacing:var(--head-track); font-size:calc(250px * var(--head-scale)); line-height:.95; font-variant-numeric:tabular-nums; color:var(--c1); }
+.hall-figures strong[data-over] { color:var(--c3); }
+.hall-figures i { width:100%; height:16px; border-radius:min(var(--round),8px); background:linear-gradient(var(--c1),var(--c1)) 0 0/calc(var(--left) * 100%) 100% no-repeat var(--line); }
+.hall-figures span { font-size:36px; color:var(--mut); }
+.hall-following { margin:0; padding:0; list-style:none; display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:22px; text-align:start; }
+.hall-following li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:20px; align-items:center; padding:20px 24px; background:var(--glass); border:2px solid var(--line); border-radius:calc(var(--round) * .8); }
+.hall-following .hall-mark { font-size:50px; color:var(--c1); }
+.hall-following time { display:block; font-size:26px; font-weight:700; color:var(--c2); font-variant-numeric:tabular-nums; }
+.hall-following strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:33px; line-height:1.15; font-weight:600; }
+
+.hall-centered { display:grid; justify-items:center; text-align:center; }
+.hall-centered h2 { margin-bottom:30px; max-width:15em; }
+.hall-centered .hall-art { width:330px; margin:0 auto 26px; }
+.hall-centered .hall-lead { margin-inline:auto; }
+.hall-centered .hall-steps-list { grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:44px; font-size:36px; margin:12px auto 0; max-width:1560px; }
+.hall-centered .hall-steps-list li { grid-template-columns:minmax(0,1fr); justify-items:center; gap:16px; }
+.hall-centered .hall-following { width:100%; margin-top:52px; }
+.hall-centered .hall-figures { width:min(100%,980px); margin-top:14px; }
+.hall-as-centered .hall-next { justify-content:center; }
+
+.hall-as-poster .hall-content { align-items:end; }
+.hall-poster-text { max-width:1080px; padding-bottom:14px; }
+.hall-poster-text h2 { line-height:.92; margin-bottom:38px; }
+.hall-poster { inset-block-start:176px; inset-inline-end:-96px; width:900px; }
+.hall-poster .hall-art { max-width:none; }
+.hall-poster .hall-art .lt-art-mark { width:92%; }
+.hall-poster .hall-art .lt-art-mark svg { stroke-width:.8; }
+.hall-poster[data-kind="figures"] { inset-block-start:220px; inset-inline-end:84px; width:auto; }
+.hall-poster .hall-figures { justify-items:end; }
+.hall-poster .hall-figures strong { font-size:calc(400px * var(--head-scale)); }
+.hall-as-poster .hall-footer { max-width:1040px; }
+
+/* The panel recolours what is inside it: one accent, and shades of the colour that reads on it. */
+.hall-panel { --p:var(--on1); --q:var(--c1); inset-block:0; inset-inline-end:0; width:700px; display:grid; align-content:center; padding:130px 56px 70px; background:var(--c1); }
+.hall-panel > * { --t1:var(--p); --t2:color-mix(in srgb,var(--p) 62%,var(--q)); --bg1:var(--q); --mut:var(--p); }
+.hall-panel .hall-art { --ink:color-mix(in srgb,var(--p) 32%,var(--q)); max-width:none; }
+.hall-panel .lt-art-mark { color:var(--p); }
+.hall-panel .hall-card { --ink:var(--p); color:var(--p); background:none; border:0; padding:0; }
+.hall-panel .hall-agenda :is(time,.hall-mark) { color:var(--p); }
+.hall-panel .hall-agenda li { padding:22px 20px; }
+.hall-panel .hall-agenda li[aria-current] { background:var(--p); color:var(--q); }
+.hall-panel .hall-agenda li[aria-current] :is(time,.hall-mark,span) { color:var(--q); }
+.hall-panel .hall-figures strong { font-size:calc(224px * var(--head-scale)); }
+.hall-panel .hall-figures :is(strong,strong[data-over],span) { color:var(--p); }
+.hall-panel .hall-figures i { background:linear-gradient(var(--p),var(--p)) 0 0/calc(var(--left) * 100%) 100% no-repeat color-mix(in srgb,var(--p) 28%,var(--q)); }
+.hall-as-panel .hall-header time { color:var(--on1); }
+.hall-as-panel :is(.hall-content,.hall-footer,.hall-announcement,.hall-eyebrow) { max-width:1080px; }
+
+.hall-tiles { display:grid; grid-template-columns:minmax(0,1.42fr) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:24px; min-height:700px; }
+.hall-tile { border-radius:var(--round); padding:44px 48px; min-width:0; }
+.hall-tile-main { grid-row:1/-1; display:grid; align-content:space-between; gap:24px; background:var(--glass); border:2px solid var(--line); }
+.hall-tile-main > .hall-mark { width:104px; height:104px; align-items:center; justify-content:center; font-size:54px; color:var(--on1); background:var(--c1); border-radius:var(--round); }
+.hall-tile-main h2 { margin-bottom:32px; }
+.hall-tile-main :is(.hall-lead,.hall-steps-list) { font-size:39px; }
+.hall-tile-feature { display:grid; place-items:center; background:color-mix(in srgb,var(--t1) 24%,var(--bg1)); overflow:hidden; }
+.hall-tile-feature > * { width:100%; }
+.hall-tile-feature .hall-art { width:400px; margin:0 auto; }
+.hall-tile-feature .hall-figures strong { font-size:calc(200px * var(--head-scale)); color:var(--ink); }
+.hall-tile-feature .hall-figures span { color:var(--ink); }
+.hall-tile-feature .hall-card { background:none; border:0; padding:0; }
+.hall-tiles .hall-following { grid-auto-rows:1fr; }
+.hall-tiles .hall-following li { align-content:start; grid-template-columns:minmax(0,1fr); gap:8px; padding:18px 22px; min-height:178px; }
+.hall-as-tiles .hall-eyebrow:empty { display:none; }
+.hall-tile-feature:last-child { grid-row:1/-1; }
+.hall-tile-feature:last-child .hall-art { width:540px; }
+.hall-panel .hall-art:has(.lt-art-outline) { --ink:var(--p); }
+.hall-dense :is(.hall-tile-main,div) > .hall-mark:first-child { display:none; }
+.hall-dense h2 { margin-bottom:28px; }
+.hall-dense .hall-steps-list { font-size:34px; gap:16px; }
+.hall-dense .hall-steps-list b { width:44px; height:44px; font-size:25px; }
+.hall-dense .hall-steps-list li { gap:18px; }

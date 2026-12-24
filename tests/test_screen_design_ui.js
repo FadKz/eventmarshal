@@ -5,7 +5,7 @@ const path = require('node:path');
 const {JSDOM} = require('jsdom');
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, 'static', file), 'utf8');
-const look = {background: '#05070d', accent: '#3d9bff', accent2: '#34d6a4', backdrop: 'aurora', font: 'system', corners: 'soft', graphics: 'illustrated'};
+const look = {background: '#05070d', accent: '#3d9bff', accent2: '#34d6a4', backdrop: 'aurora', font: 'system', corners: 'soft', graphics: 'illustrated', arrangement: 'split'};
 const midnight = {template: 'midnight', ...look, motion: true, logo_size: 'medium', show: {clock: true, progress: true, next: true}, sections: {}};
 const agenda = [{id: 'a'.repeat(32), time: '09:00', title: 'Welcome', scene: 'info'}, {id: 'b'.repeat(32), time: '10:00', title: '<b>Coffee</b> break', scene: 'info'}];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -18,8 +18,8 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   const posts = [];
   let conflict = false;
   let state = {revision: 3, event: 'Example', published: midnight, draft: null, draft_note: '', can_restore: false, logo: null, ai: false, agenda,
-    templates: [{id: 'midnight', label: 'Midnight', description: '', ...look}, {id: 'gala', label: 'Gala', description: '', ...look, accent: '#e9bf6b', font: 'serif'}],
-    options: {backdrop: ['plain', 'aurora'], font: ['system', 'serif'], corners: ['soft'], graphics: ['illustrated'], logo_size: ['medium'], layout: ['auto', 'hero'], icon: ['auto', 'coffee', 'music']}};
+    templates: [{id: 'midnight', label: 'Midnight', description: '', ...look}, {id: 'gala', label: 'Gala', description: '', ...look, accent: '#e9bf6b', font: 'serif'}, {id: 'ivory', label: 'Ivory', description: '', ...look, background: '#faf6ec', arrangement: 'centered'}],
+    options: {arrangement: ['split', 'centered'], backdrop: ['plain', 'aurora'], font: ['system', 'serif'], corners: ['soft'], graphics: ['illustrated'], logo_size: ['medium'], layout: ['auto', 'hero'], icon: ['auto', 'coffee', 'music']}};
   const options = {url: () => 'https://example.test/live', get: async () => structuredClone(state), post: async (url, body) => {
     posts.push(structuredClone({url, body}));
     if (conflict) throw Object.assign(new Error('changed'), {status: 409});
@@ -32,6 +32,13 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   assert(!$('#design-strip b'), 'agenda titles are text, not markup');
   assert.match($('#design-ai-status').textContent, /AI is not connected/);
   assert(new URL($('#design-frame').src).searchParams.get('studio') === '1');
+
+  assert.deepEqual([...document.querySelectorAll('.design-templates')].map(group => [...group.querySelectorAll('[data-template]')].map(card => card.dataset.template)),
+    [['ivory'], ['midnight', 'gala']], 'light and dark templates are grouped');
+  $('#design-prompt').value = 'A light, formal awards dinner';
+  $('#design-ask').click();
+  await wait(20);
+  assert.match($('#design-note').textContent, /Started from Ivory/, 'asking for a light look picks a light template');
 
   $('#design-prompt').value = 'Formal awards dinner in teal';
   $('#design-ask').click();

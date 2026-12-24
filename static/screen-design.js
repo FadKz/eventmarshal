@@ -5,10 +5,11 @@
   'use strict';
   const esc = value => EM.esc(value == null ? '' : value);
   const LABELS = {
-    backdrop: {plain: 'Plain', aurora: 'Glow', spotlight: 'Spotlight', waves: 'Waves', grid: 'Neon grid', rings: 'Rings', confetti: 'Confetti'},
-    font: {system: 'Clean', grotesk: 'Bold', serif: 'Elegant', condensed: 'Scoreboard', rounded: 'Friendly'},
+    backdrop: {plain: 'Plain', aurora: 'Glow', spotlight: 'Spotlight', waves: 'Waves', grid: 'Neon grid', rings: 'Rings', confetti: 'Confetti', dots: 'Dots', shapes: 'Shapes', petals: 'Flowers', hills: 'Hills', frame: 'Frame', stripes: 'Stripes', rays: 'Rays', stars: 'Stars'},
+    font: {system: 'Clean', grotesk: 'Bold', serif: 'Elegant', condensed: 'Scoreboard', rounded: 'Friendly', slab: 'Bookish', mono: 'Code', wide: 'Wide'},
     corners: {soft: 'Soft', round: 'Round', square: 'Square'},
-    graphics: {illustrated: 'Illustrations', icons: 'Line icons', none: 'None'},
+    graphics: {illustrated: 'Illustrations', sticker: 'Stickers', outline: 'Line drawings', geometric: 'Patterns', icons: 'Line icons', none: 'None'},
+    arrangement: {split: 'Side by side', centered: 'Centred', poster: 'Poster', panel: 'Colour panel', tiles: 'Tiles'},
     logo_size: {small: 'Small', medium: 'Medium', large: 'Large'},
     layout: {auto: 'Automatic', hero: 'Large title', agenda: 'Steps and agenda', countdown: 'Countdown', programme: 'Whole day'}
   };
@@ -124,13 +125,18 @@
   }
   const COLOURS = {red: '#ff5a52', coral: '#ff7a66', orange: '#ff9838', amber: '#ffb52e', gold: '#e9bf6b', yellow: '#ffd84d', lime: '#b6e34b', green: '#5fd07a', mint: '#7fe8bd', teal: '#2ed3c6',
     turquoise: '#33d6d0', cyan: '#27e0ff', blue: '#4b9dff', navy: '#6f95ff', indigo: '#8ea2ff', purple: '#b07cff', violet: '#a78bff', pink: '#ff7ac0', magenta: '#ff4fd0', white: '#f2f2f4', silver: '#cfd6e0'};
-  const MOODS = [[/quiz|game|arcade|neon|retro|esport|trivia/, 'arcade'], [/gala|award|dinner|elegant|luxur|formal|black.tie|ceremony/, 'gala'],
-    [/family|kids|festival|party|fun|playful|celebrat|colou?rful|bright/, 'festival'], [/garden|nature|green|outdoor|sustainab|organic|charity|wellness/, 'garden'],
+  const MOODS = [[/wedding|reception|invitation/, 'ivory'], [/hackathon|coding|code|terminal|engineer/, 'terminal'], [/film|cinema|fashion|media|noir/, 'noir'], [/space|star|galaxy|cosmic/, 'galaxy'],
+    [/quiz|game|arcade|neon|retro|esport|trivia/, 'arcade'], [/gala|award|dinner|elegant|luxur|formal|black.tie|ceremony/, 'gala'], [/book|literary|culture|museum|paper/, 'paper'],
+    [/flower|floral|blossom|spring|wellness/, 'blossom'], [/beach|summer|ocean|sea\b|coast/, 'coast'], [/school|classroom|seminar|lecture|student/, 'seminar'], [/energy|fire|sport|race/, 'ember'],
+    [/family|kids|festival|party|fun|playful|celebrat|colou?rful|bright/, 'festival'], [/garden|nature|green|outdoor|sustainab|organic|charity/, 'garden'],
     [/keynote|launch|minimal|simple|stage|bold/, 'keynote'], [/summit|conference|tech|developer|corporate|professional|business/, 'summit'], [/workshop|meetup|community|makers?|training|hack/, 'studio']];
+  // The light design closest to each dark one, for when light is asked for.
+  const LIGHT = {midnight: 'daylight', summit: 'daylight', galaxy: 'playground', gala: 'ivory', keynote: 'paper', noir: 'paper', studio: 'coast', arcade: 'citrus', ember: 'citrus', festival: 'playground', garden: 'meadow', terminal: 'seminar'};
   function suggest(prompt, colours) {
     const words = prompt.toLowerCase(), about = words + ' ' + S.data.event.toLowerCase() + ' ' + S.data.agenda.map(item => item.title).join(' ').toLowerCase();
-    const id = (MOODS.find(([mood]) => mood.test(words)) || MOODS.find(([mood]) => mood.test(about)) || [0, 'midnight'])[1];
-    const design = fromTemplate(id), named = words.match(/[a-z]+/g)?.filter(word => COLOURS[word]).map(word => COLOURS[word]) || [];
+    const light = /\b(light|white|daylight|daytime|airy|pastel|cream|ivory)\b/.test(words);
+    const found = (MOODS.find(([mood]) => mood.test(words)) || MOODS.find(([mood]) => mood.test(about)) || [0, 'midnight'])[1], id = light && LIGHT[found] || found;
+    const design = fromTemplate(id), named = words.match(/[a-z]+/g)?.filter(word => COLOURS[word] && !(light && word === 'white')).map(word => COLOURS[word]) || [];
     const [accent, accent2] = named.length ? named : colours;
     if (accent) design.accent = accent;
     if (accent2) design.accent2 = accent2;
@@ -168,10 +174,10 @@
   function swatch(template) {
     const look = EM.liveTheme.vars(template), style = Object.entries(look).map(([k, v]) => k + ':' + String(v).replace(/"/g, "'")).join(';');
     return '<button type="button" class="design-template" data-template="' + template.id + '" aria-pressed="' + (S.design.template === template.id) + '" title="' + esc(template.description) + '">' +
-      '<span class="design-swatch" style="' + style + '" data-backdrop="' + template.backdrop + '"><b>Aa</b><i></i>' + EM.liveTheme.art('keynote', template.graphics) + '</span>' +
+      '<span class="design-swatch" style="' + style + '" data-arrangement="' + template.arrangement + '">' + (template.backdrop === 'aurora' ? '' : EM.liveTheme.backdrop(template.backdrop)) + '<b>Aa</b><i></i>' + EM.liveTheme.art('keynote', template.graphics) + '</span>' +
       '<strong>' + esc(template.label) + '</strong></button>';
   }
-  const picker = (name, value = S.design[name]) => '<label class="field">' + ({backdrop: 'Backdrop', font: 'Title type', corners: 'Corners', graphics: 'Graphics', logo_size: 'Logo size'})[name] +
+  const picker = (name, value = S.design[name]) => '<label class="field">' + ({backdrop: 'Backdrop', font: 'Title type', corners: 'Corners', graphics: 'Graphics', arrangement: 'Arrangement', logo_size: 'Logo size'})[name] +
     '<select data-field="' + name + '">' + S.data.options[name].map(option => '<option value="' + option + '"' + (option === value ? ' selected' : '') + '>' + LABELS[name][option] + '</option>').join('') + '</select></label>';
   const colour = (name, label) => '<label class="design-colour"><input type="color" data-colour="' + name + '" value="' + esc(S.design[name]) + '"><span>' + label + '</span></label>';
   const toggle = (name, label, on) => '<label class="chk"><input type="checkbox" data-toggle="' + name + '"' + (on ? ' checked' : '') + '> ' + label + '</label>';
@@ -184,7 +190,7 @@
     const fixed = {pitch: 'pitch', scores: 'scores', final: 'Final', awards: 'awards', prep: 'preparation'}[item.scene];
     return '<h3>' + esc(item.title) + '</h3>' +
       (fixed ? '<p class="small mut">This section uses the ' + fixed + ' scene, so its layout is set. The graphic appears in agendas and Up next.</p>' :
-        '<label class="field">Layout<select data-section="layout">' + S.data.options.layout.map(option => '<option value="' + option + '"' + (option === chosen.layout ? ' selected' : '') + '>' + LABELS.layout[option] + '</option>').join('') + '</select></label>') +
+        '<label class="field">What it shows<select data-section="layout">' + S.data.options.layout.map(option => '<option value="' + option + '"' + (option === chosen.layout ? ' selected' : '') + '>' + LABELS.layout[option] + '</option>').join('') + '</select></label>') +
       '<div class="design-icons" role="group" aria-label="Section graphic">' + S.data.options.icon.map(icon =>
         '<button type="button" data-icon="' + icon + '" aria-pressed="' + (icon === chosen.icon) + '" title="' + (icon === 'auto' ? 'Automatic' : NAMES[icon] || icon) + '">' +
         (icon === 'auto' ? '<span>Auto</span>' : EM.liveTheme.mark(icon)) + '<span class="design-sr">' + (icon === 'auto' ? 'Automatic, ' + (NAMES[automatic] || automatic) : NAMES[icon] || icon) + '</span></button>').join('') + '</div>';
@@ -203,10 +209,11 @@
       '<button type="button" class="btn" id="design-ask">' + (S.data.ai ? 'Design with AI' : 'Suggest a look') + '</button><p class="small mut" id="design-ai-status" role="status">' +
       (S.data.ai ? 'The AI sees your event name, venue, agenda titles and logo colours. You review the result before the room sees it.' :
         'AI is not connected on this server. Suggestions come from your words, agenda and logo colours.') + '</p></section>' +
-      '<section class="card"><h2>Templates</h2><div class="design-templates">' + S.data.templates.map(swatch).join('') + '</div></section>' +
+      '<section class="card"><h2>Templates</h2>' + ['light', 'dark'].map(group => '<h3>' + (group === 'light' ? 'Light' : 'Dark') + '</h3><div class="design-templates">' +
+        S.data.templates.filter(t => EM.liveTheme.tone(t) === group).map(swatch).join('') + '</div>').join('') + '</section>' +
       '<section class="card"><h2>Style</h2><div class="design-colours">' + colour('accent', 'Main colour') + colour('accent2', 'Second colour') + colour('background', 'Background') + '</div>' +
       (S.data.logo ? '<button type="button" class="btn ghost sm" id="design-match">Match the logo colours</button>' : '') +
-      '<div class="design-fields">' + ['font', 'backdrop', 'graphics', 'corners'].map(name => picker(name)).join('') + (S.data.logo ? picker('logo_size') : '') + '</div>' +
+      '<div class="design-fields">' + ['arrangement', 'graphics', 'backdrop', 'font', 'corners'].map(name => picker(name)).join('') + (S.data.logo ? picker('logo_size') : '') + '</div>' +
       '<div class="design-toggles">' + toggle('motion', 'Gentle motion', S.design.motion) + toggle('clock', 'Clock', S.design.show.clock) + toggle('progress', 'Day progress', S.design.show.progress) + toggle('next', 'Up next', S.design.show.next) + '</div>' +
       (S.data.logo ? '' : '<p class="small mut">Add your event logo in Admin, under Event basics. It replaces the event name at the top left.</p>') + '</section>';
     $('#design-section').innerHTML = sectionPanel();

@@ -39,6 +39,17 @@ class EventDesign(day.EventDayRehearsal):
         # Phones never need the design, only the room screen does.
         self.assertNotIn('design', S.public_state(names=False))
 
+    def test_designs_come_light_and_dark_in_every_arrangement(self):
+        def light(t):
+            return int(t['background'][1:3], 16) > 128
+        templates = event_design.TEMPLATES.values()
+        self.assertGreaterEqual(sum(map(light, templates)), 9)
+        self.assertEqual({t['arrangement'] for t in templates}, set(event_design.ARRANGEMENTS))
+        # A design saved before arrangements existed takes its template's.
+        old = event_design.from_template('gala')
+        del old['arrangement']
+        self.assertEqual(event_design.validate(old)['arrangement'], 'centered')
+
     def test_a_draft_stays_off_the_room_screen_until_published_and_can_be_undone(self):
         state = self.desk()
         item = state['agenda'][1]['id']
