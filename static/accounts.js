@@ -6,7 +6,7 @@ EM.accounts = {
     scoring: 'Run judging clocks, review sheets, manage feedback and publish results.',
     registration: 'Check arrivals, manage teams and help participants sign in.',
     judge: 'Work at an assigned judging station and on assigned Final panels.',
-    participant: 'Open one roster member’s team workspace and released results.',
+    participant: 'Open one person’s own event workspace and any released results.',
     guest: 'View the public programme and audience updates.'
   },
   linkPhrase: 'LINK AND RETIRE SOURCE PASSWORD',
@@ -14,7 +14,12 @@ EM.accounts = {
   get dirty() {return !!document.querySelector('#eventmarshal-account-editor [data-account-dirty="1"]');},
   assignment(grant) {
     if (grant.role === 'judge') return grant.station ? 'Station ' + grant.station : 'Station needed';
-    if (grant.role === 'participant') return grant.pair && grant.member ? 'Team ' + grant.pair + ' · Person ' + grant.member : 'Roster assignment needed';
+    if (grant.role === 'participant') {
+      if (!grant.pair || !grant.member) return 'Roster assignment needed';
+      const name = this.names?.get(grant.pair + ':' + grant.member);
+      if (this.grouped === false) return name || 'Person ' + grant.member + ' of place ' + grant.pair;
+      return (name ? name + ' · ' : 'Person ' + grant.member + ' · ') + 'Team ' + grant.pair;
+    }
     return '';
   },
   grantLabel(grant) {
@@ -43,7 +48,9 @@ EM.accounts = {
     if (!account.credentials.some(credential=>credential.active)) return 'No active password';
     return account.grants.length ? 'Active' : 'Access setup needed';
   },
-  mount(container, {accounts, roles, roster, stations, mode, actorId, save, reload, invite, mail}) {
+  mount(container, {accounts, roles, roster, stations, mode, actorId, save, reload, invite, mail, grouped = true}) {
+    this.grouped = grouped;
+    this.names = new Map((roster || []).flatMap(row=>EM.memberList(row).filter(member=>member.name.trim()).map(member=>[row.pair + ':' + member.id, member.name])));
     const esc = EM.esc;
     const rehearsal = mode === 'rehearsal';
     const dates = new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'});
@@ -76,9 +83,9 @@ EM.accounts = {
     const scopes = {
       judge:{label:'Judging station', options:stations.map(station=>[station, 'Station '+station]), value:assigned.get('judge')?.station},
       participant:{
-        label:'Roster member and team',
+        label:this.grouped === false ? 'Person on the list' : 'Roster member and team',
         options:roster.flatMap(row=>EM.memberList(row).filter(member=>member.name.trim()).map(member=>[
-          row.pair + ':' + member.id, member.name + ' · Team ' + row.pair
+          row.pair + ':' + member.id, member.name + (this.grouped === false ? (row.partner && row.partner !== 'Team ' + row.pair ? ' · ' + row.partner : '') : ' · Team ' + row.pair)
         ])),
         value:assigned.has('participant') ? assigned.get('participant').pair + ':' + assigned.get('participant').member : ''
       }
