@@ -262,7 +262,7 @@ def main():
 
     from unittest.mock import patch
     from test_event_access import request as hosted_request
-    with patch.dict(os.environ, {"EVENTMARSHAL_HOSTED": "1", "EVENTMARSHAL_GATEWAY_ENABLED": "1"}):
+    with patch.dict(os.environ, {"EVENTMARSHAL_HOSTED": "1", "EVENTMARSHAL_GATEWAY_ENABLED": "1", "EVENTMARSHAL_AI_BASE_URL": "https://ai.example.test/v1"}):
         c, admin, admin_headers = hosted_request("POST", "/api/access/login", {"role": "admin", "password": S.CFG["password"]})
         assert c == 200, "Hosted Admin fixture sign-in failed"
         host_desk = next(value.split(';', 1)[0] for value in admin_headers['set-cookie'] if value.startswith('pp_access='))
@@ -278,30 +278,27 @@ def main():
         c, _, _ = hosted_request("GET", "/api/desk/export.csv", cookie=host_judge)
         check("judge cannot export admin scores", c == 403)
         check("hosted event cookie is secure", any("HttpOnly; SameSite=Lax; Secure" in value for value in admin_headers['set-cookie']))
-        S.GATEWAY_HEALTH["t"] = float("-inf")
-        with patch.object(S, "gateway_request") as gateway:
+        with patch.object(S.ai_connection, "request") as gateway, patch.object(S.ai_connection, "ready", return_value=True):
             gateway.side_effect = [
-                {"data": [{"id": "tier/mid"}]},
-                {"choices": [{"message": {"content": "You asked good questions. Well done."}}]},
-                {"choices": [{"message": {"content": "Good discovery questions."}}]},
-                RuntimeError("provider-private-error"),
+                (200, {"choices": [{"message": {"content": "You asked good questions. Well done."}}]}),
+                (200, {"choices": [{"message": {"content": "Good discovery questions."}}]}),
+                (500, {"error": "provider-private-error"}),
             ]
-            check("health probes the gateway role", S.gateway_ready() and gateway.call_args.args == ("GET", "/v1/models"))
             c, r, _ = hosted_request("POST", "/api/ai/feedback", {"ticks": [1, 1], "scenario": "S1"}, host_judge)
-            request = gateway.call_args.args
-            check("hosted feedback uses the OpenAI-compatible AI service", c == 200 and r["source"] == "ai" and request[:2] == ("POST", "/v1/chat/completions") and request[2]["model"] == "tier/mid" and request[2]["reasoning_effort"] == "none")
+            request = gateway.call_args.args[1:]
+            check("hosted feedback uses the OpenAI-compatible AI service", c == 200 and r["source"] == "ai" and request[:2] == ("POST", "/chat/completions") and request[2]["model"] == "tier/mid" and request[2]["reasoning_effort"] == "none")
             c, r, _ = hosted_request("POST", "/api/desk/ai-summary", {}, host_desk)
-            prompt = gateway.call_args.args[2]["messages"][1]["content"]
+            prompt = gateway.call_args.args[3]["messages"][1]["content"]
             check("debrief sends aggregate rubric counts", c == 200 and r["source"] == "ai" and "Tick rates" in prompt and "Judge notes" not in prompt and "Top pairs" not in prompt)
             c, r, _ = hosted_request("POST", "/api/ai/tidy", {"notes": "Original notes"}, host_judge)
             check("gateway errors stay private and preserve notes", c == 200 and r["text"] == "Original notes" and "provider-private-error" not in str(r))
-        with tempfile.TemporaryDirectory() as secrets_dir, patch.dict(os.environ, {"EVENTMARSHAL_SECRETS_DIR": secrets_dir, "EVENTMARSHAL_AI_BASE_URL": S.GATEWAY_URL}):
+        with tempfile.TemporaryDirectory() as secrets_dir, patch.dict(os.environ, {"EVENTMARSHAL_SECRETS_DIR": secrets_dir}):
             for key in ("EVENTMARSHAL_PASSWORD", "EVENTMARSHAL_VIEW_KEY", "EVENTMARSHAL_SESSION_SECRET", "EVENTMARSHAL_GUEST_PASSWORD", "EVENTMARSHAL_AI_API_KEY"):
                 with open(os.path.join(secrets_dir, key), "w") as f:
                     f.write("test-" + key)
             persisted = os.path.join(secrets_dir, "config.json")
             hosted = S.load_config(persisted)
-            check("hosted credentials come from mounts without a PIN and are not persisted", "desk_pin" not in hosted and hosted["password"] == "test-EVENTMARSHAL_PASSWORD" and hosted["ai_api_key"] == "test-EVENTMARSHAL_AI_API_KEY" and not os.path.exists(persisted))
+            check("hosted credentials come from mounts without a PIN and are not persisted", "desk_pin" not in hosted and hosted["password"] == "test-EVENTMARSHAL_PASSWORD" and "ai_api_key" not in hosted and S.ai_connection.current(S).key == "test-EVENTMARSHAL_AI_API_KEY" and not os.path.exists(persisted))
             with open(persisted, "w") as f:
                 json.dump({"password": "test-plaintext"}, f)
             try:

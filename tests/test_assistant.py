@@ -160,7 +160,7 @@ class Assistant(unittest.TestCase):
         rows=[json.loads(A.db(S).execute('SELECT request FROM assistant_jobs WHERE id=?',(j,)).fetchone()[0]) for j in (admin_job,desk_job)]
         self.assertNotEqual(rows[0]['operation_id'],rows[1]['operation_id'])
         self.assertNotEqual(rows[0]['operation_id'],op)
-        with patch.object(A,'provider',side_effect=A.ProviderError(409)) as transport:
+        with patch.dict('os.environ',{'EVENTMARSHAL_ASSISTANT_ENABLED':'1'}),patch.object(A,'provider',side_effect=A.ProviderError(409)) as transport:
             A.run(S,desk_job)
         self.assertEqual(transport.call_count,1)
         self.assertEqual(A.db(S).execute('SELECT status FROM assistant_jobs WHERE id=?',(desk_job,)).fetchone()[0],'failed')

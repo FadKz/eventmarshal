@@ -17,6 +17,8 @@ secret goes into environment variables for this; EventMarshal creates the secret
    log says so: fix mail and restart (for recovery, set a new `EVENTMARSHAL_ADMIN_RECOVERY`
    value).
 3. Open the link, press Continue and save a passkey. Admin opens after that.
+4. Follow **Start here** on Admin › Today: event basics, the optional AI connection
+   ([AI-CONNECTION.md](AI-CONNECTION.md)), then people and access.
 
 The link lasts 30 minutes and is used up when the passkey is saved; any other session
 started from it ends then. A start while a link is still valid does not issue another

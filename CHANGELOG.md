@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- One AI connection for every AI feature (docs/AI-CONNECTION.md): an OpenAI-compatible address,
+  an optional API key and a model, on this computer, through a gateway or at a provider. Set it
+  in the new Admin › AI page, which finds the models and tests the connection, or with
+  `EVENTMARSHAL_AI_BASE_URL`, `EVENTMARSHAL_AI_MODEL` and `EVENTMARSHAL_AI_API_KEY`.
+  - Judge feedback, question drafts, the screen designer and the Event Assistant all use it,
+    each with its own switch. The assistant no longer needs a separate job service.
+  - Local kits can use AI too, and plain `http://` works for servers on this computer or a
+    private network.
+  - Upgrading: `EVENTMARSHAL_GATEWAY_ENABLED=1` is no longer needed, and `0` now turns off every AI
+    feature. With an address set, features are on unless their own variable is `0`.
+    `TM_LLM_GATEWAY_URL` and `TM_LLM_GATEWAY_KEY` keep working.
 - Check-in codes: until they are checked in, participants see a personal QR code on their
   Today page. The Registration Desk scans one phone after another with the device's camera
   (Scan), a USB scanner, or the typed code. The code only identifies the person: it cannot

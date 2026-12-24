@@ -737,7 +737,7 @@ EM.icons = {
 EM.navTiles = {
   overview: ['today', '#0a84ff'], home: ['today', '#0a84ff'], event: ['star', '#5e5ce6'], people: ['people', '#30d158'], profiles: ['eye', '#5e5ce6'],
   agenda: ['cal', '#ff453a'], content: ['doc', '#ff9f0a'], reports: ['chart', '#30b0c7'], notifications: ['bell', '#ff375f'],
-  activity: ['globe', '#0a84ff'], system: ['gear', '#8e8e93'], run: ['timer', '#ff9f0a'], scores: ['star', '#ffd60a'],
+  activity: ['globe', '#0a84ff'], system: ['gear', '#8e8e93'], ai: ['star', '#bf5af2'], run: ['timer', '#ff9f0a'], scores: ['star', '#ffd60a'],
   quiz: ['quiz', '#ff9f0a'], engagement: ['qa', '#bf5af2'], audience: ['qa', '#bf5af2'], participants: ['people', '#30d158'], display: ['show', '#5e5ce6'], design: ['tv', '#bf5af2'],
   final: ['trophy', '#ffd60a'], calib: ['sliders', '#30b0c7'], messages: ['msg', '#30b0c7'], attendees: ['help', '#ff453a']
 };

@@ -8,7 +8,8 @@
 <link href="/static/app.css" rel="stylesheet"/>
 <link href="/static/assistant.css" rel="stylesheet"/>
 <link href="/static/role-home.css" rel="stylesheet"/>
-<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/><link href="/static/event-basics.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
+<link href="/static/agenda.css" rel="stylesheet"/><link href="/static/event-operations.css" rel="stylesheet"/><link href="/static/live-transition.css" rel="stylesheet"/><link href="/static/event-basics.css" rel="stylesheet"/>
+<link href="/static/ai-settings.css" rel="stylesheet"/><link href="/static/ui.css" rel="stylesheet"/></head>
 <body class="role-home-page">
 <main class="login" hidden="" id="login">
 <h1>Event Admin</h1>
@@ -63,6 +64,7 @@
 <script src="/static/agenda.js"></script>
 <script src="/static/event-basics.js"></script>
 <script src="/static/event-logo.js"></script>
+<script src="/static/ai-settings.js"></script>
 <script src="/static/signup-admin.js"></script>
 <script src="/static/engagement-settings.js"></script>
 <script>
@@ -79,6 +81,7 @@ const TABS = {
   reports: ['Reports', 'Download score sheets, feedback cards and an event backup.'],
   notifications: ['Notifications', 'Send an event email to one recipient and review the mail service’s response.'],
   activity: ['Visitor activity', 'Review sign-ins, page views and recorded actions.'],
+  ai: ['AI', 'Connect a model for judge feedback, question drafts, screen design and the assistant.'],
   system: ['System', 'Check the event configuration and manage rehearsal data.']
 };
 const PEOPLE = {accounts: 'People and roles', credentials: 'Participant passwords', roster: 'Roster', signup: 'Self-registration', access: 'Staff passwords'};
@@ -121,9 +124,9 @@ function showLogin(message, switching = false) {
 
 async function canChangeProfile() {
   if (EM.agenda?.unresolved) { setStatus('Check the agenda update outcome before changing profiles.', true); return false; }
-  if (issuing || notificationBusy || issueMailBusy || EM.accounts?.busy || EM.agenda?.busy) { setStatus('Wait for the current request to finish.', true); return false; }
+  if (issuing || notificationBusy || issueMailBusy || EM.accounts?.busy || EM.agenda?.busy || EM.aiSettings?.busy) { setStatus('Wait for the current request to finish.', true); return false; }
   if ($('issue-dialog').open && !confirm('Close the password window and change profile?')) return false;
-  if ((contentDirty || staffDirty || RDIRTY || EM.accounts?.dirty || EM.agenda?.dirty || EM.eventBasics?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
+  if ((contentDirty || staffDirty || RDIRTY || EM.accounts?.dirty || EM.agenda?.dirty || EM.eventBasics?.dirty || EM.aiSettings?.dirty || Object.values(notificationDraft).some(Boolean)) && !confirm('Discard unsaved changes and leave this page?')) return false;
   return true;
 }
 
@@ -164,7 +167,7 @@ async function refreshAfterAssistant() {
       return;
     }
     if (changed) CT = CTDOC = null;
-    if (!contentDirty && !staffDirty && !RDIRTY && !issuing && !notificationBusy && !issueMailBusy && !EM.accounts?.busy && !EM.accounts?.dirty && !EM.agenda?.busy && !EM.agenda?.dirty) await select(tab === 'people' ? people : tab, false);
+    if (!contentDirty && !staffDirty && !RDIRTY && !issuing && !notificationBusy && !issueMailBusy && !EM.accounts?.busy && !EM.accounts?.dirty && !EM.agenda?.busy && !EM.agenda?.dirty && !EM.aiSettings?.busy && !(tab === 'ai' && EM.aiSettings?.dirty)) await select(tab === 'people' ? people : tab, false);
   } catch (error) { fail(error, generation); }
 }
 
@@ -221,8 +224,9 @@ async function select(key, focus) {
     return;
   }
   if (tab === 'agenda' && !moving && EM.agenda?.dirty) return;
+  if (tab === 'ai' && moving && EM.aiSettings?.busy) { setStatus('Wait for the AI server to answer.', true); return; }
   if (tab === 'event' && moving && EM.eventBasics?.busy) { setStatus('Wait for the event details to save.', true); return; }
-  if (moving && ((tab === 'event' && EM.eventBasics?.dirty) || staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || (tab === 'people' && people === 'signup' && EM.signupAdmin?.dirty) || EM.accounts?.dirty || EM.agenda?.dirty)) {
+  if (moving && ((tab === 'event' && EM.eventBasics?.dirty) || (tab === 'ai' && EM.aiSettings?.dirty) || staffDirty || (tab === 'content' && contentDirty) || (tab === 'people' && people === 'roster' && RDIRTY) || (tab === 'people' && people === 'signup' && EM.signupAdmin?.dirty) || EM.accounts?.dirty || EM.agenda?.dirty)) {
     if (!confirm('Discard unsaved changes?')) {
       if (!focus) history.replaceState(null, '', '#' + (tab === 'people' ? people : tab));
       return;
@@ -254,7 +258,7 @@ async function select(key, focus) {
     if (EM.staff.hosted) post('/api/activity', {action: 'navigation', page: '/admin', section: tab === 'people' ? people : tab}).catch(() => {});
   }
   try {
-    await ({overview: vOverview, event: vEvent, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, system: vSystem,
+    await ({overview: vOverview, event: vEvent, profiles: vProfiles, agenda: vAgenda, content: vContent, reports: vReports, notifications: vNotifications, activity: vActivity, ai: vAI, system: vSystem,
       people: {accounts: vAccounts, credentials: vCredentials, roster: vRoster, signup: vSignup, access: vAccess}[people]})[tab]();
   } catch (error) { fail(error, generation); }
 }
@@ -267,6 +271,18 @@ function vEvent() {
   const basics = document.createElement('div'), logo = document.createElement('div');
   $('main').replaceChildren(basics, logo);
   return Promise.all([EM.eventBasics.mount(basics, {get, post, onSaved: () => { EM.nav?.render?.(); }}), EM.eventLogo?.mount(logo, {get, post})]);
+}
+
+function vAI() {
+  if (EM.profile.identity?.impersonation) {
+    $('main').textContent = 'Return to your Admin profile to manage AI.';
+    return;
+  }
+  return EM.aiSettings.mount($('main'), {get, post, onSaved: () => {
+    get('/api/desk/state').then(state => { DS = state; }).catch(() => {});
+    // The assistant button appears or goes with the connection.
+    EM.assistant?.mount($('app'), 'admin', refreshAfterAssistant);
+  }});
 }
 
 function vAgenda() {
@@ -314,6 +330,8 @@ function readiness(summary) {
   const judging = DS.modules?.judging !== false;
   const checks = [
     ['Event basics', 'Name, dates, venue, event type and modules', null, '<button class="btn ghost sm" data-jump="event">Edit event basics</button>'],
+    ['AI connection', DS.ai_enabled ? 'Uses ' + DS.model : 'Optional. A local server, a gateway or a provider.', DS.ai_enabled || null,
+      '<button class="btn ghost sm" data-jump="ai">' + (DS.ai_enabled ? 'Manage AI' : 'Set up AI') + '</button>'],
     ['Team roster', 'Registered teams ' + summary.registered_pairs + ' / ' + summary.expected_pairs + ' · Named participants ' + summary.participants + ' / ' + summary.expected_participants,
       summary.registered_pairs >= summary.expected_pairs && summary.participants >= summary.expected_participants,
       '<button class="btn ghost sm" data-jump="roster">Edit team roster</button>']
@@ -1277,7 +1295,7 @@ async function vSystem() {
     '<tr><th scope="row">App version</th><td>' + EM.esc(DS.versions.app) + '</td></tr>' +
     '<tr><th scope="row">Content version</th><td>' + EM.esc(DS.versions.content) + '</td></tr>' +
     '<tr><th scope="row">Judge stations</th><td>' + EM.esc(links.stations) + '</td></tr>' +
-    '<tr><th scope="row">AI drafts</th><td>' + (DS.ai ? 'OpenAI-compatible AI service ready · ' + EM.esc(DS.model) : 'Templates available') + '</td></tr>' +
+    '<tr><th scope="row">AI drafts</th><td>' + (DS.ai_enabled ? EM.esc(DS.model) : 'Not connected') + '</td></tr>' +
     (!links.hosted ? '<tr><th scope="row">Organiser PIN</th><td>' + EM.esc(links.desk_pin) + '</td></tr><tr><th scope="row">Event password</th><td>' + EM.esc(links.password || '—') +
     '</td></tr><tr><th scope="row">Public view key</th><td>' + EM.esc(links.view_key || '—') + '</td></tr>' : '') +
     '</tbody></table></div>' +

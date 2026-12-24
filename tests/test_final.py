@@ -322,7 +322,7 @@ class FinalFlow(unittest.TestCase):
                 self.assertEqual(status,200,reply)
                 data=generate.call_args.args[0]
                 self.assertEqual((data['scenario'],data['scenario_snapshot']),('S4',original))
-            with patch.object(S,'ai_chat',return_value='Synthetic response') as gateway:
+            with patch.object(S,'gateway_enabled',return_value=True),patch.object(S,'ai_chat',return_value='Synthetic response') as gateway:
                 S.ai_feedback(data)
                 self.assertIn(original['name'],gateway.call_args.args[1])
                 self.assertNotIn('Changed after Final preparation',gateway.call_args.args[1])

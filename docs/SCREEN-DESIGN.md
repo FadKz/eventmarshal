@@ -40,13 +40,10 @@ layout for each section. The proposal becomes a draft for you to review.
 
 With a model connected, it receives the request, the event name, type and venue, agenda
 times and titles, and up to five colours from the logo. It never receives people, scores
-or messages. Its answer passes the same checks as any other input. To connect one:
+or messages. Its answer passes the same checks as any other input. Admin connects the model
+in **Admin › AI**; see [AI-CONNECTION.md](AI-CONNECTION.md).
 
-- set `EVENTMARSHAL_DESIGN_AI_ENABLED=1`, and
-- configure the AI gateway (`EVENTMARSHAL_AI_BASE_URL` and `EVENTMARSHAL_AI_API_KEY`), or
-  `TM_LLM_GATEWAY_URL` (HTTPS) and `TM_LLM_GATEWAY_KEY`.
-
-Without both, no model is called. The page says so, and suggests a look from the words
+Without one, no model is called. The page says so, and suggests a look from the words
 used, the agenda and the logo colours.
 
 ### Agents

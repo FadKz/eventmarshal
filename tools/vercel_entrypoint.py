@@ -29,6 +29,7 @@ SECRET_NAMES = (
 
 # Secret files a real event may use. Each one is projected only when it is set.
 OPTIONAL_EVENT_SECRETS = (
+    "EVENTMARSHAL_AI_API_KEY",
     "EVENTMARSHAL_SMTP_PASSWORD",
     "EVENTMARSHAL_OIDC_GOOGLE_CLIENT_SECRET",
     "EVENTMARSHAL_OIDC_ENTRA_CLIENT_SECRET",
@@ -45,7 +46,6 @@ EVENT_ONLY = ("EVENTMARSHAL_ADMIN_EMAIL", "EVENTMARSHAL_ADMIN_RECOVERY")
 # Values the application never reads from its environment. Vercel integrations
 # (Supabase) and unused optional features may still inject them.
 NEVER_IN_ENVIRONMENT = (
-    "EVENTMARSHAL_AI_API_KEY",
     "EVENTMARSHAL_WEB_PUSH_VAPID_PRIVATE_KEY",
     "EVENTMARSHAL_ASSISTANT_CALLER_TOKEN",
     "SUPABASE_SERVICE_ROLE_KEY",
@@ -164,7 +164,6 @@ def prepare(environment: MutableMapping[str, str], scratch: Path = Path("/tmp/ev
     environment.update(
         EVENTMARSHAL_HOSTED="1",
         # Sidecars and long-running background work are not available on Vercel.
-        EVENTMARSHAL_GATEWAY_ENABLED="0",
         EVENTMARSHAL_ASSISTANT_ENABLED="0",
         EVENTMARSHAL_PUSH_ENABLED="0",
         # Vercel overwrites X-Forwarded-For with the visitor's address.
@@ -181,6 +180,8 @@ def prepare(environment: MutableMapping[str, str], scratch: Path = Path("/tmp/ev
 
     if mode == "demo":
         environment.update(
+            # Everyone can sign in to the demo, so it never holds an AI connection.
+            EVENTMARSHAL_GATEWAY_ENABLED="0",
             EVENTMARSHAL_SMTP_ENABLED="0",
             EVENTMARSHAL_DEMO_ROLE_PASSWORDS="1",
             EVENTMARSHAL_STABLE_DEMO_CONTEXT="1",

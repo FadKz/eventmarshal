@@ -1,17 +1,16 @@
 # Engagement question drafting
 
-Status: experimental and disabled. The Engagement Hub flag and a separate AI
-flag must both be enabled. A deployment must first register and authorize its
-own gateway consumer; the development tests use a synthetic provider only.
+Status: experimental. It needs the Engagement Hub flag and an AI connection
+([AI-CONNECTION.md](../AI-CONNECTION.md)), and has its own switch. The development tests
+use a synthetic provider only.
 
 - **Workflow:** an Organizer supplies text and explicitly agrees to send it to
   the configured gateway. The gateway returns suggested single, multiple-choice
   or true-or-false questions, either found in a transcript or newly written, with source excerpts. An Organizer reviews and optionally copies the
   suggestions into an unsaved activity draft. Saving and publication are
   separate authorized actions.
-- **Model interface:** one OpenAI-compatible SDK call using server-controlled
-  `TM_LLM_GATEWAY_URL`, `TM_LLM_GATEWAY_KEY`, and `tier/mid`. No model can
-  invoke tools or execute event commands. There is no direct-provider fallback.
+- **Model interface:** one call through the shared AI connection. No model can
+  invoke tools or execute event commands.
 - **Framework:** a single bounded call and deterministic validation need no
   graph or checkpoint; no workflow starter is copied. There is no autonomous
   agent or model-selected tool.

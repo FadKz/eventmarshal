@@ -88,8 +88,8 @@ least-privilege token for each agent and revoke it after the event.
 
 The reusable package provides schemas and controls, not a configured agent.
 The deployer must supply a public origin, TLS termination, the principals file
-and any optional AI gateway. Model calls are disabled unless the AI gateway is
-explicitly enabled and configured.
+and any optional AI connection ([AI-CONNECTION.md](AI-CONNECTION.md)). No model is called
+until one is configured.
 
 ## Room screen design
 

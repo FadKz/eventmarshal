@@ -117,9 +117,9 @@ async function checkHostedStaff(info) {
   check('hosted Admin signs in through the access cookie', adminLogin.code === 200 && adminLogin.body.role === 'admin' && !adminLogin.body.token);
   await hosted('POST', '/api/desk/roster', {rows: [{pair: 1, partner: 'Example Company', p1: 'Alex Example', p2: 'Sam Example'}]}, adminJar);
   const admin = await load('admin.html', '/admin', {}, adminJar);
-  check('hosted Admin exposes the management sidebar', await until(() => $$(admin, '#nav button').map(b => b.dataset.t).join(',') === 'overview,event,people,profiles,agenda,content,reports,notifications,activity,system'));
-  check('Admin starts with roster, passwords, Judge access, Preview and Scoring in sequence', await until(() => $(admin, '.setup-list')) &&
-    $$(admin, '.setup-list [data-jump], .setup-list a[href="/scoring"]').map(el => el.dataset.jump || 'scoring').join(',') === 'event,roster,credentials,access,profiles,scoring');
+  check('hosted Admin exposes the management sidebar', await until(() => $$(admin, '#nav button').map(b => b.dataset.t).join(',') === 'overview,event,people,profiles,agenda,content,reports,notifications,activity,ai,system'));
+  check('Admin starts with AI, roster, passwords, Judge access, Preview and Scoring in sequence', await until(() => $(admin, '.setup-list')) &&
+    $$(admin, '.setup-list [data-jump], .setup-list a[href="/scoring"]').map(el => el.dataset.jump || 'scoring').join(',') === 'event,ai,roster,credentials,access,profiles,scoring');
   await checkRoleHelp(admin, '#admin-help', 'How to set up the event');
   const deskAsAdmin = await load('desk.html', '/scoring', {}, adminJar);
   await until(() => !$(deskAsAdmin, '#app').hidden);
