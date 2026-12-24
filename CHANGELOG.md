@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Check-in codes: until they are checked in, participants see a personal QR code on their
+  Today page. The Registration Desk scans one phone after another with the device's camera
+  (Scan), a USB scanner, or the typed code. The code only identifies the person: it cannot
+  sign anyone in and stops matching if their place changes hands. Only the Registration Desk
+  page may ask for the camera, and pictures are read on the device and never sent. The QR
+  reader is jsQR 1.4.0 (docs/licenses/jsQR.txt).
 - The Registration Desk is one check-in screen built around search
   (docs/REGISTRATION-WORKFLOW.md):
   - Type part of a name and press Enter to check in. Small spelling mistakes still find the

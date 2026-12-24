@@ -207,6 +207,49 @@ test('the QR card says when the phone has signed in',async()=>{
  }finally{f.close();}
 });
 
+test('a check-in code finds its owner from the keyboard, and only its owner',async()=>{
+ const f=await fixture();try{
+  f.state.teams[0].members[0].code='ABCD0123';f.state.teams[1].members[0].code='WXYZ4567';
+  f.doc.querySelector('#refresh-registration').click();await tick();
+  f.type('abcd-o1z3');assert.deepEqual(names(f),[]);
+  f.type('abcd-oi23');assert.deepEqual(names(f),['Zoë Example'],'O and I read as 0 and 1');
+  f.type('EM-CHECKIN:WXYZ4567');f.key('Enter');await tick();await tick();
+  assert.equal(f.calls[0].name,'Alex Example');
+  f.type('EM-CHECKIN:00000000');assert.equal(f.doc.querySelector('[data-add-typed]'),null,'a code is never offered as a name');
+ }finally{f.close();}
+});
+
+test('the camera checks people in one after another and explains what it cannot use',async()=>{
+ const f=await fixture();try{
+  f.state.teams[0].members[0].code='ABCD0123';f.state.teams[0].members[1].code='SAM00000';
+  f.doc.querySelector('#refresh-registration').click();await tick();
+  let seen=null,stopped=0,clock=1000;const frames=[];
+  f.w.Date.now=()=>clock;
+  f.w.setTimeout=(run,wait,...args)=>{if(wait===120)frames.push(()=>run(...args));return 0;};
+  f.w.jsQR=()=>seen&&{data:seen};
+  Object.defineProperty(f.w.navigator,'mediaDevices',{value:{getUserMedia:async()=>({getTracks:()=>[{stop(){stopped++;}}]})}});
+  const video=f.doc.querySelector('#registration-video');video.play=async()=>{};
+  Object.defineProperties(video,{videoWidth:{value:640},videoHeight:{value:480},srcObject:{value:null,writable:true}});
+  f.w.HTMLCanvasElement.prototype.getContext=()=>({drawImage(){},getImageData:()=>({data:[]})});
+  const show=async text=>{clock+=500;seen=text;frames.pop()();for(let i=0;i<4;i++)await tick();return f.doc.querySelector('#registration-scan-result').textContent;};
+  f.doc.querySelector('#registration-scan').click();for(let i=0;i<4;i++)await tick();
+  assert.equal(f.doc.querySelector('#registration-scanner').open,true);
+  assert.match(await show('EM-CHECKIN:ABCD0123'),/Zoë Example.*Checked in · Team 1/);
+  await show('EM-CHECKIN:ABCD0123');assert.equal(f.calls.length,1,'one phone is one check-in');
+  assert.match(f.doc.querySelector('#registration-scan-result').textContent,/Checked in ·/,'the result stays while the phone is still there');
+  assert.match(await show('EM-CHECKIN:SAM00000'),/Sam Example.*Already checked in/);
+  assert.match(await show('https://example.com'),/Not a check-in code/);
+  assert.match(await show('EM-CHECKIN:ZZZZZZZZ'),/not recognised/);
+  assert.equal(f.calls.length,1);
+  f.doc.querySelector('#registration-scanner-close').click();assert.equal(stopped,1,'closing turns the camera off');
+ }finally{f.close();}
+});
+
+test('the bundled QR reader is the published one',()=>{
+ const copy=fs.readFileSync('static/jsqr.js','utf8'),original=fs.readFileSync('node_modules/jsqr/dist/jsQR.js','utf8');
+ assert.equal(copy.slice(copy.indexOf('\n')+1),original);
+});
+
 test('organizer PDF uses a fresh full snapshot and prints a minimized report',async()=>{
  const f=await fixture();
  try{

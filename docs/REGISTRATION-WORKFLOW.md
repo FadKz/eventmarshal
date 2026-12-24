@@ -21,6 +21,21 @@ The filters show everyone, people still to come, people here, people here who ha
 in, and teams with space. **Worth a look** lists teams that are only partly here, earliest
 round first. Checking in does not create or reveal a password.
 
+## Scanning check-in codes
+
+People who can already sign in, for example after registering themselves, see **Your check-in
+code** on their Today page until the desk has checked them in. Press **Scan** and hold each
+phone in front of the camera: the desk shows the name and where to send them, checks them in,
+and is ready for the next one. Look at the name before moving on; **Undo** is beside it.
+
+- The camera needs the `https://` event address (or `localhost`) and the browser's permission.
+  It turns off when the scanner is closed or the page is hidden. Pictures are read on the
+  device and never sent.
+- A USB or Bluetooth scanner that types like a keyboard works in the search box, and so do the
+  eight characters under the code.
+- The code only says who is standing there. It cannot sign anyone in, and it changes with a
+  name correction, a move, or between Rehearsal and Live. If it is not recognised, search by name.
+
 ## Several desks and weak connections
 
 A check-in, a sign-in QR and a new person are checked against that person or place only, so
