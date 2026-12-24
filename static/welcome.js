@@ -2,7 +2,7 @@
 // reaches server logs, and nothing is used until the person presses Continue.
 (() => {
   const $ = id => document.getElementById(id);
-  const match = /^#(invite|email|setup)=([A-Za-z0-9_-]{43})(?:\.(\d{6}))?$/.exec(location.hash);
+  const match = /^#(invite|email|setup|signup)=([A-Za-z0-9_-]{43})(?:\.(\d{6}))?$/.exec(location.hash);
   history.replaceState(null, '', '/welcome');
   const post = async (path, body) => {
     const response = await fetch(path, {method: 'POST', cache: 'no-store', credentials: 'same-origin',
@@ -32,6 +32,24 @@
     $('welcome-email').onsubmit = async event => {
       event.preventDefault(); $('welcome-error').textContent = '';
       try { await post('/api/access/email/verify', {flow: secret, code}); signedIn(); } catch (error) { failed(error); }
+    };
+    return;
+  }
+  if (kind === 'signup') {
+    post('/api/access/signup/peek', {token: secret}).then(pending => {
+      $('welcome-title').textContent = 'Confirm your registration';
+      $('welcome-status').textContent = '';
+      $('welcome-signup-detail').textContent = pending.name + (pending.event ? ', press Continue to confirm your place at ' + pending.event + '.' : ', press Continue to confirm your place.');
+      $('welcome-signup').hidden = false;
+    }).catch(error => { $('welcome-status').textContent = ''; failed(error); });
+    $('welcome-signup').onsubmit = async event => {
+      event.preventDefault(); $('welcome-error').textContent = ''; $('welcome-signup-continue').disabled = true;
+      try {
+        await post('/api/access/signup/confirm', {token: secret});
+        try { localStorage.setItem('eventmarshal:access-event', Date.now() + ':' + Math.random()); } catch (error) {}
+        location.replace('/participant');
+      } catch (error) { failed(error); }
+      finally { $('welcome-signup-continue').disabled = false; }
     };
     return;
   }

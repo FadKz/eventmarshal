@@ -33,6 +33,7 @@ import participant_workspace
 import event_quiz
 import event_record
 import event_people
+import self_registration
 import audience_questions
 import event_push
 import registration_desk
@@ -47,7 +48,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")
 PUBLIC_ASSETS = frozenset((
     'event-operations.js', 'event-operations.css', 'judging-operations.css', 'live-transition.js', 'live-transition.css', 'agenda.js', 'agenda.css', 'accounts.js', 'roles.css', 'role-home.css', 'app.css', 'ui.css', 'common.js', 'event.css', 'profile.css', 'assistant.css', 'assistant.js',
-    'event-basics.js', 'event-basics.css',
+    'event-basics.js', 'event-basics.css', 'register.js', 'signup-admin.js',
     'participant-workspace.css', 'participant-workspace.js', 'participant-messages.js', 'participant-desk.js',
     'participant-prep.js', 'participant-prep-player.js', 'participant-push.js', 'participant-icon.png', 'event-quiz.js', 'event-quiz.css', 'audience-questions.js', 'audience-questions.css',
     'registration.css', 'registration.js', 'registration-join.js', 'live-hall.css', 'live-player.js',
@@ -1980,6 +1981,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if oidc.handle_get(sys.modules[__name__], self, path, q):
                 return
+            if self_registration.handle_get(sys.modules[__name__], self, path):
+                return
             if path == "/welcome":
                 return self.page("welcome.html")
             if event_access.handle_get(sys.modules[__name__], self, path, q):
@@ -2221,6 +2224,8 @@ class Handler(BaseHTTPRequestHandler):
             if passkeys.handle_post(sys.modules[__name__], self, path, b):
                 return
             if account_links.handle_post(sys.modules[__name__], self, path, b):
+                return
+            if self_registration.handle_post(sys.modules[__name__], self, path, b):
                 return
             if oidc.handle_post(sys.modules[__name__], self, path, b):
                 return
