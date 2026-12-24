@@ -565,6 +565,16 @@
     updateRuns();
     root.append(runs);
     if (state.modules?.quiz !== false) { const board = element('section', null, 'engagement-desk-card'); drawLeaderboard(board); root.append(board); }
+    if (state.judging && state.modules?.engagement !== false) {
+      const vote = element('section', null, 'engagement-desk-card');
+      vote.append(element('h3', 'People’s Choice'),
+        element('p', 'After the finalists pitch, open one vote for the finalist teams. Members of the finalist teams cannot vote. Results stay hidden until you reveal them, then share them on the hall from the run.'));
+      const choiceOpen = state.runs.some(run => run.status === 'open' && run.snapshot.peoples_choice);
+      vote.append(button(choiceOpen ? 'People’s Choice is open' : 'Open People’s Choice', () => {
+        if (confirm('Open People’s Choice for participants now?')) command('open_peoples_choice', {});
+      }, choiceOpen));
+      root.append(vote);
+    }
     const sessions = element('section', null, 'engagement-desk-card'); drawSessions(sessions); root.append(sessions);
     const qa = element('section', null, 'engagement-desk-card'); qa.append(element('h3', 'Audience questions'));
     qa.append(element('p', 'Choose who may submit. Questions stay private until you approve them.'));
