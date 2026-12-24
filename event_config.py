@@ -6,6 +6,8 @@ and backups keep their identities. Additional members have stable numbered slots
 import json
 import math
 
+import database
+
 
 KEY = 'event_configuration'
 LIMITS = {'participant_count': (1, 1000), 'team_size': (1, 10), 'judge_count': (0, 32)}
@@ -112,7 +114,9 @@ def config(s, read_only=False):
         c = _read(s.DB)
     if c is None:
         return _defaults(s) if read_only else activate(s)
-    _apply_aliases(s, c)
+    # A long GET must not put its older copy back over a change made meanwhile.
+    if database.first_use('configuration-aliases'):
+        _apply_aliases(s, c)
     return c
 
 
@@ -157,8 +161,10 @@ def original_scenario(s, pair, read_only=False):
 def pair_for(s, round_no, station, read_only=False):
     c = config(s, read_only=read_only)
     with s.LOCK:
-        row = s.DB.execute('SELECT pair FROM team_assignments WHERE round_no=? AND station=? AND pair<=?',
-                           (round_no, station, c['team_count'])).fetchone()
+        # Kept assignments of teams beyond the current size are skipped here.
+        row = next((row for row in s.DB.execute(
+            'SELECT pair FROM team_assignments WHERE round_no=? AND station=? ORDER BY pair', (round_no, station))
+            if row['pair'] <= c['team_count']), None)
     if row:
         return row['pair']
     if read_only and _read(s.DB) is None and 1 <= station <= c['judge_count']:
