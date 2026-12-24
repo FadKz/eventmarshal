@@ -127,7 +127,24 @@ audiences sees every question on one page and sends all answers together, once.
 Question types are single or multiple choice, true or false, a 1 to 5 rating,
 a 0 to 10 score and free text; any survey question can be marked required.
 Surveys are unscored and never appear on the hall display. Finish the run to
-close the survey.
+close the survey. When you start a survey you can also give a number of
+minutes (1 to 10080, agent field `minutes` on `open_run` or
+`open_session_rating`); attendees then see when it closes and can no longer
+send answers after that time. Finish the run afterwards as usual.
+
+Participants' phones that allow alerts get one when a quiz or poll question
+opens or is sent again, and when a survey or session rating opens, as they did
+for the previous quiz and audience questions. Guest-only activities send no
+alert. An alert that fails never stops the activity.
+
+### Copying the previous quiz
+
+Under **Previous quiz and audience history**, **Copy quiz questions** (agent
+action `copy_quiz_bank`) copies the previous quiz's questions, with your edits,
+into two drafts: *Copied quiz questions* for those with a correct answer and
+*Copied quiz polls* for the rest. Nothing is published or opened, and the
+previous quiz, its answers and its scores stay where they are. It can be done
+once per event workspace.
 
 A **session rating** is a survey linked to one agenda item. Choose **Rate this
 session** (agent action `open_session_rating` with the agenda item id): the hub

@@ -312,7 +312,9 @@ def _hub_live(kv, kinds):
         if not isinstance(run, dict) or run.get('status') != 'open' or (run.get('snapshot') or {}).get('kind') not in kinds:
             continue
         if run['snapshot']['kind'] == 'survey':
-            return True
+            if run.get('closes_at') is None or run['closes_at'] > at:
+                return True
+            continue
         delivery = run.get('delivery') or {}
         if delivery.get('status') == 'paused' or (delivery.get('status') == 'open'
                                                     and (delivery.get('ends_at') is None or delivery['ends_at'] > at)):

@@ -41,7 +41,7 @@ PAYLOAD_FIELDS = {
     'save': ({'id','title','kind','questions','audiences','description','agenda_item_id'}, {'title','kind','questions'}),
     'publish': ({'activity_id'}, {'activity_id'}),
     'archive_draft': ({'activity_id','archive'}, {'activity_id','archive'}),
-    'open_run': ({'activity_id','version'}, {'activity_id','version'}),
+    'open_run': ({'activity_id','version','minutes'}, {'activity_id','version'}),
     'finish_run': ({'run_id'}, {'run_id'}),
     'open_question': ({'run_id','question_id','duration','auto_reveal'}, {'run_id','question_id'}),
     'close_question': ({'run_id'}, {'run_id'}),
@@ -55,7 +55,8 @@ PAYLOAD_FIELDS = {
     'moderate_question': ({'id','decision','answer'}, {'id','decision'}),
     'merge_question': ({'id','target_id'}, {'id','target_id'}),
     'copy_legacy_pack': ({'pack_id','source_digest'}, {'pack_id','source_digest'}),
-    'open_session_rating': ({'agenda_item_id','audiences'}, {'agenda_item_id'}),
+    'open_session_rating': ({'agenda_item_id','audiences','minutes'}, {'agenda_item_id'}),
+    'copy_quiz_bank': (set(), set()),
 }
 
 
@@ -208,14 +209,20 @@ def archive_draft(state, activity_id, archive, *, expected_revision):
     return {'id':activity_id, 'archived':archive}
 
 
-def open_run(state, activity_id, version_number, *, expected_revision):
+def open_run(state, activity_id, version_number, *, expected_revision, minutes=None):
     _revision(state, expected_revision)
+    if minutes is not None and (type(minutes) is not int or not 1 <= minutes <= 10080):
+        raise ValueError('Choose 1 to 10080 minutes, or leave the survey open until you close it.')
     activity = _activity(state, activity_id)
     version = next((v for v in activity['versions'] if type(version_number) is int and v['version'] == version_number), None)
     if version is None:
         raise Conflict('Choose a published activity version.')
+    if minutes is not None and version['snapshot']['kind'] != 'survey':
+        raise ValueError('Only a survey closes on its own; close live questions from the run.')
     run = {'id': uuid4().hex, 'activity_id': activity_id, 'version': version_number,
            'status': 'open', 'snapshot': deepcopy(version['snapshot'])}
+    if minutes is not None:
+        run['closes_at'] = time.time() + minutes * 60
     state['runs'].append(run)
     state['revision'] += 1
     return deepcopy(run)
@@ -718,11 +725,16 @@ def submit_survey(state, run_id, principal, answers):
         if previous['answers'] != clean:
             raise Conflict('You have already sent this survey.')
         return deepcopy(previous['receipt'])
-    if run['status'] != 'open':
+    if not survey_open(run):
         raise Conflict('This survey has closed.')
     receipt = {'id': uuid4().hex, 'run_id': run_id, 'received_at': time.time()}
     run.setdefault('survey_responses', {})[principal] = {'answers': clean, 'receipt': receipt}
     return deepcopy(receipt)
+
+
+def survey_open(run, now=None):
+    """An open survey run whose optional closing time has not passed."""
+    return run['status'] == 'open' and (run.get('closes_at') is None or (time.time() if now is None else now) < run['closes_at'])
 
 
 def survey_view(run, principal=None):
@@ -732,6 +744,8 @@ def survey_view(run, principal=None):
             'description': snapshot.get('description', ''), 'kind': 'survey', 'status': run['status'],
             'questions': [{key: question[key] for key in ('id', 'type', 'prompt', 'options', 'required') if key in question}
                           for question in snapshot['questions']]}
+    if run.get('closes_at') is not None:
+        view['closes_at'] = run['closes_at']
     if snapshot.get('agenda_item_id'):
         view['agenda_item_id'] = snapshot['agenda_item_id']
     own = run.get('survey_responses', {}).get(principal) if principal else None
@@ -766,7 +780,7 @@ def session_ratings(state):
     return result
 
 
-def open_session_rating(state, item, audiences, *, expected_revision):
+def open_session_rating(state, item, audiences, *, expected_revision, minutes=None):
     """Publish (or reuse) the standard rating survey for one agenda session and open it."""
     _revision(state, expected_revision)
     if audiences is None:
@@ -792,7 +806,7 @@ def open_session_rating(state, item, audiences, *, expected_revision):
     latest = activity['versions'][-1] if activity['versions'] else None
     if latest is None or latest['snapshot'] != activity['draft']:
         latest = publish(state, activity['id'], expected_revision=state['revision'])
-    return open_run(state, activity['id'], latest['version'], expected_revision=state['revision'])
+    return open_run(state, activity['id'], latest['version'], expected_revision=state['revision'], minutes=minutes)
 
 
 def survey_csv(state, workspace, run_id):
@@ -947,7 +961,10 @@ def _apply(state, action, payload, expected_revision, db=None):
     if action == 'archive_draft':
         return archive_draft(state, payload.get('activity_id'), payload.get('archive'), expected_revision=expected_revision)
     if action == 'open_run':
-        return open_run(state, payload.get('activity_id'), payload.get('version'), expected_revision=expected_revision)
+        return open_run(state, payload.get('activity_id'), payload.get('version'), expected_revision=expected_revision,
+                        minutes=payload.get('minutes'))
+    if action == 'copy_quiz_bank':
+        return copy_quiz_bank(state, db, expected_revision=expected_revision)
     if action == 'finish_run':
         return finish_run(state, payload.get('run_id'), expected_revision=expected_revision)
     if action == 'open_question':
@@ -975,7 +992,8 @@ def _apply(state, action, payload, expected_revision, db=None):
     if action == 'copy_legacy_pack':
         return copy_legacy_pack(state, db, payload, expected_revision=expected_revision)
     if action == 'open_session_rating':
-        return open_session_rating(state, payload['agenda_item'], payload.get('audiences'), expected_revision=expected_revision)
+        return open_session_rating(state, payload['agenda_item'], payload.get('audiences'), expected_revision=expected_revision,
+                                   minutes=payload.get('minutes'))
     return reveal_question(state, payload.get('run_id'), expected_revision=expected_revision)
 
 
@@ -1120,6 +1138,42 @@ def copy_legacy_pack(state, db, payload, *, expected_revision):
     return draft
 
 
+def copy_quiz_bank(state, db, *, expected_revision):
+    """Copy the old quiz's questions, with the organizer's edits, into two hub
+    drafts: a quiz for questions with a correct answer and a poll for the rest.
+    The old quiz, its answers and its scores are not changed."""
+    import event_quiz
+    _revision(state, expected_revision)
+    if 'quiz_bank' in state.get('legacy_imports', {}):
+        raise Conflict('The quiz questions were already copied.')
+    legacy = _read(db, event_quiz.KEY, None) or {'edits': {}}
+    scored, unscored = [], []
+    for item in event_quiz.current_bank({'edits': legacy.get('edits') or {}}):
+        options = [option.get('text') for option in item.get('options') or []]
+        if item.get('type') not in ('mc', 'tf') or not 2 <= len(options) <= 8:
+            continue
+        keys = [option.get('key') for option in item['options']]
+        question = {'type': 'single', 'prompt': item.get('prompt'), 'options': options}
+        if item.get('correct') in keys:
+            question.update(correct=[keys.index(item['correct'])], points=max(1, min(100, int(item.get('points') or 1))))
+            if item.get('explanation'):
+                question['explanation'] = item['explanation']
+            scored.append(question)
+        else:
+            unscored.append(question)
+    if not scored and not unscored:
+        raise Conflict('There are no quiz questions to copy.')
+    created = []
+    for kind, questions, title in (('quiz', scored, 'Copied quiz questions'), ('poll', unscored, 'Copied quiz polls')):
+        for start in range(0, len(questions), 100):
+            part = '' if len(questions) <= 100 else ' (%d)' % (start // 100 + 1)
+            created.append(save_draft(state, {'title': title + part, 'kind': kind, 'audiences': ['participant'],
+                                              'questions': questions[start:start + 100]},
+                                      expected_revision=state['revision']))
+    state.setdefault('legacy_imports', {})['quiz_bank'] = {'activity_ids': [draft['id'] for draft in created]}
+    return {'drafts': [{'id': draft['id'], 'kind': draft['kind'], 'questions': len(draft['questions'])} for draft in created]}
+
+
 def analytics_csv(state, workspace, run_id=None):
     """Export aggregate response metrics; never include individual responses."""
     def safe(value):
@@ -1173,6 +1227,8 @@ def _action_kind(state, action, payload):
     """The activity kind an action works on, or None when it touches no activity."""
     if action in {'configure_questions', 'moderate_question', 'merge_question', 'open_session_rating'}:
         return 'survey' if action == 'open_session_rating' else 'poll'
+    if action == 'copy_quiz_bank':
+        return 'quiz'
     if action == 'save':
         return payload.get('kind') if payload.get('kind') in KINDS else None
     if 'activity_id' in payload:
@@ -1264,7 +1320,28 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                    (time.time(), identity.get('dashboard') or identity.get('role', ''), 'engagement-' + action,
                     request_id, actor.get('credential_id',''), actor.get('label',''),
                     identity['credential_id'], identity.get('role',''), profile.get('id',''), profile.get('mode','')))
-        return deepcopy(result)
+    _alert(service, action, kind, payload, result, state)
+    return deepcopy(result)
+
+
+def _alert(service, action, kind, payload, result, state):
+    """Tell participants' devices that something opened, as the old quiz and
+    audience questions do. An alert never blocks or undoes the command."""
+    push = getattr(service, 'event_push', None)
+    opens_survey = action == 'open_session_rating' or (action == 'open_run' and kind == 'survey')
+    if push is None or not (opens_survey or action in {'open_question', 'resend_question'}):
+        return
+    run_id = payload.get('run_id') or (result or {}).get('id')
+    run = next((item for item in state.get('runs', []) if item['id'] == run_id), None)
+    # Alerts reach participants' phones only; a guest-only activity sends none.
+    if run is None or 'participant' not in run['snapshot'].get('audiences', ['participant']):
+        return
+    duration = payload.get('duration', 15) if action in {'open_question', 'resend_question'} else None
+    try:
+        push.enqueue(service, 'question' if kind == 'quiz' else 'audience',
+                     ttl=min(300, duration) if isinstance(duration, int) and duration > 0 else 300)
+    except Exception:  # noqa: BLE001 - alerts are best effort
+        pass
 
 
 def answer(service, run_id, delivery_id, choice, *, identity, survey=False):
@@ -1382,7 +1459,7 @@ def handle(service, handler, path, body=None):
             with service.LOCK:
                 state = _read(service.DB, KEY, empty())
             surveys = [survey_view(item, principal) for item in state['runs']
-                       if item['status'] == 'open' and item['snapshot']['kind'] == 'survey'
+                       if item['snapshot']['kind'] == 'survey' and survey_open(item)
                        and audience in item['snapshot'].get('audiences', ['participant'])
                        and _module_on(service, 'survey')]
             candidates = [run for run in state['runs'] if run['status'] == 'open' and run.get('delivery')

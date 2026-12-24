@@ -311,6 +311,12 @@
         }
       } catch (error) { if (stamp === generation) legacyResult.textContent = error?.message || 'Legacy history is unavailable.'; }
     }), legacyResult, legacyDrafts);
+    if (state.modules?.quiz !== false && !state.legacy_imports?.quiz_bank) {
+      legacy.append(button('Copy quiz questions', () => {
+        if (confirm('Copy the previous quiz questions, with your edits, into two new drafts: a quiz for questions with a correct answer and a poll for the rest? The previous quiz and its answers stay as they are.'))
+          command('copy_quiz_bank', {});
+      }));
+    }
     root.append(legacy);
     const layout = element('div', null, 'engagement-desk-layout');
     const library = element('section', null, 'engagement-desk-card'); library.append(element('h3', 'Activities'));
@@ -326,7 +332,16 @@
         if (confirm(`${archive ? 'Archive' : 'Restore'} “${activity.draft.title}”? The draft is retained.`))
           command('archive_draft', {activity_id:activity.id, archive});
       }));
-      if (activity.versions.length) item.append(button('Start run', () => { if (confirm(`Start the latest published version of “${activity.draft.title}”?`)) command('open_run', {activity_id:activity.id, version:activity.versions.length}); },
+      if (activity.versions.length) item.append(button('Start run', () => {
+        const version = activity.versions.length;
+        if (activity.versions[version-1].snapshot?.kind === 'survey') {
+          const answer = prompt(`Start “${activity.draft.title}”. Close it automatically after how many minutes? Leave empty to keep it open until you close it.`, '');
+          if (answer === null) return;
+          const minutes = answer.trim() ? Number(answer.trim()) : null;
+          if (minutes !== null && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 10080)) { alert('Enter whole minutes from 1 to 10080, or leave it empty.'); return; }
+          command('open_run', minutes === null ? {activity_id:activity.id, version} : {activity_id:activity.id, version, minutes});
+        } else if (confirm(`Start the latest published version of “${activity.draft.title}”?`)) command('open_run', {activity_id:activity.id, version});
+      },
         state.quiz_enabled === false && activity.versions[activity.versions.length-1].snapshot?.kind === 'quiz'));
       library.append(item);
     });

@@ -1166,7 +1166,7 @@ ENGAGEMENT_CONTROL = actions(
     save=({'revision':ENGAGEMENT_REV,'payload':ENGAGEMENT_DRAFT}, ('revision','payload')),
     publish=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID},('activity_id',))}, ('revision','payload')),
     archive_draft=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'archive':BOOL},('activity_id','archive'))}, ('revision','payload')),
-    open_run=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'version':VERSION},('activity_id','version'))}, ('revision','payload')),
+    open_run=({'revision':ENGAGEMENT_REV,'payload':obj({'activity_id':ENGAGEMENT_ID,'version':VERSION,'minutes':integer(1,10080)},('activity_id','version'))}, ('revision','payload')),
     finish_run=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
     open_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID,'question_id':ENGAGEMENT_ID,'duration':ENGAGEMENT_DURATION,'auto_reveal':BOOL},('run_id','question_id'))}, ('revision','payload')),
     close_question=({'revision':ENGAGEMENT_REV,'payload':obj({'run_id':ENGAGEMENT_ID},('run_id',))}, ('revision','payload')),
@@ -1183,7 +1183,9 @@ ENGAGEMENT_CONTROL = actions(
     copy_legacy_pack=({'revision':ENGAGEMENT_REV,'payload':obj({'pack_id':ENGAGEMENT_ID,
                            'source_digest':string(64,64,pattern='^[0-9a-f]{64}$')},('pack_id','source_digest'))}, ('revision','payload')),
     open_session_rating=({'revision':ENGAGEMENT_REV,'payload':obj({'agenda_item_id':AGENDA_ID,
-                           'audiences':array(choices('participant','guest'),2,1,uniqueItems=True)},('agenda_item_id',))}, ('revision','payload')),
+                           'audiences':array(choices('participant','guest'),2,1,uniqueItems=True),
+                           'minutes':integer(1,10080)},('agenda_item_id',))}, ('revision','payload')),
+    copy_quiz_bank=({'revision':ENGAGEMENT_REV,'payload':obj({},())}, ('revision','payload')),
 )
 
 
