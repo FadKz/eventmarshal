@@ -14,6 +14,10 @@
   them fails. Admin's roster save is refused when the roster changed meanwhile, so a stale
   table can't erase a walk-in. Staff help cards show topic labels, not raw keys.
 - Participant "event time" stamps use the event's time zone from Event basics, not UTC.
+- The staff sidebar's background now runs the full height of long pages.
+- The participant phone's My event and More screens are grouped lists with colored icon
+  tiles, desk notes carry the megaphone tile, and the agenda uses neutral times with a blue
+  current row, matching the approved mockup.
 - The participant app's tabs are now Today, Agenda, My event and More. My event holds
   the cards for what this event uses: My pitch and Customer nominations when Judging
   is on, My results when Judging or the quiz is on, and Guides & references. More
