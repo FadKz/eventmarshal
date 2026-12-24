@@ -68,10 +68,10 @@ class PublicFastPaths(unittest.TestCase):
 
     def test_every_shared_file_a_page_names_carries_the_version(self):
         for name in os.listdir(access.S.STATIC):
-            if name.endswith(('.html', '.js')):
+            if name.endswith(('.html', '.js', '.css')):
                 with open(os.path.join(access.S.STATIC, name), 'rb') as source:
                     served = access.S.version_assets(source.read()).decode('utf-8')
-                for asset, rest in re.findall(r'/static/([A-Za-z0-9._-]+)(\??)', served):
+                for asset, rest in re.findall(r'/static/((?:fonts/)?[A-Za-z0-9._-]+)(\??)', served):
                     if asset in access.S.PUBLIC_ASSETS:
                         with self.subTest(file=name, asset=asset):
                             self.assertEqual(rest, '?')
@@ -106,7 +106,7 @@ class PublicFastPaths(unittest.TestCase):
         for name in os.listdir(static):
             if name.endswith(('.html', '.js', '.css')):
                 with open(os.path.join(static, name), encoding='utf-8') as source:
-                    wanted.update(re.findall(r'/static/([A-Za-z0-9._-]+)', source.read()))
+                    wanted.update(re.findall(r'/static/([A-Za-z0-9._/-]+)', source.read()))
         self.assertIn('passkeys.js', wanted)
         self.assertIn('welcome.js', wanted)
         for name in sorted(wanted):

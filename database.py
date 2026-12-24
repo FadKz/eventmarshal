@@ -157,7 +157,7 @@ _READS = threading.local()
 
 # Small settings read by almost every screen, fetched together in one statement.
 _SETTING_KEYS = ('event_configuration', 'event_record', 'mode', 'clock', 'final', 'reveal', 'program',
-                 'public', 'calib', 'attendees')
+                 'public', 'calib', 'attendees', 'event_logo')
 _SETTING_FILTER = "k IN (%s) OR k LIKE 'sclock:%%'" % ",".join("'%s'" % key for key in _SETTING_KEYS)
 
 

@@ -80,7 +80,8 @@ const test=async(name,fn)=>{try{await fn();console.log('PASS '+name);}catch(e){c
     const data={...publicState,scene:'info',scene_override:'info'};
     for(const hall of [false,true])for(const status of ['ready','completed']){
       const d=await load('live.html','/live?scene=pitch',{'/api/public':{...data,final:{...data.final,status},reveal:status==='completed'?'winners':'hidden'}},hall);d.window.eval('draw()');
-      assert(d.window.document.body.classList.contains('sc-info'),'Explicit info scene must not be replaced by Final');
+      if(hall)assert.equal(d.window.hallData.scene,'info','Explicit info scene must not be replaced by Final');
+      else assert(d.window.document.body.classList.contains('sc-info'),'Explicit info scene must not be replaced by Final');
       d.window.close();
     }
   });

@@ -91,6 +91,13 @@ The deployer must supply a public origin, TLS termination, the principals file
 and any optional AI gateway. Model calls are disabled unless the AI gateway is
 explicitly enabled and configured.
 
+## Room screen design
+
+Read `display.design` for the templates, options, agenda section ids and current design.
+`display.design_draft` saves a draft with a note on what you chose and why; it never
+changes the room screen. An Organizer reviews and publishes it in Event Operations,
+Screen design. See `SCREEN-DESIGN.md`.
+
 ## Experimental Engagement Hub
 
 When `EVENTMARSHAL_ENGAGEMENT_V2=1`, the `engagement.state` resource reads a page of

@@ -49,7 +49,8 @@ or Authentik is optional; see [`docs/SSO.md`](docs/SSO.md).
   sign-in details also needs `EVENTMARSHAL_PUBLIC_URL`.
 - Push: `EVENTMARSHAL_VAPID_SUBJECT` and a VAPID private key.
 - AI: an HTTPS OpenAI-compatible `EVENTMARSHAL_AI_BASE_URL`, `EVENTMARSHAL_AI_API_KEY` and an
-  optional restricted relay socket in `EVENTMARSHAL_AI_SOCKET`.
+  optional restricted relay socket in `EVENTMARSHAL_AI_SOCKET`. The room screen designer also
+  needs `EVENTMARSHAL_DESIGN_AI_ENABLED=1`; see [`docs/SCREEN-DESIGN.md`](docs/SCREEN-DESIGN.md).
 - Agent API/MCP: a digest-only principals file plus deployment-specific
   `EVENTMARSHAL_AGENT_REALM`, `EVENTMARSHAL_AGENT_PERSONA` and `EVENTMARSHAL_AGENT_AUDIENCE` values.
 

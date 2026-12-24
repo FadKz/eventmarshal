@@ -14,6 +14,7 @@ import uuid
 import audience_questions
 import event_access
 import event_config
+import event_design
 import event_mail
 import event_quiz
 import event_record
@@ -972,6 +973,33 @@ def _display(s, args, actor, principal):
     s.kv_set('public', args['mode'])
     s.audit(actor, 'public', args['mode'])
     return _program(s, {})
+
+
+DESIGN_COLOUR = string(7, 7, pattern='^#[0-9a-fA-F]{6}$')
+DESIGN = obj({
+    'template': choices(*event_design.TEMPLATES), 'background': DESIGN_COLOUR, 'accent': DESIGN_COLOUR, 'accent2': DESIGN_COLOUR,
+    'backdrop': choices(*event_design.BACKDROPS), 'font': choices(*event_design.FONTS), 'corners': choices(*event_design.CORNERS),
+    'graphics': choices(*event_design.GRAPHICS), 'motion': BOOL, 'logo_size': choices(*event_design.LOGO_SIZES),
+    'show': obj({name: BOOL for name in event_design.SHOW}),
+    'sections': {'type': 'object', 'propertyNames': AGENDA_ID, 'maxProperties': event_design.MAX_SECTIONS,
+                 'additionalProperties': obj({'icon': choices(*event_design.ICONS), 'layout': choices(*event_design.LAYOUTS)})},
+}, ('template',))
+
+
+@resource('display.design', 'Read the room screen design: templates, options, the published design, the current draft and the agenda '
+          'section IDs that can have their own graphic and layout.', 'event:read')
+def _display_design(s, args):
+    return event_design.describe(s)
+
+
+@command('display.design_draft', 'Save a room screen design as the draft for a person to review. This never changes the room screen: '
+         'an Organizer previews and publishes the draft in Event Operations, Screen design. Use note to say what you chose and why.',
+         'event:write', obj({'design': DESIGN, 'note': string(event_design.NOTE_LENGTH), 'revision': integer(0, 2**31 - 1)}, ('design', 'revision')))
+def _display_design_draft(s, args, actor, principal):
+    try:
+        return event_design.change(s, 'save', args['revision'], actor, design=args['design'], note=args.get('note', ''), by='agent')
+    except event_design.Conflict as error:
+        raise CommandError(error.code, str(error), 409) from None
 
 
 @command('display.reveal', 'Select hidden scores, the preliminary top three, or already published winners.',

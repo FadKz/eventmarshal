@@ -769,7 +769,7 @@ async function checkWorkspace(info) {
   check('desk opens with the stored sign-in', await until(() => !$(dk, '#app').hidden && $$(dk, '.grid .st').length === 8), $$(dk, '.grid .st').length);
   snap(dk, 'desk-run');
   check('desk shows the round and links back to Admin', $(dk, '#hr').textContent.includes('Round 1') && !!$(dk, '#eventmarshal-nav-links a[href="/admin"]'));
-  check('desk lists operational sections and omits management', $$(dk, '#nav button').map(b => b.dataset.t).join(',') === 'home,run,scores,quiz,audience,participants,display,final,calib');
+  check('desk lists operational sections and omits management', $$(dk, '#nav button').map(b => b.dataset.t).join(',') === 'home,run,scores,quiz,audience,participants,display,design,final,calib');
   check('station 1 card shows submitted', $$(dk, '.grid .st')[0].textContent.includes('Submitted'), $$(dk, '.grid .st')[0].textContent);
   for (const [t, needle] of [['scores', 'Leaderboard'], ['final', 'Final control'], ['calib', 'Calibration']]) {
     click(dk, '#nav button[data-t="' + t + '"]');

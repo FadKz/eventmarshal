@@ -4,6 +4,8 @@ The source of truth for the public identity is [`brand/BRAND.md`](../brand/BRAND
 Product interfaces use a dark event-night foundation, restrained cyan/violet
 motion cues and mint for ready or accepted states.
 
+The room screen has its own themes, chosen for each event; see [`SCREEN-DESIGN.md`](SCREEN-DESIGN.md).
+
 ## Semantic tokens
 
 | Purpose | Value |

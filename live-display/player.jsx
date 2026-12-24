@@ -3,13 +3,24 @@ import {createRoot} from 'react-dom/client';
 import {Player} from '@remotion/player';
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
 
-const labels = {info:'Event agenda', prep:'Team preparation', pitch:'Preliminary pitches', scores:'Preliminary leaderboard',
+const labels = {info:'Event agenda', pitch:'Preliminary pitches', scores:'Preliminary leaderboard',
   final:'The Final', awards:'Awards', message:'Event update', quiz:'Event quiz', audience:'Audience question'};
 const stations = {waiting:'Ready', pitch:'Pitching', feedback:'Feedback', change:'Changeover', scored:'Scored'};
 const name = team => team?.partner || (team?.pair ? 'Team ' + team.pair : '');
 const time = seconds => {
   const rounded = Math.max(0, Math.ceil(seconds));
   return Math.floor(rounded / 60) + ':' + String(rounded % 60).padStart(2, '0');
+};
+// Section graphics, marks and layouts come from the shared theme layer
+// (static/live-theme.js), so the preview and the room always match.
+const theme = () => typeof EM === 'undefined' ? null : EM.liveTheme;
+const Art = memo(({name, style}) => <div className="hall-art" aria-hidden="true" dangerouslySetInnerHTML={{__html:theme()?.art(name, style) || ''}}/>);
+const Mark = memo(({name}) => <span className="hall-mark" aria-hidden="true" dangerouslySetInnerHTML={{__html:theme()?.mark(name) || ''}}/>);
+const sectionOf = (data, index, scene) => theme()?.section(data.design, data.program.items[index], index, scene) || {icon:'star', layout:'agenda'};
+// Titles run from "Lunch" to a full sentence. Each length gets the largest size that still holds two or three lines.
+const titleSize = (text, wide) => {
+  const n = String(text || '').length, size = n <= 9 ? 190 : n <= 16 ? 158 : n <= 26 ? 128 : n <= 44 ? 102 : n <= 80 ? 78 : 58;
+  return {fontSize:'calc(' + (wide ? size : Math.min(size, 118) * (n > 16 ? .8 : .92)) + 'px * var(--head-scale))'};
 };
 // The room clock shows the venue's local time, as the plain renderer does.
 const eventTime = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit'});
@@ -28,20 +39,76 @@ function Clock({label, value, left, duration, caption}) {
   </div>;
 }
 
-function Agenda({program}) {
-  const items = program.items.slice(program.index, program.index + 4);
+function Agenda({data, count = 4}) {
+  const {program} = data;
+  const items = program.items.slice(program.index, program.index + count);
   return <div className="hall-card"><h3>On the agenda</h3><ol className="hall-agenda">
     {items.map((item, i) => <li key={program.index+i} aria-current={i === 0 ? 'step' : undefined}>
-      <time>{item.time}</time><span>{item.title}</span>
+      <time>{item.time}</time><Mark name={sectionOf(data, program.index + i).icon}/><span>{item.title}</span>
     </li>)}
   </ol></div>;
 }
 
+// The whole day on one screen, in up to three columns of six.
+function Programme({data}) {
+  const {program} = data;
+  const start = Math.max(0, Math.min(program.index - 5, program.items.length - 18));
+  const items = program.items.slice(start, start + 18);
+  return <ol className="hall-day" style={{gridTemplateRows:'repeat(' + Math.min(6, Math.max(4, Math.ceil(items.length / 3))) + ',auto)'}}>
+    {items.map((item, i) => <li key={start+i} aria-current={start + i === program.index ? 'step' : undefined} data-past={start + i < program.index || undefined}>
+      <Mark name={sectionOf(data, start + i).icon}/><div><time>{item.time}</time><strong>{item.title}</strong></div>
+    </li>)}
+  </ol>;
+}
+
+function When({item, next}) {
+  return <div className="hall-label hall-when">{[item.time && (next?.time ? item.time + ' to ' + next.time : item.time), item.who].filter(Boolean).join(' · ')}</div>;
+}
+
+function Steps({current, limit = 4}) {
+  const todo = (current.do?.length ? current.do : [current.line]).filter(Boolean).slice(0, limit);
+  if (!todo.length) return null;
+  return todo.length === 1 ? <p className="hall-lead">{todo[0]}</p> :
+    <ol className="hall-steps-list">{todo.map((item,i) => <li key={i}><b>{i+1}</b><span>{item}</span></li>)}</ol>;
+}
+
+function Ring({left, duration, children}) {
+  const length = 2 * Math.PI * 218, share = duration > 0 ? Math.max(0, Math.min(1, left / duration)) : 0;
+  return <div className="hall-ring"><svg viewBox="0 0 480 480" aria-hidden="true">
+    <circle cx="240" cy="240" r="218" className="hall-ring-track"/>
+    <circle cx="240" cy="240" r="218" className="hall-ring-left" strokeDasharray={length} strokeDashoffset={length * (1 - share)}/>
+  </svg><div>{children}</div></div>;
+}
+
+function Section({data, scene, now, plan, remaining, reduced, compact}) {
+  const {program} = data;
+  const current = program.items[program.index] || {}, next = program.items[program.index + 1];
+  const {icon, layout} = sectionOf(data, program.index, scene);
+  const graphics = data.design?.graphics || 'illustrated';
+  const title = wide => <Entrance reduced={reduced}><h2 style={titleSize(current.title, wide && !compact)}>{current.title}</h2></Entrance>;
+  if (layout === 'programme') return <div className="hall-section">
+    <When item={current} next={next}/>{title(false)}<Programme data={data}/></div>;
+  if ((layout === 'countdown' || scene === 'prep') && remaining !== null) {
+    const over = remaining <= 0, prep = scene === 'prep';
+    return <div className="hall-section hall-split hall-split-ring">
+      <div>{graphics !== 'none' && <Mark name={icon}/>}<When item={current} next={next}/>{title(true)}<Steps current={current} limit={3}/></div>
+      <Ring left={remaining} duration={plan}>
+        <strong data-over={over || undefined}>{prep && over ? '+' + time(-remaining) : over ? 'Now' : time(remaining)}</strong>
+        <span>{prep ? (over ? 'Running over' : 'Time left to prepare') : over ? 'Starting shortly' : next?.time ? 'Back at ' + next.time : 'left'}</span>
+      </Ring></div>;
+  }
+  if (layout === 'agenda') return <div className="hall-section hall-split">
+    <div>{graphics !== 'none' && <Mark name={icon}/>}<When item={current} next={next}/>{title(false)}<Steps current={current}/></div>
+    {!compact && <Agenda data={data}/>}</div>;
+  return <div className={'hall-section hall-split hall-split-art' + (graphics === 'none' || compact ? ' hall-solo' : '')}>
+    <div><When item={current} next={next}/>{title(true)}<Steps current={current} limit={3}/></div>
+    {!compact && graphics !== 'none' && <Entrance delay={3} reduced={reduced}><Art name={icon} style={graphics}/></Entrance>}</div>;
+}
+
 function Current({current, pitch, steps, reduced}) {
-  const todo = (current.do?.length ? current.do : [current.line]).filter(Boolean).slice(0, pitch ? 2 : 3);
   return <div className="hall-current">
-    <Entrance reduced={reduced}><h2>{current.title}</h2></Entrance>
-    <ol>{todo.map((item,i) => <li key={i}>{item}</li>)}</ol>
+    <Entrance reduced={reduced}><h2 style={titleSize(current.title, false)}>{current.title}</h2></Entrance>
+    <Steps current={current} limit={pitch ? 2 : 3}/>
     {pitch && <div className="hall-steps">{steps.slice(0,4).map((step,i) =>
       <div key={i}><strong>{step.name}</strong><span>{step.minutes} min</span></div>
     )}</div>}
@@ -108,13 +175,15 @@ function Final({data, elapsed, names}) {
 function Awards({data, reduced}) {
   const podium = (data.podium || []).filter(team => [1,2,3].includes(team.rank));
   const winners = data.reveal === 'winners';
-  if (!podium.length) return <div className="hall-message"><h2>Awards</h2><p>The winners will be announced shortly.</p></div>;
+  if (!podium.length) return <div className="hall-section hall-split hall-split-art">
+    <div><Entrance reduced={reduced}><h2 style={titleSize('Awards', true)}>Awards</h2></Entrance><p className="hall-lead">The winners will be announced shortly.</p></div>
+    {data.design?.graphics !== 'none' && <Entrance delay={3} reduced={reduced}><Art name="awards" style={data.design?.graphics}/></Entrance>}</div>;
   return <div className="hall-awards"><h2>{winners ? 'Congratulations' : 'Preliminary top three'}</h2>
     <div className="hall-podium">{[2,1,3].map(rank => {
       const team = podium.find(item => item.rank === rank);
       if (!team) return null;
       return <Entrance key={rank} delay={rank === 1 ? 0 : 5} reduced={reduced}><div className="hall-card" data-rank={rank}>
-        <div className="hall-label">{['','1st place','2nd place','3rd place'][rank]}</div>
+        <div className="hall-label">{rank === 1 && <Mark name="awards"/>}{['','1st place','2nd place','3rd place'][rank]}</div>
         <strong>{name(team)}</strong><p>Team {team.pair}</p>
         {Number.isFinite(team.total) && <b>{team.total}<small>{winners ? ' / 5' : ' pts'}</small></b>}
       </div></Entrance>;
@@ -179,37 +248,34 @@ const Scene = memo(function Scene({data, scene, now, elapsed, stale, top, page, 
   const clock = data.clock || {};
   const pitchLeft = Math.max(0, (clock.phase_left || 0) - (clock.running ? elapsed : 0));
   const question = scene === 'quiz' || scene === 'audience';
-  const board = !question && Array.isArray(data.quiz_leaderboard);
+  // Standings share the screen once there are any; an empty card says nothing to the room.
+  const board = !question && Array.isArray(data.quiz_leaderboard) && data.quiz_leaderboard.length > 0;
+  const show = data.design?.show || {};
+  const section = scene === 'info' || scene === 'message' || scene === 'prep' || (scene === 'scores' && data.off);
   return <AbsoluteFill className={'hall'+(question ? ' hall-quiz-fullscreen' : '')+(board?' hall-has-quiz-board':'')} dir={dir}>
-    {header && !question && <header className="hall-header"><h1>{data.event}</h1>
-      <div>{data.rehearsal && <span className="hall-rehearsal">Rehearsal</span>}<time>{eventTime.format(new Date(now*1000))}</time></div>
+    {header && !question && <header className="hall-header">
+      {data.logo ? <h1><img className="event-logo" data-plate={data.logo.plate} src={data.logo.url} alt={data.event}/></h1> : <h1>{data.event}</h1>}
+      <div>{data.rehearsal && <span className="hall-rehearsal">Rehearsal</span>}{show.clock !== false && <time>{eventTime.format(new Date(now*1000))}</time>}</div>
     </header>}
-    <div className="hall-eyebrow">{labels[scene]}{question && data.rehearsal && <span className="hall-rehearsal">Rehearsal</span>}{stale && <span role="status">Connection lost · display paused</span>}</div>
-    {data.program.announce && <div className="hall-announcement">{data.program.announce}</div>}
+    <div className="hall-eyebrow">{!section && labels[scene]}{question && data.rehearsal && <span className="hall-rehearsal">Rehearsal</span>}{stale && <span role="status">Connection lost · display paused</span>}</div>
+    {data.program.announce && <div className="hall-announcement"><span className="hall-mark" aria-hidden="true"><svg className="lt-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10v4h3l8 5V5L7 10zM18.5 9a4 4 0 0 1 0 6"/></svg></span><span>{data.program.announce}</span></div>}
     <div className="hall-content"><div className="hall-programme">
       {scene === 'quiz' && <QuizScene quiz={data.quiz} now={now} reduced={reduced} rows={data.quiz_leaderboard}/>}
       {scene === 'audience' && <AudienceScene question={data.audience} now={now} reduced={reduced}/>}
-      {scene === 'info' && <div className="hall-grid"><Current current={current} reduced={reduced}/><Agenda program={program}/></div>}
-      {scene === 'prep' && <div className="hall-grid"><Current current={current} reduced={reduced}/>
-        <Clock label={remaining < 0 ? 'Preparation running over' : 'Briefing and preparation time left'}
-          value={remaining === null ? '—' : (remaining < 0 ? '+' : '') + time(Math.abs(remaining))}
-          left={remaining || 0} duration={plan} caption="Follow the host for the call to pitch."/></div>}
+      {section && <Section {...{data, scene, now, plan, remaining, reduced}} compact={board}/>}
       {scene === 'pitch' && <div className="hall-grid"><Current current={current} pitch steps={data.steps} reduced={reduced}/>
         <div className="hall-stack">{data.mode === 'desk' && clock.kind !== 'final' &&
           <Clock label={'Round ' + clock.round + ' · ' + (!clock.started_any ? 'Get ready' :
             clock.running ? ({pitch:'Pitch',feedback:'Feedback',change:'Changeover',over:'Time is up'}[clock.phase] || 'Pitch') : 'Paused')}
             value={clock.started_any ? time(pitchLeft) : '—'}/>}<Progress data={data}/></div></div>}
-      {scene === 'scores' && (data.off ? <div className="hall-message"><h2>{current.title}</h2>
-        <p>{current.line || 'Scores will appear when the Desk releases them.'}</p></div> :
-        <Scores {...{data, names, page, top, rotate, reduced}}/>)}
+      {scene === 'scores' && !data.off && <Scores {...{data, names, page, top, rotate, reduced}}/>}
       {scene === 'final' && <Final {...{data, elapsed, names}}/>}
       {scene === 'awards' && <Awards {...{data,reduced}}/>}
-      {scene === 'message' && <div className="hall-message"><h2>{current.title}</h2><p>{current.line || current.do?.[0]}</p></div>}
     </div>{board && <QuizBoard rows={data.quiz_leaderboard}/>}</div>
-    {!question && <footer className="hall-footer">
-      <div className="hall-track" aria-label="Programme progress">{program.items.map((item,i) =>
-        <i key={i} data-stage={i === program.index ? 'now' : i < program.index ? 'done' : 'later'}/>)}</div>
-      <div><span>{current.time} · {current.title}</span>{next && <span><b>Up next</b> · {next.time} · {next.title}</span>}</div>
+    {!question && (show.progress !== false || show.next !== false) && <footer className="hall-footer">
+      {show.progress !== false && <div className="hall-track" aria-label="Programme progress">{program.items.map((item,i) =>
+        <i key={i} data-stage={i === program.index ? 'now' : i < program.index ? 'done' : 'later'}/>)}</div>}
+      {show.next !== false && next && <div className="hall-next"><b>Up next</b><Mark name={sectionOf(data, program.index + 1).icon}/><strong>{next.title}</strong><time>{next.time}</time></div>}
     </footer>}
   </AbsoluteFill>;
 });

@@ -59,6 +59,25 @@ class RequestGuard:
                 self.condition.notify_all()
 
     @contextmanager
+    def released(self):
+        """Give up this thread's read hold while it waits on something slow, such as
+        a model, so a queued writer does not stall every other request. The caller
+        must check afterwards that its workspace and session still stand."""
+        with self.condition:
+            held = getattr(self.local, 'reads', 0)
+            self.readers -= held
+            self.local.reads = 0
+            self.condition.notify_all()
+        try:
+            yield
+        finally:
+            with self.condition:
+                while held and (self.writer is not None or self.waiting):
+                    self.condition.wait()
+                self.readers += held
+                self.local.reads = held
+
+    @contextmanager
     def write(self):
         ident = threading.get_ident()
         with self.condition:
