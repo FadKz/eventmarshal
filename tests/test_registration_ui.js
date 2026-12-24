@@ -6,8 +6,8 @@ const html=fs.readFileSync('static/registration.html','utf8');
 const script=fs.readFileSync('static/registration.js','utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function fixture(people){
- const dom=new JSDOM(html,{url:'https://event.example.com/registration#participants',runScripts:'outside-only'});
- const w=dom.window;w.setInterval=()=>0;w.scrollTo=()=>{};
+ const dom=new JSDOM(html,{url:'https://event.example.com/registration',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window;const intervals=[];w.setInterval=(run,every)=>{intervals.push({run,every});return 0;};w.scrollTo=()=>{};
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  let state={revision:'v1',roster_locked:false,rehearsal:true,teams:[
@@ -19,36 +19,105 @@ async function fixture(people){
  w.EM={esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),profile:{mount(){}},api:async(path,options)=>{
   if(!options)return structuredClone(state);
   const b=options.body;calls.push(b);if(pending)await pending;if(fail)throw fail;
-  const person=state.teams.find(t=>t.pair===b.pair)?.members.find(p=>p.id===b.member);
-  if(b.action==='checkin'){person.checked_in=b.checked_in;person.checked_in_at=b.checked_in?Date.now()/1000:null;state.revision='v'+(calls.length+1);}
+  if(b.action==='checkin')for(const item of b.people||[b]){
+   const person=state.teams.find(t=>t.pair===item.pair)?.members.find(p=>p.id===item.member);
+   person.checked_in=b.checked_in;person.checked_in_at=b.checked_in?Date.now()/1000:null;
+  }
   if(b.action==='walk_in'){const pair=Math.max(...state.teams.map(t=>t.pair))+1;state.teams.push({pair,partner:b.company||'',station:0,round:0,scenario:'',members:[{id:1,name:b.name,checked_in:b.checked_in,checked_in_at:Date.now()/1000,has_password:false}]});return {ok:true,pair,member:1,state:structuredClone(state)};}
   return {ok:true,state:structuredClone(state)};
  }};
  w.eval(script);await tick();
- return {w,doc:w.document,calls,close:()=>w.close(),hold:()=>new Promise(resolve=>{pending=new Promise(r=>resolve(r));}),fail:error=>{fail=error;},state};
+ return {w,doc:w.document,calls,close:()=>w.close(),hold:()=>new Promise(resolve=>{pending=new Promise(r=>resolve(r));}),fail:error=>{fail=error;},state,intervals,type(value){const input=w.document.querySelector('#registration-search');input.value=value;input.dispatchEvent(new w.Event('input'));},key(key){w.document.querySelector('#registration-search').dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));}};
 }
 
-test('flat accessible table supports token search, exact team number and attendance filters',async()=>{
+const names=f=>Array.from(f.doc.querySelectorAll('#registration-list .registration-who strong'),x=>x.textContent);
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+test('search combines words, ignores accents, matches a team number exactly and forgives typos',async()=>{
  const f=await fixture();try{
-  assert.ok(f.doc.querySelector('table[aria-label="Participant arrivals"]'));
-  const search=f.doc.querySelector('#registration-search');search.value='zoe acme';search.dispatchEvent(new f.w.Event('input'));
-  assert.equal(f.doc.querySelectorAll('tbody tr').length,1);assert.match(f.doc.querySelector('tbody').textContent,/Zoë/);
-  search.value='1';search.dispatchEvent(new f.w.Event('input'));assert.equal(f.doc.querySelectorAll('tbody tr').length,2);
-  const filter=f.doc.querySelector('#registration-filter');filter.value='waiting';filter.dispatchEvent(new f.w.Event('change'));
-  assert.equal(f.doc.querySelectorAll('tbody tr').length,1);assert.equal(f.doc.querySelectorAll('tbody [data-action="qr"]').length,0);
+  assert.deepEqual(names(f),['Alex Example','Zoë Example','Sam Example'],'people still waiting come first');
+  f.type('zoe acme');assert.deepEqual(names(f),['Zoë Example']);
+  f.type('1');assert.deepEqual(names(f),['Zoë Example','Sam Example']);
+  f.type('Alxe');assert.deepEqual(names(f),['Alex Example']);
+  assert.match(f.doc.querySelector('#registration-list').textContent,/Did you mean/);
+  f.type('Nobody Known');assert.deepEqual(names(f),[]);
+  assert.match(f.doc.querySelector('[data-add-typed]').textContent,/Add “Nobody Known” as a walk-in/);
  }finally{f.close();}
 });
 
-test('check-in sends one revision-checked request and leaves a named handoff after row is filtered out',async()=>{
+test('filters narrow the list and say when a match is outside them',async()=>{
  const f=await fixture();try{
-  const filter=f.doc.querySelector('#registration-filter');filter.value='waiting';filter.dispatchEvent(new f.w.Event('change'));
-  let release;const pending=new Promise(r=>{release=r;});f.w.EM.api=((old)=>async(...args)=>{if(args[1])await pending;return old(...args);})(f.w.EM.api);
+  f.doc.querySelector('#registration-filter [data-filter=waiting]').click();
+  assert.deepEqual(names(f),['Alex Example','Zoë Example']);
+  f.type('Sam');assert.deepEqual(names(f),[]);
+  f.doc.querySelector('[data-everyone]').click();assert.deepEqual(names(f),['Sam Example']);
+ }finally{f.close();}
+});
+
+test('check-in sends one request for the named person and leaves a receipt with where to go',async()=>{
+ const f=await fixture();try{
+  let release;const wait=new Promise(r=>{release=r;});f.w.EM.api=((old)=>async(...args)=>{if(args[1])await wait;return old(...args);})(f.w.EM.api);
   const button=f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]');button.click();button.click();
-  assert.equal(button.disabled,true);release();await tick();await tick();
-  assert.equal(f.calls.length,1);assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0])),{revision:'v1',action:'checkin',pair:1,member:1,checked_in:true});
-  const receipt=f.doc.querySelector('#registration-receipt');assert.equal(receipt.hidden,false);assert.match(receipt.textContent,/Zoë Example/);assert.match(receipt.textContent,/Station 2/);
-  assert.equal(f.doc.querySelector('tbody [data-slot="1:1"]'),null);
+  assert.match(f.doc.querySelector('#registration-list').textContent,/Saving/);
+  assert.equal(f.doc.querySelector('#registration-receipt').hidden,true,'nothing is claimed before it is saved');
+  release();await tick();await tick();
+  assert.deepEqual(plain(f.calls),[{action:'checkin',checked_in:true,pair:1,member:1,name:'Zoë Example'}]);
+  const receipt=f.doc.querySelector('#registration-receipt');assert.equal(receipt.hidden,false);
+  assert.match(receipt.textContent,/Zoë Example is checked in/);assert.match(receipt.textContent,/Station 2/);assert.match(receipt.textContent,/whole team is here/);
+  assert.equal(f.doc.activeElement.id,'registration-receipt-title');
   f.doc.querySelector('#registration-next').click();assert.equal(receipt.hidden,true);assert.equal(f.doc.activeElement.id,'registration-search');
+ }finally{f.close();}
+});
+
+test('Enter checks in the only match and is ready for the next name, but never guesses',async()=>{
+ const f=await fixture();try{
+  f.type('Example');f.key('Enter');await tick();
+  assert.equal(f.calls.length,0);assert.match(f.doc.querySelector('#registration-status').textContent,/3 people match/);
+  f.type('Alxe');f.key('Enter');await tick();assert.equal(f.calls.length,0,'a similar spelling needs a deliberate choice');
+  f.key('ArrowDown');f.key('Enter');await tick();await tick();
+  assert.equal(f.calls[0].name,'Alex Example');
+  assert.equal(f.doc.querySelector('#registration-search').value,'');assert.equal(f.doc.activeElement.id,'registration-search');
+  f.type('zoe');f.key('Enter');await tick();await tick();assert.equal(f.calls[1].name,'Zoë Example');
+  f.type('sam');f.key('Enter');await tick();assert.equal(f.calls.length,2);
+  assert.match(f.doc.querySelector('#registration-status').textContent,/already checked in/);
+ }finally{f.close();}
+});
+
+test('a whole team is checked in with one press',async()=>{
+ const f=await fixture();try{
+  f.state.teams[0].members[1].checked_in=false;f.doc.querySelector('#refresh-registration').click();await tick();
+  assert.equal(f.doc.querySelector('#registration-team').hidden,true);
+  f.type('1');f.doc.querySelector('#registration-team button').click();await tick();await tick();
+  assert.deepEqual(plain(f.calls),[{action:'checkin',checked_in:true,people:[{pair:1,member:1,name:'Zoë Example'},{pair:1,member:2,name:'Sam Example'}]}]);
+  assert.match(f.doc.querySelector('#registration-receipt-title').textContent,/Zoë Example and Sam Example are checked in/);
+ }finally{f.close();}
+});
+
+test('check-ins wait for a lost connection and are saved when it returns',async()=>{
+ const f=await fixture();try{
+  const flush=f.intervals.find(item=>item.every===5000).run;
+  f.fail(new TypeError('Failed to fetch'));
+  f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]').click();await tick();await tick();
+  assert.match(f.doc.querySelector('#registration-status').textContent,/No connection/);
+  assert.match(f.doc.querySelector('#registration-list').textContent,/Not saved yet/);
+  assert.equal(f.doc.querySelector('#registration-receipt').hidden,true);
+  assert.equal(f.doc.querySelector('#total-present').textContent,'1','a waiting check-in is not counted');
+  const leaving=new f.w.Event('beforeunload',{cancelable:true});f.w.dispatchEvent(leaving);assert.equal(leaving.defaultPrevented,true);
+  f.fail(null);await flush();await tick();
+  assert.equal(f.calls.length,2);assert.equal(f.state.teams[0].members[0].checked_in,true);
+  assert.equal(f.doc.querySelector('#total-present').textContent,'2');
+  assert.match(f.doc.querySelector('#registration-status').textContent,/Back online/);
+ }finally{f.close();}
+});
+
+test('signing out names the check-ins that never reached the event',async()=>{
+ const f=await fixture();try{
+  f.fail(new TypeError('Failed to fetch'));
+  f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]').click();await tick();await tick();
+  f.fail(Object.assign(new Error('Your sign-in has ended.'),{status:401}));
+  await f.intervals.find(item=>item.every===5000).run();
+  assert.match(f.doc.querySelector('#registration-status').textContent,/ended.*not saved: Zoë Example/);
+  assert.equal(f.doc.querySelector('#registration-app').hidden,true);assert.equal(f.doc.querySelector('#registration-list').textContent,'');
  }finally{f.close();}
 });
 
@@ -61,20 +130,20 @@ test('participant details show teammates and require confirmation to undo arriva
  }finally{f.close();}
 });
 
-test('conflicts keep search and never claim a successful check-in',async()=>{
+test('refusals keep the search and never claim a successful check-in',async()=>{
  const f=await fixture();try{
-  f.fail(Object.assign(new Error('Registration changed. Review before retrying.'),{status:409}));
-  const search=f.doc.querySelector('#registration-search');search.value='Zoë';search.dispatchEvent(new f.w.Event('input'));
-  f.doc.querySelector('[data-action="checkin"]').click();await tick();await tick();
-  assert.equal(search.value,'Zoë');assert.equal(f.doc.querySelector('#registration-receipt').hidden,true);
-  assert.match(f.doc.querySelector('#registration-status').textContent,/Review before retrying/);
-  assert.equal(f.doc.querySelector('[data-action="checkin"]').disabled,false);
+  f.fail(Object.assign(new Error('Zoë Example is no longer in this place. Search for them again.'),{status:409}));
+  f.type('Zoë');
+  f.doc.querySelector('#registration-list [data-action="checkin"]').click();await tick();await tick();
+  assert.equal(f.doc.querySelector('#registration-search').value,'Zoë');assert.equal(f.doc.querySelector('#registration-receipt').hidden,true);
+  assert.match(f.doc.querySelector('#registration-status').textContent,/Not saved: Zoë Example.*no longer in this place/);
+  assert.equal(f.doc.querySelector('#registration-list [data-action="checkin"]').disabled,false);
  }finally{f.close();}
 });
 
 test('a replaced participant cannot inherit the previous arrival receipt',async()=>{
  const f=await fixture();try{
-  f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]').click();await tick();
+  f.doc.querySelector('[data-action="checkin"][data-slot="1:1"]').click();await tick();await tick();
   assert.equal(f.doc.querySelector('#registration-receipt').hidden,false);
   f.state.teams[0].members[0].name='Replacement Example';
   f.doc.querySelector('#refresh-registration').click();await tick();
@@ -82,11 +151,11 @@ test('a replaced participant cannot inherit the previous arrival receipt',async(
  }finally{f.close();}
 });
 
-test('Participants is a bookmarkable destination',async()=>{
+test('Help and notes is a bookmarkable destination',async()=>{
  const f=await fixture();try{
-  f.doc.querySelector('#registration-people-tab').click();
-  assert.equal(f.w.location.hash,'#participants');assert.equal(f.doc.querySelector('#registration-workspace').hidden,false);
-  f.doc.querySelector('#registration-home-tab').click();assert.equal(f.w.location.hash,'#today');
+  f.doc.querySelector('#registration-desk-tab').click();
+  assert.equal(f.w.location.hash,'#help');assert.equal(f.doc.querySelector('#registration-workspace').hidden,true);
+  f.doc.querySelector('#registration-checkin-tab').click();assert.equal(f.w.location.hash,'#checkin');
  }finally{f.close();}
 });
 
@@ -95,6 +164,7 @@ test('access recovery errors remain visible inside participant details',async()=
   f.doc.querySelector('[data-action="details"][data-slot="1:2"]').click();
   f.fail(Object.assign(new Error('Ask Admin to manage this staff password.'),{status:409}));
   f.doc.querySelector('#registration-detail [data-action="reset"]').click();await tick();await tick();
+  assert.equal(f.calls[0].revision,'v1','password changes still need an up-to-date list');
   assert.equal(f.doc.querySelector('#registration-detail').open,true);
   assert.match(f.doc.querySelector('#registration-detail-error').textContent,/Ask Admin/);
  }finally{f.close();}
@@ -110,11 +180,30 @@ test('full teams explain unavailable moves inside details',async()=>{
  }finally{f.close();}
 });
 
-test('walk-in from Today opens the participant workspace for the arrival handoff',async()=>{
+test('a walk-in starts from the typed name and points at people already on the list',async()=>{
  const f=await fixture();try{
-  f.doc.querySelector('#registration-home-add').click();
-  assert.equal(f.doc.querySelector('#registration-workspace').hidden,false);
-  assert.equal(f.doc.querySelector('#registration-edit').open,true);
+  f.type('Newcomer Person');f.doc.querySelector('[data-add-typed]').click();
+  const form=f.doc.querySelector('#registration-form'),name=form.elements.participant;
+  assert.equal(f.doc.querySelector('#registration-edit').open,true);assert.equal(name.value,'Newcomer Person');
+  assert.equal(f.doc.querySelector('#registration-same-name').hidden,true);
+  name.value='zoe example';name.dispatchEvent(new f.w.Event('input'));
+  assert.equal(f.doc.querySelector('#registration-same-name').hidden,false);assert.equal(form.elements.same_name.required,true);
+  f.doc.querySelector('#registration-lookalikes [data-action="checkin"]').click();await tick();await tick();
+  assert.equal(f.doc.querySelector('#registration-edit').open,false);
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].action,'checkin');assert.equal(f.calls[0].name,'Zoë Example');
+ }finally{f.close();}
+});
+
+test('the QR card says when the phone has signed in',async()=>{
+ const f=await fixture();try{
+  const api=f.w.EM.api;f.w.EM.api=async(path,options)=>({...await api(path,options),...(options?{name:'Sam Example',qr_image:'data:,x',link:'https://event.example.com/join#x',expires_at:Date.now()/1000+300}:{})});
+  f.doc.querySelector('[data-action="details"][data-slot="1:2"]').click();
+  f.doc.querySelector('#registration-detail [data-action="qr"]').click();await tick();await tick();
+  assert.equal(f.doc.querySelector('#registration-access').open,true);assert.equal(f.calls[0].name,'Sam Example');
+  const watch=f.intervals.find(item=>item.every===3000).run;
+  await watch();assert.equal(f.doc.querySelector('#registration-signed-in').hidden,true);
+  f.state.teams[0].members[1].signed_in_at=Date.now()/1000;await watch();
+  assert.equal(f.doc.querySelector('#registration-signed-in').hidden,false);assert.equal(f.doc.querySelector('#registration-qr').hasAttribute('src'),false);
  }finally{f.close();}
 });
 
@@ -164,8 +253,8 @@ test('without teams the desk lists organisations and a walk-in needs no slot',as
  const f=await fixture({grouped:false,growable:true,judging:false,team_size:1});try{
   f.state.teams.forEach(team=>team.members.forEach(member=>{if(!member.name)member.name='Filled Example';}));
   f.doc.querySelector('#refresh-registration').click();await tick();
-  assert.match(f.doc.querySelector('thead').textContent,/Organisation/);
-  assert.doesNotMatch(f.doc.querySelector('tbody').textContent,/Station|Round/);
+  assert.match(f.doc.querySelector('#registration-list').textContent,/Second company/);
+  assert.doesNotMatch(f.doc.querySelector('#registration-list').textContent,/Team|Station|Round/);
   const add=f.doc.querySelector('#add-participant');assert.equal(add.disabled,false);
   add.click();
   assert.equal(f.doc.querySelector('#registration-slot-field').hidden,true);
@@ -175,6 +264,6 @@ test('without teams the desk lists organisations and a walk-in needs no slot',as
   assert.equal(f.calls.at(-1).action,'walk_in');assert.equal(f.calls.at(-1).name,'Walk Example');
   const receipt=f.doc.querySelector('#registration-receipt');assert.equal(receipt.hidden,false);assert.match(receipt.textContent,/Walk Example is checked in/);
   f.doc.querySelector('[data-action="details"][data-slot="1:2"]').click();
-  const panel=f.doc.querySelector('#registration-detail');assert.doesNotMatch(panel.textContent,/Your team|Swap participants/);
+  const panel=f.doc.querySelector('#registration-detail');assert.doesNotMatch(panel.textContent,/Team|Swap participants/);
  }finally{f.close();}
 });

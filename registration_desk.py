@@ -12,6 +12,7 @@ import public_origin
 PATH = '/api/registration'
 REDEEM = '/api/access/registration-link'
 LINK_TTL = 300
+MAX_GROUP = 20
 
 
 class Conflict(ValueError):
@@ -73,11 +74,21 @@ def snapshot(s):
                 'access_revision': credential['revision'] if credential else None})
         teams.append(team)
     credentials = sorted((row['id'], row['revision']) for row in issued.values())
-    revision = hashlib.sha256(json.dumps([teams, credentials], sort_keys=True).encode()).hexdigest()
+    # Arrivals and sign-ins happen all the time and never change who holds a place,
+    # so they are left out: another desk's check-in must not block this desk's edit.
+    held = [{key: value for key, value in team.items() if key != 'members'} |
+            {'members': [{key: value for key, value in person.items() if key not in ('checked_in', 'checked_in_at')}
+                         for person in team['members']]} for team in teams]
+    revision = hashlib.sha256(json.dumps([held, credentials], sort_keys=True).encode()).hexdigest()
+    for team in teams:
+        for person in team['members']:
+            credential = issued.get((team['pair'], person['id']))
+            person['signed_in_at'] = credential['last_used'] if credential else None
     import event_people
+    import event_record
     return {'teams': teams, 'revision': revision, 'rehearsal': s.event_access.active_dataset(s) == 'rehearsal',
             'roster_locked': s.event_config._running(s) or s.event_config._final_started(s),
-            'people': event_people.summary(s)}
+            'people': event_people.summary(s), 'timezone': event_record.public(s)['timezone']}
 
 
 def slot(s, body, prefix='', occupied=True):
@@ -191,6 +202,45 @@ def walk_in(s, body, actor):
             s.event_config.shrink_unused(s, before, actor)
             raise
     return pair, member
+
+
+def expected_person(s, body):
+    """The person staff are looking at must still hold this place.
+
+    Check-in and sign-in QRs are checked against the person instead of the whole
+    roster, so two desks working at once never block each other."""
+    if not isinstance(body, dict):
+        raise ValueError('Choose the people to check in.')
+    name = name_field(body.get('name'), 'participant name')
+    try:
+        row, person = slot(s, body)
+    except Conflict:
+        person = None
+    if not person or person['name'] != name:
+        raise Conflict(f'{name} is no longer in this place. Search for them again.')
+    return row, person
+
+
+def check_in(s, body, actor, ident):
+    """Record or clear an arrival. Repeating it changes nothing, so a retry is safe."""
+    import event_commands
+    if type(body.get('checked_in')) is not bool:
+        raise ValueError('Choose a valid check-in state.')
+    people = body.get('people', [body])
+    if not isinstance(people, list) or not 1 <= len(people) <= MAX_GROUP:
+        raise ValueError(f'Choose between 1 and {MAX_GROUP} people.')
+    # Everyone is verified before anyone is saved.
+    found = [expected_person(s, item) if 'people' in body or 'name' in item else slot(s, item) for item in people]
+    for row, person in found:
+        event_commands._update_participant(s, {'pair': row['pair'], 'member': person['id'],
+            'checked_in': body['checked_in']}, actor, ident)
+
+
+def same_name(s, name):
+    """People already on the list under this name, ignoring case and spacing."""
+    import event_people
+    key = ' '.join(name.split()).casefold()
+    return [item for item in event_people.people(s) if ' '.join(item['name'].split()).casefold() == key]
 
 
 def credential_action(s, h, body, action, actor):
@@ -307,9 +357,18 @@ def handle(s, h, path, body=None):
             h.send(200, snapshot(s))
             return True
         try:
-            if body.get('revision') != snapshot(s)['revision']:
-                raise Conflict('Registration changed. Refresh and review the participant before retrying.')
             action = body.get('action')
+            # Arrivals name the person they are for, and a new person needs only an empty
+            # place, so neither depends on what else changed. Every other edit does.
+            independent = (action in ('checkin', 'qr') and ('name' in body or 'people' in body)) or action in ('walk_in', 'register')
+            if (not independent or 'revision' in body) and body.get('revision') != snapshot(s)['revision']:
+                raise Conflict('Registration changed. Refresh and review the participant before retrying.')
+            if action in ('walk_in', 'register'):
+                if not isinstance(body.get('name'), str) or type(body.get('same_name', False)) is not bool:
+                    raise ValueError('Enter a valid participant name of up to 80 characters.')
+                existing = same_name(s, body['name'])
+                if existing and not body.get('same_name'):
+                    raise Conflict(f"{existing[0]['name']} is already on the list. Check them in there, or confirm this is a different person.")
             if action == 'walk_in':
                 pair, member = walk_in(s, body, ident['role'])
                 result = {'ok': True, 'pair': pair, 'member': member}
@@ -317,14 +376,11 @@ def handle(s, h, path, body=None):
                 update_roster(s, body, action, ident['role'])
                 result = {'ok': True}
             elif action == 'checkin':
-                import event_commands
-                row, person = slot(s, body)
-                if type(body.get('checked_in')) is not bool:
-                    raise ValueError('Choose a valid check-in state.')
-                event_commands._update_participant(s, {'pair': row['pair'], 'member': person['id'],
-                    'checked_in': body['checked_in']}, ident['role'], ident)
+                check_in(s, body, ident['role'], ident)
                 result = {'ok': True}
             elif action in ('issue', 'reset', 'revoke', 'qr'):
+                if action == 'qr' and 'name' in body:
+                    expected_person(s, body)
                 result = credential_action(s, h, body, action, ident['role'])
             else:
                 raise ValueError('Choose a registration action.')

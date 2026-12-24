@@ -38,6 +38,59 @@ class Registration(unittest.TestCase):
         self.assertEqual(team['members'][0]['name'], 'Walk-in Example')
         self.assertFalse(team['members'][0]['has_password'])
 
+    def arrive(self, status=200, **kwargs):
+        return self.f.post(PATH, {'action': 'checkin', 'checked_in': True, **kwargs}, cookie=self.desk, status=status)[0]
+
+    def member(self, pair, member):
+        return next(row for row in self.snapshot()['teams'] if row['pair'] == pair)['members'][member-1]
+
+    def test_two_desks_do_not_block_each_other(self):
+        name = self.member(1, 1)['name']
+        before = self.snapshot()['revision']
+        first = self.arrive(pair=1, member=1, name=name)
+        self.assertEqual(first['state']['revision'], before, 'an arrival is not a roster change')
+        at = self.member(1, 1)['checked_in_at']
+        # Repeating a check-in, for example after a lost answer, keeps the first time.
+        self.arrive(pair=1, member=1, name=name)
+        self.assertEqual(self.member(1, 1)['checked_in_at'], at)
+        # An edit prepared before that arrival still goes through.
+        self.f.post(PATH, {'action': 'correct', 'revision': before, 'pair': 1, 'member': 1, 'name': 'Corrected Example'},
+                    cookie=self.desk)
+        # The other desk still shows the old name: it is told, and nothing changes.
+        refused = self.arrive(409, pair=1, member=1, name=name)
+        self.assertIn('no longer in this place', refused['error'])
+        # Without a name the whole list must be up to date, as before.
+        self.arrive(409, pair=1, member=1, revision=before)
+        self.arrive(409, pair=1, member=1)
+
+    def test_a_team_is_checked_in_together_or_not_at_all(self):
+        self.command('register', pair=1, member=2, name='Second Example')
+        people = [{'pair': 1, 'member': 1, 'name': self.member(1, 1)['name']}, {'pair': 1, 'member': 2, 'name': 'Second Example'}]
+        self.arrive(409, people=[people[0], {**people[1], 'name': 'Someone Else'}])
+        self.assertFalse(self.member(1, 1)['checked_in'])
+        self.arrive(people=people)
+        self.assertTrue(self.member(1, 1)['checked_in'] and self.member(1, 2)['checked_in'])
+        for bad in ([], [1], 'x', people * 11, [{'pair': 1, 'member': 1}]):
+            self.arrive(400, people=bad)
+
+    def test_the_same_name_is_added_twice_only_on_purpose(self):
+        name = self.member(1, 1)['name']
+        body = {'action': 'register', 'pair': 2, 'member': 1, 'name': '  ' + name.upper()}
+        refused = self.f.post(PATH, body, cookie=self.desk, status=409)[0]
+        self.assertIn('already on the list', refused['error'])
+        self.f.post(PATH, {**body, 'same_name': 'yes'}, cookie=self.desk, status=400)
+        self.f.post(PATH, {**body, 'same_name': True}, cookie=self.desk)
+        self.assertEqual(self.member(2, 1)['name'], name.upper())
+
+    def test_desk_sees_when_a_phone_signed_in(self):
+        self.assertIsNone(self.member(1, 1)['signed_in_at'])
+        qr = self.qr_from('event.example.com', 200, public_url='https://event.example.com')
+        before = self.snapshot()['revision']
+        self.assertIsNone(self.member(1, 1)['signed_in_at'])
+        self.f.post(REDEEM, {'code': urlsplit(qr['link']).fragment})
+        self.assertTrue(self.member(1, 1)['signed_in_at'])
+        self.assertEqual(self.snapshot()['revision'], before)
+
     def qr_from(self, host, status, public_url=None):
         body = {'action': 'qr', 'revision': self.snapshot()['revision'], 'pair': 1, 'member': 1}
         with patch.dict(os.environ):
