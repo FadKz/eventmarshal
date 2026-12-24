@@ -602,7 +602,7 @@ function drawHold() {
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function applyDesign() {
   if (!EM.liveTheme || !D.design) return;
-  EM.liveTheme.apply(D.design, {backdrop:$('live-backdrop'), reduced:reducedMotion()});
+  EM.liveTheme.apply(D.design, {backdrop:$('live-backdrop'), reduced:reducedMotion(), logo:D.logo});
   document.body.classList.add('themed');
 }
 function eventMark() {

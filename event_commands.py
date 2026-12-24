@@ -979,7 +979,7 @@ DESIGN_COLOUR = string(7, 7, pattern='^#[0-9a-fA-F]{6}$')
 DESIGN = obj({
     'template': choices(*event_design.TEMPLATES), 'background': DESIGN_COLOUR, 'accent': DESIGN_COLOUR, 'accent2': DESIGN_COLOUR,
     'backdrop': choices(*event_design.BACKDROPS), 'font': choices(*event_design.FONTS), 'corners': choices(*event_design.CORNERS),
-    'graphics': choices(*event_design.GRAPHICS), 'motion': BOOL, 'logo_size': choices(*event_design.LOGO_SIZES),
+    'graphics': choices(*event_design.GRAPHICS), 'arrangement': choices(*event_design.ARRANGEMENTS), 'motion': BOOL, 'logo_size': choices(*event_design.LOGO_SIZES),
     'show': obj({name: BOOL for name in event_design.SHOW}),
     'sections': {'type': 'object', 'propertyNames': AGENDA_ID, 'maxProperties': event_design.MAX_SECTIONS,
                  'additionalProperties': obj({'icon': choices(*event_design.ICONS), 'layout': choices(*event_design.LAYOUTS)})},

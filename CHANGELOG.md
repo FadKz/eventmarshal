@@ -8,6 +8,10 @@
   activity-log clean-up. Sign-in and permission checks are unchanged.
 - Browsers keep the shared scripts and styles until the next release instead of
   downloading them on every page. Pages ask for them with a version in the address.
+- Room screen: thirteen more templates (nine of them light), five arrangements (side by side,
+  centred, poster, colour panel, tiles), three more graphic styles (stickers, line drawings,
+  patterns), eight more backdrops and three more typefaces. Light designs keep text at
+  4.5:1 contrast, and a logo made for dark pages gets a dark plate.
 - The Registration Desk is one check-in screen built around search
   (docs/REGISTRATION-WORKFLOW.md):
   - Type part of a name and press Enter to check in. Small spelling mistakes still find the

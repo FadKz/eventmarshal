@@ -7,8 +7,16 @@ and Go Live and the Live reset keep it.
 
 Organizers and Admins open **Event Operations › Screen design**.
 
-- **Templates.** Midnight (the default), Keynote, Studio, Arcade, Gala, Garden, Festival
-  and Summit. Each sets colours, backdrop, title type, corners and graphics.
+- **Templates.** Nine light ones (Daylight, Paper, Ivory, Blossom, Citrus, Coast, Meadow,
+  Playground, Seminar) and twelve dark ones (Midnight, the default, then Keynote, Studio,
+  Arcade, Gala, Garden, Festival, Summit, Galaxy, Ember, Terminal, Noir). Each sets the
+  arrangement, colours, backdrop, title type, corners and graphics. Use a light one in a
+  bright room and a dark one in a dim hall.
+- **Arrangement.** How a section is put together: side by side, centred, poster (huge type
+  and an oversized graphic), colour panel, or tiles. Portrait screens and phones keep one
+  column, and quiz standings beside a section use side by side.
+- **Graphics.** Illustrations, stickers, line drawings, building-block patterns, line icons
+  or none.
 - **Style.** Change any of those, the logo size, gentle motion, and whether the clock,
   day progress and Up next are shown.
 - **Sections.** Each agenda item gets a graphic that fits its title and a layout that fits
@@ -19,8 +27,10 @@ Organizers and Admins open **Event Operations › Screen design**.
 - **Draft and publish.** Edits are saved as a draft. The room changes only when you press
   **Publish to screen**. **Restore previous design** undoes the last publish.
 
-Whatever colours are chosen, the screen stays dark and text keeps at least 4.5:1 contrast:
-backgrounds are darkened and accents lightened until they pass. Motion also stops when the
+The background colour decides whether a design is light or dark. Text keeps at least 4.5:1
+contrast on its own background and boxes: in-between backgrounds move to clearly light or
+clearly dark, and text colours away from them, until they pass. On a light design a logo
+that would not stand out gets a dark plate. Motion also stops when the
 display computer asks for reduced motion.
 
 ### Design it for me
@@ -72,7 +82,8 @@ Send the `revision` you read. A stale one returns `409` with `design_changed` or
 
 `event_design.py` lists what is allowed, and `static/live-theme.js` draws it. The hall
 player and the plain display use its CSS variables: `--bg1`, `--bg2`, `--glass`, `--glass2`,
-`--line`, `--ink`, `--mut`, `--c1`, `--c2`, `--on1` (text on `--c1`), `--font-head`,
+`--line`, `--ink`, `--mut`, `--c1`, `--c2`, `--c3`, `--gold` (all safe as text), `--on1` to
+`--on3` (text on `--c1` to `--c3`), `--t1`, `--t2` (the same accents as chosen, for shapes only), `--font-head`,
 `--head-weight`, `--head-track`, `--head-scale` and `--round`. New scenes should use these
 and not fixed colours. `tests/test_live_theme.js` checks contrast for every template.
 Typefaces are bundled under the SIL Open Font License (`static/fonts/OFL.txt`).
