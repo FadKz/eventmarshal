@@ -57,7 +57,7 @@ test('Organizer sees that quiz launches are disabled but can still start polls',
     {id:'p',draft:{title:'Poll'},versions:[{snapshot:{kind:'poll'}}]}]};
   const root = w.document.querySelector('#desk');
   await w.EngagementDesk.mount(root, async () => state, async () => state);
-  assert.match(root.textContent,/Quizzes are disabled/);
+  assert.match(root.textContent,/Quizzes are off in Event basics/);
   const buttons = [...root.querySelectorAll('button')].filter(button => button.textContent === 'Start run');
   assert.equal(buttons[0].disabled,true); assert.equal(buttons[1].disabled,false);
 });

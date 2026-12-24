@@ -45,7 +45,6 @@ class OperatorAuthority(unittest.TestCase):
             catalog.execute(service, 'publish', {'activity_id':draft['id']}, expected_revision=1,
                             request_id='2'*32, identity=organizer)
             for action, attempted in [('save', payload), ('publish', {'activity_id':draft['id']}),
-                                      ('set_quiz_enabled', {'enabled':False}),
                                       ('configure_questions', {'participants':True,'guests':True})]:
                 with self.subTest(action=action), self.assertRaises(PermissionError):
                     catalog.execute(service, action, attempted, expected_revision=2,

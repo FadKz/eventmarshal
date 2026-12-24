@@ -51,6 +51,7 @@ class AgentGuide(unittest.TestCase):
             self.assertIn('"%s"' % field, GUIDE, field)
         catalog = agent_api._catalog()
         scopes = {scope for group in ('resources', 'commands') for entry in catalog[group] for scope in agent_api._scopes(entry)}
+        scopes |= agent_api.RETIRED_SCOPES
         listed = set(re.findall(r'`([a-z]+:[a-z]+)`', GUIDE))
         self.assertEqual(sorted(scopes ^ listed), [], 'a scope the guide lists but the server does not know disables every agent')
 

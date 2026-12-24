@@ -76,12 +76,13 @@ async function port() {
     const operator = await session('operator', operatorPassword, {viewport:{width:390,height:844}});
     await admin.page.goto(address+'/admin#system');
     const settings = admin.page.locator('#engagement-settings');
-    await settings.getByRole('button', {name:'Disable quizzes'}).click();
-    try { await settings.getByText('Quizzes are disabled for this event.').waitFor({timeout:10000}); }
-    catch (error) { throw new Error('Admin setting did not update: ' + await settings.innerText(), {cause:error}); }
+    try { await settings.getByText('Quizzes are on for this event.').waitFor({timeout:10000}); }
+    catch (error) { throw new Error('Admin card did not report quizzes: ' + await settings.innerText(), {cause:error}); }
+    // Quiz availability is the Quiz switch in Event basics.
+    const record = await admin.api('/api/admin/event');
+    await admin.api('/api/admin/event', {revision:record.event.revision, modules:{quiz:false}});
     assert.equal((await admin.api('/api/desk/engagement')).quiz_enabled, false);
-    await settings.getByRole('button', {name:'Enable quizzes'}).click();
-    await settings.getByText('Quizzes are enabled for this event.').waitFor();
+    await admin.api('/api/admin/event', {revision:record.event.revision + 1, modules:{quiz:true}});
     assert.equal((await admin.api('/api/desk/engagement')).quiz_enabled, true);
     const roster = (await admin.api('/api/desk/roster')).roster;
     roster[0].members[0].name = 'Alex Example'; roster[1].members[0].name = 'Sam Example';

@@ -277,7 +277,8 @@
     root.replaceChildren();
     const intro = element('section', null, 'engagement-desk-intro');
     intro.append(element('h2', 'Engagement Hub'), element('p', 'Prepare an activity, publish its version, then choose when each question goes live.'));
-    if (state.quiz_enabled === false) intro.append(element('p', 'Quizzes are disabled by the event Admin. Polls and audience questions remain available.'));
+    if (state.quiz_enabled === false) intro.append(element('p', 'Quizzes are off in Event basics. Polls, surveys and audience questions remain available.'));
+    if (state.modules?.engagement === false) intro.append(element('p', 'Audience engagement is off in Event basics. Only quizzes can run.'));
     const notice = element('p'); notice.setAttribute('role', 'status'); intro.append(notice); root.append(intro);
     const legacy = element('details', null, 'engagement-desk-card');
     legacy.append(element('summary', 'Previous quiz and audience history'),

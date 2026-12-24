@@ -41,7 +41,6 @@ PAYLOAD_FIELDS = {
     'save': ({'id','title','kind','questions','audiences','description','agenda_item_id'}, {'title','kind','questions'}),
     'publish': ({'activity_id'}, {'activity_id'}),
     'archive_draft': ({'activity_id','archive'}, {'activity_id','archive'}),
-    'set_quiz_enabled': ({'enabled'}, {'enabled'}),
     'open_run': ({'activity_id','version'}, {'activity_id','version'}),
     'finish_run': ({'run_id'}, {'run_id'}),
     'open_question': ({'run_id','question_id','duration','auto_reveal'}, {'run_id','question_id'}),
@@ -65,7 +64,7 @@ class Conflict(ValueError):
 
 
 def empty():
-    return {'revision': 0, 'activities': [], 'runs': [], 'quiz_enabled':True, 'qa_settings': {'participants': False, 'guests': False}, 'qa': []}
+    return {'revision': 0, 'activities': [], 'runs': [], 'qa_settings': {'participants': False, 'guests': False}, 'qa': []}
 
 
 def _revision(state, expected):
@@ -215,7 +214,6 @@ def open_run(state, activity_id, version_number, *, expected_revision):
     version = next((v for v in activity['versions'] if type(version_number) is int and v['version'] == version_number), None)
     if version is None:
         raise Conflict('Choose a published activity version.')
-    _require_quiz_enabled(state, version['snapshot'])
     run = {'id': uuid4().hex, 'activity_id': activity_id, 'version': version_number,
            'status': 'open', 'snapshot': deepcopy(version['snapshot'])}
     state['runs'].append(run)
@@ -257,25 +255,6 @@ def _delivery_status(delivery, now=None):
     return delivery.get('status')
 
 
-def _require_quiz_enabled(state, snapshot):
-    if snapshot.get('kind') == 'quiz' and state.get('quiz_enabled', True) is not True:
-        raise Conflict('The event Admin has disabled quiz launches.')
-
-
-def set_quiz_enabled(state, enabled, *, expected_revision):
-    _revision(state, expected_revision)
-    if type(enabled) is not bool:
-        raise ValueError('Choose whether quizzes are enabled.')
-    if state.get('quiz_enabled', True) is enabled:
-        raise Conflict('Quizzes are already in that state.')
-    if not enabled and any(run.get('status') == 'open' and run['snapshot'].get('kind') == 'quiz'
-                           and _delivery_status(run.get('delivery') or {}) in {'open','paused'} for run in state['runs']):
-        raise Conflict('Close the active quiz question before disabling quizzes.')
-    state['quiz_enabled'] = enabled
-    state['revision'] += 1
-    return {'enabled':enabled}
-
-
 def _settle(run, now=None):
     delivery = run.get('delivery') or {}
     status = _delivery_status(delivery, now)
@@ -302,7 +281,6 @@ def open_question(state, run_id, question_id, *, expected_revision, duration=15,
     _revision(state, expected_revision)
     run = _run(state, run_id)
     _live_paced(run)
-    _require_quiz_enabled(state, run['snapshot'])
     _timing(duration, auto_reveal)
     if not any(item['id'] == question_id for item in run['snapshot']['questions']):
         raise Conflict('Choose a question from this activity version.')
@@ -328,7 +306,6 @@ def resend_question(state, run_id, *, expected_revision, duration=15, auto_revea
     _revision(state, expected_revision)
     run = _run(state, run_id)
     _live_paced(run)
-    _require_quiz_enabled(state, run['snapshot'])
     _timing(duration, auto_reveal)
     for item in state['runs']:
         _settle(item)
@@ -848,7 +825,7 @@ def survey_csv(state, workspace, run_id):
 
 def desk_view(state):
     """Project aggregate results without returning individual responses."""
-    result = deepcopy({key:value for key,value in state.items() if key not in {'runs','qa','qa_request_aliases'}})
+    result = deepcopy({key:value for key,value in state.items() if key not in {'runs','qa','qa_request_aliases','quiz_enabled'}})
     result['runs'] = [deepcopy({key:value for key,value in run.items() if key not in {'responses', 'survey_responses'}})
                       for run in state.get('runs', [])]
     for run in result['runs']:
@@ -916,7 +893,7 @@ def operator_view(state):
                        for principal in source.get('responses', {}).get(attempt.get('id'), {})}
         run['respondents'] = len(respondents)
         runs.append(run)
-    return {'revision':state['revision'], 'quiz_enabled':state.get('quiz_enabled', True), 'now':time.time(),
+    return {'revision':state['revision'], 'now':time.time(),
             'activities':activities, 'runs':runs}
 
 
@@ -969,8 +946,6 @@ def _apply(state, action, payload, expected_revision, db=None):
         return publish(state, payload.get('activity_id'), expected_revision=expected_revision)
     if action == 'archive_draft':
         return archive_draft(state, payload.get('activity_id'), payload.get('archive'), expected_revision=expected_revision)
-    if action == 'set_quiz_enabled':
-        return set_quiz_enabled(state, payload.get('enabled'), expected_revision=expected_revision)
     if action == 'open_run':
         return open_run(state, payload.get('activity_id'), payload.get('version'), expected_revision=expected_revision)
     if action == 'finish_run':
@@ -1182,6 +1157,12 @@ def _module_on(service, kind):
     return record is None or record.enabled(service, KIND_MODULE.get(kind, 'engagement'))
 
 
+def availability(service):
+    """Which hub activities the event's module switches allow right now."""
+    modules = {'quiz': _module_on(service, 'quiz'), 'engagement': _module_on(service, 'poll')}
+    return {'modules': modules, 'quiz_enabled': modules['quiz'], 'managed_by': 'event_basics'}
+
+
 def _require_module(service, kind):
     if not _module_on(service, kind):
         module = KIND_MODULE.get(kind, 'engagement')
@@ -1247,8 +1228,6 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
         raise PermissionError('Organizer access is required.')
     if identity.get('dashboard', identity.get('role')) == 'operator' and action not in OPERATOR_ACTIONS:
         raise PermissionError('This action requires Organizer access.')
-    if action == 'set_quiz_enabled' and identity.get('dashboard', identity.get('role')) != 'admin':
-        raise PermissionError('Admin access is required to change quiz availability.')
     _validate_command(action, payload)
     if not isinstance(request_id, str) or not re.fullmatch(r'[0-9a-f]{32}', request_id):
         raise ValueError('Provide a unique request ID.')
@@ -1267,10 +1246,6 @@ def execute(service, action, payload, *, expected_revision, request_id, identity
                 raise Conflict('Request ID was already used for a different operation.')
             return deepcopy(receipt['result'])
         state = _read(db, KEY, empty())
-        if (action == 'set_quiz_enabled' and payload.get('enabled') is False
-                and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1'
-                and _legacy_delivery_open(db, include_audience=False)):
-            raise Conflict('Close the existing legacy quiz question before disabling quizzes.')
         if action in {'open_question','resend_question'} and os.environ.get('EVENTMARSHAL_ENGAGEMENT_V2') == '1' and _legacy_delivery_open(db):
             raise Conflict('Close the existing quiz or audience question before starting an Engagement Hub question.')
         kind = _action_kind(state, action, payload)
@@ -1325,24 +1300,13 @@ def handle(service, handler, path, body=None):
         return True
     role = identity.get('dashboard', identity.get('role'))
     if path == ADMIN_SETTINGS:
+        # Quiz availability is the Quiz switch in Event basics; this route only reports it.
         if role != 'admin' or identity.get('impersonation'):
-            handler.send(403, {'error':'Admin access is required to change quiz availability.'})
-            return True
-        try:
-            if body is not None:
-                if not isinstance(body, dict) or set(body) != {'action','revision','request_id','payload'} or body.get('action') != 'set_quiz_enabled':
-                    raise ValueError('Use the supported setting fields.')
-                execute(service, body['action'], body['payload'], expected_revision=body['revision'],
-                        request_id=body['request_id'], identity=identity)
-            with service.LOCK:
-                state = _read(service.DB, KEY, empty())
-            handler.send(200, {'revision':state['revision'], 'quiz_enabled':state.get('quiz_enabled', True)})
-        except PermissionError as error:
-            handler.send(403, {'error':str(error)})
-        except Conflict as error:
-            handler.send(409, {'error':str(error)})
-        except ValueError as error:
-            handler.send(400, {'error':str(error)})
+            handler.send(403, {'error':'Admin access is required.'})
+        elif body is not None:
+            handler.send(405, {'error':'Turn quizzes on or off with the Quiz switch in Event basics.'})
+        else:
+            handler.send(200, availability(service))
         return True
     if path == QUESTIONS:
         audience = identity.get('role')
@@ -1448,9 +1412,6 @@ def handle(service, handler, path, body=None):
     if role not in {'admin', 'organizer', 'desk', 'operator'}:
         handler.send(403, {'error': 'Organizer access is required.'})
         return True
-    if path == DESK and isinstance(body, dict) and body.get('action') == 'set_quiz_enabled':
-        handler.send(403, {'error':'Use Admin event settings to change quiz availability.'})
-        return True
     if path == ANALYTICS_CSV:
         if body is not None:
             handler.send(405, {'error':'Download analytics with GET.'})
@@ -1512,7 +1473,7 @@ def handle(service, handler, path, body=None):
         with service.LOCK:
             state = _read(service.DB, KEY, empty())
         view = operator_view(state) if role == 'operator' else desk_view(state)
-        view['modules'] = {'quiz': _module_on(service, 'quiz'), 'engagement': _module_on(service, 'poll')}
+        view.update(availability(service))
         if role != 'operator':
             import event_commands
             view['sessions'] = [{key: item.get(key, '') for key in ('id', 'time', 'title')}

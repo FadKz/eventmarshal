@@ -16,6 +16,11 @@ import time
 from urllib.parse import urlparse
 import uuid
 
+# Scopes no command needs any more. They stay valid so an older grant file keeps
+# working; they grant nothing. engagement:admin covered the hub's own quiz
+# switch, now the Quiz switch in Event basics.
+RETIRED_SCOPES = frozenset({'engagement:admin'})
+
 PREFIX = '/api/v1/agent/'
 MAX_BODY = 400_000
 MAX_RESPONSE = 2_000_000
@@ -83,7 +88,7 @@ def authenticate(headers):
         principals = config['principals']
         if not isinstance(principals, list) or len(principals) > 100: raise ValueError()
         seen_ids, seen_digests = set(), set()
-        known_scopes = {scope for group in ('resources', 'commands') for entry in _catalog()[group] for scope in _scopes(entry)}
+        known_scopes = {scope for group in ('resources', 'commands') for entry in _catalog()[group] for scope in _scopes(entry)} | RETIRED_SCOPES
         found = None
         for grant in principals:
             if not isinstance(grant, dict): raise ValueError()
