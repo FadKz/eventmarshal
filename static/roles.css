@@ -1,17 +1,6 @@
 .eventmarshal-nav-current { display: flex; align-items: center; gap: 4px; }
 .eventmarshal-nav-current > [data-eventmarshal-help] { color: var(--nav-accent); }
 .eventmarshal-nav-roles { margin: 4px 9px; color: var(--nav-muted); font-size: .9em; }
-.eventmarshal-home-dashboards > a {
-  padding: 20px;
-  border: 1px solid #38383a;
-  border-radius: 18px;
-  background: #2c2c2e;
-  color: #f5f5f7;
-  text-decoration: none;
-}
-.eventmarshal-home-dashboards > a:hover { border-color: #0a84ff; }
-.eventmarshal-home-dashboards > a:focus-visible { outline: 3px solid #0a84ff; outline-offset: 2px; }
-.eventmarshal-home-dashboards > a span { color: #a1a1a6; }
 #home-announcement { white-space: pre-wrap; overflow-wrap: anywhere; }
 .eventmarshal-account-roles { display: grid; gap: 10px; margin: 0 0 16px; border: 0; padding: 0; }
 .eventmarshal-account-roles legend { margin-bottom: 8px; font-weight: 700; }

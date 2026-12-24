@@ -16,3 +16,38 @@
 @media(max-width:700px){.role-grid{grid-template-columns:1fr;gap:0}.role-action-grid{grid-template-columns:1fr}.role-metrics{gap:8px}.role-metrics>div{padding:12px}.role-metrics b{font-size:1.35rem}.role-card{padding:20px}.role-hero{padding:22px}.role-hero>.btn{width:100%}.role-judge-tabs{position:relative;z-index:2}.role-home-page input,.role-home-page select{font-size:16px}.role-tabs button{font-size:.875rem;padding:6px}.role-home-page .event-main{padding-top:18px}}
 .role-home-page{background:#000000}
 .role-home-page #ppver{position:static!important;text-align:right;padding:12px}
+
+/* Home: the dashboards are one grouped list, then what is on now, then sign-in options. */
+.home-section-title, #home-dashboards > h2 { font-size: 1.25rem; letter-spacing: -.01em; margin: 28px 0 10px; }
+#home-dashboards { margin-bottom: 20px; }
+#home-dashboards > h2 { margin-top: 0; }
+#home-status:empty, #home-date:empty { display: none; }
+.eventmarshal-home-dashboards.role-action-grid { display: block; margin: 12px 0 0; padding: 0; overflow: hidden; border-radius: 18px; background: var(--card); }
+.eventmarshal-home-dashboards > a { color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 18px; border: 0; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 #2c2c2e; }
+.eventmarshal-home-dashboards > a:last-child { box-shadow: none; }
+.eventmarshal-home-dashboards > a::after { content: '\203A'; flex: none; margin-left: auto; color: #8e8e93; font-size: 1.4em; }
+.eventmarshal-home-dashboards > a:hover { background: #ffffff0a; }
+.eventmarshal-home-dashboards > a:focus-visible { outline-offset: -3px; border-radius: 18px; }
+.eventmarshal-home-dashboards .home-dashboard-text { flex: 1; min-width: 0; }
+.role-shell .eventmarshal-home-dashboards strong { margin: 0 0 2px; font-size: 1.0625rem; font-weight: 600; }
+#home-next h2 { font-size: 1.375rem; margin-bottom: 4px; }
+#home-next p:not(.role-kicker) { margin: 4px 0 0; }
+#home-announcement { padding: 10px 14px; border-radius: 12px; background: var(--fill); color: var(--ink) !important; }
+#home-next #home-announcement { margin-top: 12px; }
+.role-passkeys { background: var(--card); border-radius: 14px; margin-bottom: 10px; }
+.role-passkeys > summary { display: flex; align-items: center; min-height: 52px; padding: 8px 18px; font-weight: 600; cursor: pointer; list-style: none; }
+.role-passkeys > summary::-webkit-details-marker { display: none; }
+.role-passkeys > summary::after { content: '\203A'; margin-left: auto; color: #8e8e93; font-size: 1.4em; transition: transform .15s; }
+.role-passkeys[open] > summary::after { transform: rotate(90deg); }
+.home-option { padding: 0 18px 18px; }
+.home-option p { margin: 0 0 12px; color: var(--mut); }
+.home-option p[role=status]:empty { display: none; }
+.home-option form { display: grid; gap: 8px; max-width: 460px; }
+.home-option form input { margin-bottom: 8px; }
+.home-option form .btn { justify-self: start; }
+.home-option ul { list-style: none; margin: 0 0 12px; padding: 0; }
+.home-option li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; box-shadow: inset 0 -1px 0 #38383a; }
+.home-option li > span { flex: 1; }
+.role-passkeys { scroll-margin-top: calc(var(--eventmarshal-nav-height, 0px) + 12px); }
+@media (max-width: 520px) { .home-option li > strong { flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { .role-passkeys > summary::after { transition: none; } }
