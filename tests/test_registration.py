@@ -91,6 +91,43 @@ class Registration(unittest.TestCase):
         self.assertTrue(self.member(1, 1)['signed_in_at'])
         self.assertEqual(self.snapshot()['revision'], before)
 
+    def test_checkin_code_identifies_the_person_until_the_desk_checks_them_in(self):
+        issued = self.command('issue', pair=1, member=1)
+        guest = self.f.login(issued['password'])
+        card = self.f.get('/api/participant/state', cookie=guest)[0]['checkin']
+        person = self.member(1, 1)
+        self.assertEqual(card['code'], person['code'], 'the desk and the phone agree without storing anything')
+        self.assertRegex(card['code'], r'^[0-9A-HJKMNP-TV-Z]{8}$')
+        # The drawing holds exactly the squares of the QR code for that text.
+        from qrcode import QRCode, constants
+        import re
+        expected = QRCode(border=0, error_correction=constants.ERROR_CORRECT_M)
+        expected.add_data('EM-CHECKIN:' + card['code'])
+        expected.make(fit=True)
+        drawn = {(int(x) + i, int(y)) for x, y, run in re.findall(r'M(\d+) (\d+)h(\d+)v', card['qr']['path']) for i in range(int(run))}
+        self.assertEqual(drawn, {(x, y) for y, row in enumerate(expected.modules) for x, dark in enumerate(row) if dark})
+        self.assertEqual(card['qr']['size'], len(expected.modules))
+        # It is not a way in.
+        self.f.post(REDEEM, {'code': card['code']}, status=403)
+        self.f.post('/api/access/login', {'password': card['code']}, status=403)
+        self.arrive(pair=1, member=1, name=person['name'])
+        self.assertEqual(self.f.get('/api/participant/state', cookie=guest)[0]['checkin'], {'checked_in': True})
+
+    def test_checkin_code_stops_matching_when_the_place_changes_hands(self):
+        self.command('register', pair=1, member=2, name='Second Example')
+        old = self.member(1, 2)['code']
+        codes = [person['code'] for team in self.snapshot()['teams'] for person in team['members'] if person['name']]
+        self.assertEqual(len(codes), len(set(codes)))
+        self.command('correct', pair=1, member=2, name='Other Example')
+        self.assertNotEqual(self.member(1, 2)['code'], old)
+        with patch.object(S.event_access, 'active_dataset', return_value='other'):
+            self.assertNotEqual(registration_desk.checkin_code(S, 1, 2, 'Second Example'), old)
+
+    def test_only_the_registration_desk_may_ask_for_the_camera(self):
+        for path, camera in (('/registration', 'camera=(self)'), ('/home', 'camera=()'), ('/participant', 'camera=()')):
+            _, headers = self.f.get(path, cookie=self.desk)
+            self.assertIn(camera, headers['permissions-policy'][0], path)
+
     def qr_from(self, host, status, public_url=None):
         body = {'action': 'qr', 'revision': self.snapshot()['revision'], 'pair': 1, 'member': 1}
         with patch.dict(os.environ):

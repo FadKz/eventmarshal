@@ -43,6 +43,15 @@
     const person = team?.members.find(item => item.id === member);
     return person?.name ? {team,person} : null;
   }
+  // The code a guest shows on their phone. Scanners that type like a keyboard work too.
+  function readCode(text) {
+    const match = /^(EM-CHECKIN:)?([0-9A-Z]{4})[- ]?([0-9A-Z]{4})$/.exec(String(text || '').trim().toUpperCase());
+    if (!match) return null;
+    const code = (match[2] + match[3]).replace(/O/g,'0').replace(/[IL]/g,'1');
+    const item = state ? everyone().find(({person}) => person.code === code) : null;
+    // Eight letters can also be a name, so without the prefix only a known code counts.
+    return item || match[1] ? {item: item || null} : null;
+  }
   const everyone = () => state.teams.flatMap(team => team.members.filter(person => person.name).map(person => ({team, person})));
 
   // ── finding people ────────────────────────────────────────────────
@@ -71,6 +80,8 @@
   function score({team, person}, query) {
     const asked = words(query);
     if (!asked.length) return 1;
+    const code = readCode(query);
+    if (code) return code.item?.person === person ? 100 : 0;
     if (grouped() && /^\d+$/.test(query.trim())) return team.pair === Number(query) ? 100 : 0;
     const name = words(person.name), rest = words([team.partner, teamRef(team)].join(' '));
     const joined = name.join('');
@@ -168,7 +179,7 @@
         (query ? '<p>Try part of the name, their organisation'+(grouped()?' or team number':'')+'.</p>' : '')+'</div>';
     }
     if (hidden && query) html += '<button type="button" class="btn ghost" data-everyone>'+plural(hidden, 'match', 'matches')+' outside “'+esc(FILTERS[filter].label())+'”. Show everyone</button>';
-    if (query && !/^\d+$/.test(query) && (similar || !rows.length && !hidden) && canAdd())
+    if (query && !/^\d+$/.test(query) && !readCode(query) && (similar || !rows.length && !hidden) && canAdd())
       html += '<button type="button" class="btn ghost registration-add-typed" data-add-typed>Add “'+esc(query)+'” as a walk-in</button>';
     draw($('registration-list'), html);
     $('registration-count').textContent = plural(rows.length, 'person', 'people')+' shown';
@@ -267,6 +278,7 @@
     state = editor = selected = receipt = cursor = null;
     $('registration-receipt').hidden=true;
     if($('registration-detail').open)$('registration-detail').close();
+    closeScanner();
     $('registration-app').hidden = true;
     $('registration-tools').hidden = true;
     $('registration-search').value = '';
@@ -541,6 +553,109 @@
     }
   }
 
+  // ── scanning codes ────────────────────────────────────────────────
+
+  let scan = null, decoder;
+  function scanSays(tone, name, note, key) {
+    $('registration-scan-result').dataset.tone = tone;
+    $('registration-scan-name').textContent = name;
+    $('registration-scan-note').textContent = note;
+    $('registration-scan-undo').hidden = !key;
+    $('registration-scan-undo').dataset.slot = key || '';
+  }
+  async function scanned(text) {
+    const session = scan, now = Date.now();
+    // A phone held in front of the camera is read many times a second.
+    const repeated = session.last === text && now - session.seen < 3000;
+    if (session.saving) return;
+    session.last = text; session.seen = now;
+    if (repeated) return;
+    session.saving = true;
+    try {
+      if (!/^EM-CHECKIN:/i.test(text)) return scanSays('warn', 'Not a check-in code', 'Ask them to open Today on their event page.');
+      if (!readCode(text)?.item) { await refresh(true); if (scan !== session) return; }
+      const item = readCode(text)?.item;
+      if (!item) return scanSays('warn', 'Code not recognised', 'It may be from before a change. Close this and search by name.');
+      const {team, person} = item, key = keyOf(team, person);
+      const place = grouped() ? teamRef(team) : organisation(team);
+      if (isIn(team, person)) return scanSays('warn', person.name, ['Already checked in' + (person.checked_in_at ? ' at ' + timeLabel(person.checked_in_at) : ''), place].filter(Boolean).join(' · '));
+      navigator.vibrate?.(60);
+      scanSays('', person.name, 'Saving…');
+      await arrive([item], true);
+      if (scan !== session) return;
+      if (pending.get(key)?.queued) return scanSays('warn', person.name, 'No connection. Kept on this page and saved when it is back.');
+      if (resolve(key)?.person.checked_in) return scanSays('good', person.name, ['Checked in', place].filter(Boolean).join(' · '), key);
+      scanSays('warn', person.name, $('registration-status').textContent || 'Not saved. Try again.');
+    } finally { session.saving = false; session.seen = Date.now(); }
+  }
+  function loadDecoder() {
+    // Loaded on first use: many desks never open the camera.
+    return decoder ||= new Promise((done, failed) => {
+      if (window.jsQR) return done();
+      const script = document.createElement('script');
+      script.src = '/static/jsqr.js';
+      script.onload = done;
+      script.onerror = () => { decoder = null; script.remove(); failed(new Error('The scanner could not be loaded. Check the connection and try again.')); };
+      document.head.append(script);
+    });
+  }
+  function stopCamera(session) {
+    clearTimeout(session?.timer);
+    session?.stream?.getTracks().forEach(track => track.stop());
+  }
+  function closeScanner() {
+    if ($('registration-scanner').open) $('registration-scanner').close();
+  }
+  async function openScanner(facing='environment') {
+    if (!state || busy) return;
+    stopCamera(scan);
+    const session = scan = {facing};
+    scanSays('', 'Starting the camera…', '');
+    if (!$('registration-scanner').open) $('registration-scanner').showModal();
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error(), {name:'NotFoundError'});
+      session.stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:1280}, height:{ideal:720}}});
+      if (scan === session) await loadDecoder();
+      if (scan !== session) return stopCamera(session);
+      const video = $('registration-video');
+      video.srcObject = session.stream;
+      video.classList.toggle('mirrored', facing === 'user');
+      await video.play();
+      if (scan !== session) return stopCamera(session);
+      scanSays('', 'Ready', 'Hold the code on the guest’s phone in front of the camera.');
+      look(session, video, document.createElement('canvas'));
+    } catch (error) {
+      stopCamera(session);
+      if (scan !== session) return;
+      scanSays('warn', 'The camera is not available', error.name === 'NotAllowedError' ? 'Allow the camera for this site in the browser, then try again.'
+        : ['NotFoundError','NotReadableError','OverconstrainedError'].includes(error.name) ? 'No usable camera was found. Type the code from their phone in the search box instead.' : error.message);
+    }
+  }
+  function look(session, video, canvas) {
+    if (scan !== session) return;
+    if (video.videoWidth) {
+      // Read the square that staff see, at up to 720 points across.
+      const side = Math.min(video.videoWidth, video.videoHeight), size = canvas.width = canvas.height = Math.min(720, side);
+      const pen = canvas.getContext('2d', {willReadFrequently:true});
+      pen.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, size, size);
+      const result = window.jsQR(pen.getImageData(0, 0, size, size).data, size, size, {inversionAttempts:'dontInvert'});
+      if (result?.data) void scanned(result.data);
+    }
+    session.timer = setTimeout(look, 120, session, video, canvas);
+  }
+  $('registration-scan').onclick = () => openScanner();
+  $('registration-scan-flip').onclick = () => openScanner(scan?.facing === 'user' ? 'environment' : 'user');
+  $('registration-scanner-close').onclick = closeScanner;
+  $('registration-scanner').addEventListener('close', () => { stopCamera(scan); scan = null; $('registration-video').srcObject = null; scanSays('', '', ''); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) closeScanner(); });
+  $('registration-scan-undo').onclick = async event => {
+    const session = scan, item = resolve(event.target.dataset.slot);
+    if (!item) return;
+    scanSays('', item.person.name, 'Saving…');
+    await arrive([item], false);
+    if (scan === session) scanSays('warn', item.person.name, resolve(keyOf(item.team, item.person))?.person.checked_in ? 'The check-in was not cleared. Try again.' : 'Check-in cleared.');
+  };
+
   // ── adding and changing people ────────────────────────────────────
 
   /* One choice per team, the ones that already have people first. */
@@ -738,7 +853,7 @@
   $('registration-access-close').onclick = () => $('registration-access').close();
   $('add-participant').onclick = () => edit('register', null, null, state && !found().rows.length && !/^\d+$/.test($('registration-search').value.trim()) ? $('registration-search').value.trim() : '');
   $('refresh-registration').onclick = () => refresh();
-  setInterval(()=>{if(!document.hidden && state && !busy && !pending.size && $('registration-report').hidden && !document.querySelector('dialog[open]'))refresh();},10000);
+  setInterval(()=>{if(!document.hidden && state && !busy && !pending.size && $('registration-report').hidden && !document.querySelector('dialog[open]:not(#registration-scanner)'))refresh();},10000);
   setInterval(flush,5000);
   window.addEventListener('online',flush);
   window.addEventListener('beforeunload',event=>{if(pending.size)event.preventDefault();});

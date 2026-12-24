@@ -1,7 +1,9 @@
 """Registration operations and single-use participant sign-in links."""
 import base64
 from copy import deepcopy
+import functools
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -13,6 +15,8 @@ PATH = '/api/registration'
 REDEEM = '/api/access/registration-link'
 LINK_TTL = 300
 MAX_GROUP = 20
+CODE_PREFIX = 'EM-CHECKIN:'
+CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'  # no I, L, O or U
 
 
 class Conflict(ValueError):
@@ -44,6 +48,45 @@ def migrate(db):
         digest TEXT PRIMARY KEY, credential_id TEXT NOT NULL UNIQUE,
         revision INTEGER NOT NULL, dataset TEXT NOT NULL,
         context TEXT NOT NULL, expires REAL NOT NULL)""")
+
+
+def checkin_code(s, pair, member, name):
+    """The code a participant shows at the desk.
+
+    It only says who is standing there: it cannot sign anyone in and only the desk can
+    look it up. It is derived, not stored, and stops matching when the place changes hands."""
+    message = json.dumps(['checkin', s.event_access.active_dataset(s), pair, member, name]).encode()
+    value = int.from_bytes(hmac.new(s.CFG['secret'].encode(), message, hashlib.sha256).digest()[:5], 'big')
+    return ''.join(CODE_ALPHABET[value >> shift & 31] for shift in range(35, -1, -5))
+
+
+@functools.lru_cache(maxsize=2048)
+def qr_path(text):
+    """A QR code as one SVG path, with its width in squares."""
+    from qrcode import QRCode, constants
+    code = QRCode(border=0, error_correction=constants.ERROR_CORRECT_M)
+    code.add_data(text)
+    code.make(fit=True)
+    parts = []
+    for y, line in enumerate(code.modules):
+        x = 0
+        while x < len(line):
+            start = x
+            while x < len(line) and line[x]:
+                x += 1
+            if x > start:
+                parts.append(f'M{start} {y}h{x - start}v1h-{x - start}z')
+            x += 1
+    return {'size': len(code.modules), 'path': ''.join(parts)}
+
+
+def checkin_card(s, pair, member, name):
+    """What a participant's own page shows until the desk has checked them in."""
+    meta = (s.kv_get('attendees') or {}).get('participants', {}).get(f'{pair}:{member}', {})
+    if meta.get('name') == name and meta.get('checked_in'):
+        return {'checked_in': True}
+    code = checkin_code(s, pair, member, name)
+    return {'checked_in': False, 'code': code, 'qr': qr_path(CODE_PREFIX + code)}
 
 
 def active_credentials(s):
@@ -84,6 +127,7 @@ def snapshot(s):
         for person in team['members']:
             credential = issued.get((team['pair'], person['id']))
             person['signed_in_at'] = credential['last_used'] if credential else None
+            person['code'] = checkin_code(s, team['pair'], person['id'], person['name']) if person['name'] else None
     import event_people
     import event_record
     return {'teams': teams, 'revision': revision, 'rehearsal': s.event_access.active_dataset(s) == 'rehearsal',

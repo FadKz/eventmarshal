@@ -13,6 +13,12 @@
   - Upgrading: `EVENTMARSHAL_GATEWAY_ENABLED=1` is no longer needed, and `0` now turns off every AI
     feature. With an address set, features are on unless their own variable is `0`.
     `TM_LLM_GATEWAY_URL` and `TM_LLM_GATEWAY_KEY` keep working.
+- Check-in codes: until they are checked in, participants see a personal QR code on their
+  Today page. The Registration Desk scans one phone after another with the device's camera
+  (Scan), a USB scanner, or the typed code. The code only identifies the person: it cannot
+  sign anyone in and stops matching if their place changes hands. Only the Registration Desk
+  page may ask for the camera, and pictures are read on the device and never sent. The QR
+  reader is jsQR 1.4.0 (docs/licenses/jsQR.txt).
 - Pages load much faster on PostgreSQL and Supabase. A query now takes one network round
   trip instead of four, a GET request reads the event settings, the roster and the
   signed-in account once instead of dozens of times, and page views no longer wait for the
