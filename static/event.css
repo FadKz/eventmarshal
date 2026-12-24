@@ -136,3 +136,30 @@
   .event-shell { padding-inline: clamp(24px, 4vw, 40px); }
 }
 .event-kicker::first-letter { text-transform: uppercase; }
+
+/* Sign-in: the event's own name first, then one clear way in with the others below an "or". */
+.event-login .event-hero h1.long { font-size: clamp(1.75rem, 3.2vw, 2.75rem); letter-spacing: -.03em; line-height: 1.08; max-width: 22ch; }
+.event-login .event-hero .event-meta { margin: 0 0 14px; font-weight: 600; }
+.event-login form > .btn { margin-top: 12px; }
+.event-login #signin-error { margin-top: 8px; }
+.event-login .event-privacy { margin-top: 20px; }
+.event-check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.event-check input { width: 18px; height: 18px; margin: 0; }
+.event-login .event-or { display: flex; align-items: center; gap: 12px; margin: 14px 0; color: var(--mut); font-size: .875rem; }
+/* Several other ways in still need only one "or". */
+:is(#sso-signin, #passkey-signin):not([hidden]) ~ :is(#passkey-signin, #email-signin) .event-or { display: none; }
+:is(#sso-signin, #passkey-signin):not([hidden]) ~ #passkey-signin { margin-top: 10px; }
+.event-or::before, .event-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+/* The page already is the sign-in form, so the bar's "Sign in" link has nowhere to go. */
+body:has(.event-login) .eventmarshal-nav-signin[href="#password"] { display: none; }
+
+/* One-card pages opened from an emailed link or a QR code. */
+.event-simple { max-width: 520px; min-height: 86dvh; display: flex; flex-direction: column; justify-content: center; }
+.event-simple .card { padding: clamp(20px, 5vw, 32px); }
+.event-simple h1 { font-size: 1.75rem; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.event-simple form > .btn, .event-simple form > p > .btn { width: 100%; margin-top: 16px; }
+.event-simple details { margin-top: 12px; }
+.event-simple summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--blue); }
+.event-simple #welcome-signin { margin-top: 16px; }
+.event-simple-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-weight: 600; }
+.event-simple-brand span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--blue2); color: var(--blue); font-size: .9375rem; font-weight: 700; }

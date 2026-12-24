@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="/static/event.css">
 <link href="/static/ui.css" rel="stylesheet"/></head>
 <body>
-  <main class="event-shell event-main">
+  <main class="event-shell event-main event-simple">
+    <p class="event-simple-brand"><span aria-hidden="true">EM</span>EventMarshal</p>
     <section class="card event-section" aria-labelledby="welcome-title">
       <h1 id="welcome-title">Welcome</h1>
       <p id="welcome-status" role="status">Checking your link…</p>
@@ -41,6 +42,7 @@
         <button class="btn" id="welcome-signup-continue" type="submit">Continue</button>
       </form>
       <p id="welcome-error" class="event-form-error" role="alert"></p>
+      <p id="welcome-signin" hidden><a class="btn ghost" href="/">Go to sign-in</a></p>
       <noscript>Open this link in a browser with JavaScript enabled.</noscript>
     </section>
   </main>
