@@ -118,6 +118,18 @@ removes it. Agents use `share_leaderboard` with `show` set to `standings`,
 `champion` or `off`, and read `engagement.state` with `collection` set to
 `leaderboard`.
 
+## Warm-up and post-test
+
+A published quiz can also run as a self-paced set, as the previous quiz's
+warm-up and post-test did. **Start as warm-up** opens every question at once
+(close it after a number of minutes, five by default); the warm-up never
+scores. After it is finished, **Start as post-test** opens the same quiz again;
+when the post-test is finished its points count on the quiz leaderboard.
+Attendees answer each set once on their phone. The Quiz leaderboard card shows,
+per quiz, the share of correct answers in the warm-up and in the post-test for
+the people who took both, once at least five did. Agents use `open_run` with
+`test` set to `warmup` or `post`.
+
 ## People's Choice
 
 With **Judging** on, the **People's Choice** card opens one vote for the Final's

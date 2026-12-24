@@ -311,7 +311,7 @@ def _hub_live(kv, kinds):
     for run in (kv('engagement_catalog_v1') or {}).get('runs', []):
         if not isinstance(run, dict) or run.get('status') != 'open' or (run.get('snapshot') or {}).get('kind') not in kinds:
             continue
-        if run['snapshot']['kind'] == 'survey':
+        if run['snapshot']['kind'] == 'survey' or run.get('test'):
             if run.get('closes_at') is None or run['closes_at'] > at:
                 return True
             continue
