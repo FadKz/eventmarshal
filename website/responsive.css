@@ -17,23 +17,14 @@
   .hero { padding-top: 56px; }
   .actions { flex-direction: column; align-items: stretch; }
   .actions .text-link { justify-content: center; }
-  .console { margin-top: 48px; border-radius: 22px 22px 0 0; }
-  .console-bar { grid-template-columns: auto 1fr; }
-  .console-bar strong { display: none; }
-  .console-body { grid-template-columns: 1fr; }
-  .cues { border-right: 0; border-bottom: 1px solid var(--separator); padding: 8px; }
-  .cues li { padding: 0 10px; font-size: .9375rem; }
-  .cues li.done:first-child { display: none; }
-  .console-side { padding: 16px; }
   .problem { padding: 80px 0; }
   .pains { grid-template-columns: 1fr; gap: 12px; }
   .section { padding: 88px 0; }
   .section-head { margin-bottom: 48px; }
+  .window { margin-top: 48px; border-radius: 10px 10px 0 0; }
+  .window-bar span { display: none; }
   .devices { grid-template-columns: 1fr; gap: 40px; }
-  .devices .phone .screen { aspect-ratio: auto; max-width: 300px; min-height: 480px; }
-  .hall .screen { aspect-ratio: auto; padding: 28px 22px 22px; }
-  .hall-foot { position: static; margin-top: 22px; }
-  .tablet .screen { aspect-ratio: auto; }
+  .devices .phone { max-width: 280px; }
   .bento { grid-template-columns: 1fr; gap: 12px; }
   .bento .tile { padding: 26px; }
   .open { padding: 28px; }

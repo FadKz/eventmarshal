@@ -51,31 +51,10 @@
       </div>
 
       <div class="wrap">
-        <div class="console reveal" role="img" aria-label="The EventMarshal run of show. The current cue, Audience quiz, is live on the hall screen, 214 phones and 6 staff stations.">
-          <div class="console-bar">
-            <div class="segmented" aria-hidden="true"><span class="on">Live</span><span>Rehearsal</span></div>
-            <strong>Run of show</strong>
-            <b class="clock-time">14:32</b>
-          </div>
-          <div class="console-body">
-            <ol class="cues">
-              <li class="done"><time>13:30</time><span>Keynote · Main hall</span><i class="check"></i></li>
-              <li class="done"><time>14:10</time><span>Panel: building in public</span><i class="check"></i></li>
-              <li class="now"><time>14:30</time><span>Audience quiz · Round 2</span><em><span class="live-dot"></span>On air</em></li>
-              <li><time>14:45</time><span>Coffee break</span></li>
-              <li><time>15:05</time><span>Pitches · Track A</span></li>
-            </ol>
-            <div class="console-side">
-              <p class="group-label">In sync</p>
-              <ul class="outputs">
-                <li><i class="ok"></i><strong>Hall screen</strong><small>Quiz · question 3</small></li>
-                <li><i class="ok"></i><strong>214 phones</strong><small>Answering now</small></li>
-                <li><i class="ok"></i><strong>6 stations</strong><small>Ready</small></li>
-              </ul>
-              <div class="next-cue"><span><small>Next cue</small><strong>Coffee break</strong></span><kbd>Space</kbd></div>
-            </div>
-          </div>
-        </div>
+        <figure class="window reveal">
+          <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Event Operations · Run of show</span></div>
+          <img src="/screens/run-of-show.webp" width="1440" height="900" alt="The EventMarshal run of show during an event. The current cue, Audience quiz Round 2, is highlighted in the cue list and shown in the live preview of the room screen, with blank, holding and resume screen controls.">
+        </figure>
       </div>
     </section>
 
@@ -190,38 +169,21 @@
 
         <div class="devices">
           <figure class="device hall reveal">
-            <div class="screen">
-              <span class="kicker">Up next · Main hall</span>
-              <strong>Pitches · Track A</strong>
-              <span class="sub">Starts at 15:05. Grab a coffee, we'll call you back in.</span>
-              <div class="hall-foot"><img src="/logo-mark.svg" alt=""><span>Ask a question from your phone</span></div>
-            </div>
+            <div class="screen"><img src="/screens/hall-display.webp" width="1600" height="900" loading="lazy" alt="The hall display showing the current session, Audience quiz Round 2, with the agenda beside it and the day's progress along the bottom."></div>
             <figcaption><strong>Hall display</strong> Driven by the run of show. Nobody touches the laptop on stage.</figcaption>
           </figure>
 
           <figure class="device phone reveal">
-            <div class="screen">
-              <span class="large-title">Today</span>
-              <div class="card accent"><small>Next for you</small><strong>Pitch at 15:20</strong><span>Room B · arrive 10 min early</span></div>
-              <div class="card"><small>Live now</small><strong>Audience quiz</strong><span>Tap to answer</span></div>
-              <div class="card"><small>Need help?</small><strong>Ask the desk</strong></div>
-              <div class="tabbar"><i class="on"></i><i></i><i></i><i></i></div>
-            </div>
+            <div class="screen"><img src="/screens/participant-today.webp" width="390" height="844" loading="lazy" alt="A participant's phone on the Today tab, showing what is happening now and what comes next, with Today, Agenda, My event and More tabs."></div>
             <figcaption><strong>Participant phone</strong> What to do next, where to be, and help one tap away.</figcaption>
           </figure>
 
           <figure class="device tablet reveal">
-            <div class="screen">
-              <span class="large-title">Help requests</span>
-              <ul class="list inset">
-                <li><em class="pill blue">Access</em><span>Can't sign in on my laptop</span><b>Claimed</b></li>
-                <li><em class="pill orange">Room</em><span>Where is Room B?</span><b>Reply</b></li>
-                <li><em class="pill green">Judging</em><span>Score sheet submitted twice</span><b class="done">Resolved</b></li>
-              </ul>
-            </div>
-            <figcaption><strong>Staff station</strong> A shared queue for help, with handover notes between shifts.</figcaption>
+            <div class="screen"><img src="/screens/help-inbox.webp" width="1180" height="820" loading="lazy" alt="The staff help inbox with three new requests from participants, each with a private reply box and buttons to claim it or reply and resolve it."></div>
+            <figcaption><strong>Staff station</strong> A shared help inbox. Claim a request, reply privately and resolve it.</figcaption>
           </figure>
         </div>
+        <p class="note">Screens from the current app with a made-up event.</p>
 
         <ul class="roles" aria-label="Roles">
           <li>Guest</li><li>Participant</li><li>Registration</li><li>Event operations</li><li>Judge</li><li>Scoring desk</li><li>Organizer</li><li>Admin</li><li>Hall display</li>
