@@ -264,7 +264,8 @@ body.programme-layout.has-standings #main {
 #fullscreen { position:fixed; right:1.5vw; bottom:1.5vh; z-index:60; opacity:0; transition:opacity .2s; font:inherit; font-size:.9rem; padding:.45rem .9rem; border-radius:999px; border:0; background:#2c2c2e; color:#f5f5f7; cursor:pointer }
 body.pointer-active #fullscreen { opacity:1 }
 #fullscreen[hidden] { display:none }
-</style><link rel="stylesheet" href="/static/live-hall.css"></head><body>
+</style><link rel="stylesheet" href="/static/live-theme.css"><link rel="stylesheet" href="/static/live-hall.css"></head><body>
+<div id="live-backdrop" aria-hidden="true"></div>
 <div id="screen-hold" hidden aria-live="polite"></div>
 <button id="fullscreen" type="button" hidden>Full screen</button>
 <main id="display">
@@ -287,6 +288,7 @@ body.pointer-active #fullscreen { opacity:1 }
 <div id="tl"></div>
 </main>
 <script src="/static/common.js"></script>
+<script src="/static/live-theme.js"></script>
 <script src="/static/live-player.js"></script>
 <script>
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
@@ -296,9 +298,13 @@ const LOCK = SCENES.includes(requestedScene) ? requestedScene : Q.get('view') ==
 const TOP = Math.min(12, Math.max(3, Number.parseInt(Q.get('top'), 10) || 8));
 const ROT = Math.max(0, Number(Q.get('rotate')) || 0);
 const NAMES = Q.get('names') !== '0';
-let hall = window.PitchHall && matchMedia('(min-aspect-ratio: 4/3)').matches ? window.PitchHall : null;
-if (hall) document.body.classList.add('hall-enabled');
-if (hall && Q.has('key')) document.body.classList.add('hall-kiosk');
+// Landscape screens use the hall player. Checked on every draw, so a projector
+// connected after the page opened gets the right one.
+let hall = window.PitchHall || null;
+const landscape = hall ? matchMedia('(min-aspect-ratio: 4/3)') : {matches:false};
+const STUDIO = Q.get('studio') === '1' && window.parent !== window;
+if (hall && landscape.matches) document.body.classList.add('hall-enabled');
+if (STUDIO || (hall && landscape.matches && Q.has('key'))) document.body.classList.add('hall-kiosk');
 if (Q.get('embed') === '1') document.body.classList.add('embed');
 if (Q.get('hdr') === '0') document.body.classList.add('hdr0');
 if (Q.get('lang') === 'rtl') document.documentElement.dir = 'rtl';
@@ -314,6 +320,29 @@ const displayTime = () => err || Date.now();
 const nowSec = () => (displayTime() + off) / 1000;
 function put(el, html) { if (el._h !== html) { el.innerHTML = html; el._h = html; } }
 
+// Inside the Screen design page this screen shows a design that is not live yet,
+// for any agenda section or a sample. It only ever changes what this frame draws.
+let studio = null;
+const SAMPLE_QUIZ = {kind:'question', id:'sample', status:'closed', prompt:'Which city hosted the first modern Olympics?', correct:['B'],
+  options:[], bars:[{key:'A', text:'Paris', count:9}, {key:'B', text:'Athens', count:41}, {key:'C', text:'London', count:14}, {key:'D', text:'Rome', count:6}]};
+const SAMPLE_PODIUM = [{pair:1, partner:'Northwind', rank:1, total:4.9}, {pair:2, partner:'Tideline', rank:2, total:4.7}, {pair:3, partner:'Lanternworks', rank:3, total:4.5}];
+function studioState(live) {
+  if (!STUDIO || !studio) return live;
+  const items = live.program.items, index = Math.max(0, Math.min(items.length - 1, studio.index || 0)), item = items[index] || {};
+  const base = {...live, design:studio.design, logo:live.logo, screen:'live', quiz:null, audience:null, room:null, quiz_leaderboard:null, final:{status:'idle', pairs:[]},
+    scene:item.scene || 'info', scene_override:'auto', program:{...live.program, index, announce:'', since:live.now - (item.min || 0) * 60 * .35}};
+  if (studio.sample === 'quiz') return {...base, quiz:SAMPLE_QUIZ};
+  if (studio.sample === 'awards') return {...base, scene:'awards', scene_override:'awards', reveal:'winners', podium:SAMPLE_PODIUM};
+  if (studio.sample === 'holding') return {...base, screen:'holding'};
+  return base;
+}
+let liveState = null;
+if (STUDIO) addEventListener('message', event => {
+  if (event.source !== window.parent || event.origin !== location.origin || event.data?.type !== 'eventmarshal:design') return;
+  studio = event.data;
+  if (liveState) { D = studioState(liveState); draw(); }
+});
+
 let pollInFlight = false;
 async function poll() {
   if(profileStopped || pollInFlight)return;
@@ -325,6 +354,8 @@ async function poll() {
     const version = D.versions?.app;
     if (appVersion && version && version !== appVersion) { location.reload(); return; }
     appVersion ||= version;
+    liveState = D;
+    D = studioState(D);
     fetchedAt = Date.now();
     off = D.now * 1000 - fetchedAt;
     err = 0;
@@ -343,6 +374,7 @@ async function poll() {
   $('connection').hidden = !err;
   if (err) $('connection').textContent = D ? 'Connection lost. Showing the last update.' : 'Unable to connect. Retrying…';
   try { draw(); } catch (e) { console.error('draw failed: ' + (e.stack || e)); }
+  if (STUDIO && D && !studio) window.parent.postMessage({type:'eventmarshal:design-ready'}, location.origin);
 }
 
 // ── building blocks ──
@@ -361,6 +393,10 @@ function nowCard(withSteps) {
   return h;
 }
 function nextCard() { const P = D.program, n = P.items[P.index + 1]; return n ? '<span class="k">Up next</span><span class="t">' + esc(n.title) + '</span><span class="w">' + esc(n.time || '') + '</span>' : '<span class="k">Last step of the day</span>'; }
+function sectionArt(index, fallback) {
+  const theme = EM.liveTheme;
+  return theme ? theme.art(theme.section(D.design, D.program.items[index], index).icon, D.design?.graphics) : fallback;
+}
 function agendaRail({index, items}) {
   const edge = (item, count, label) => item ? '<div class="agenda-edge"><span>' + count + ' ' + label +
     '</span><span aria-hidden="true">' + esc(item.time || '') + ' ' + esc(item.title) + '</span></div>' : '';
@@ -477,10 +513,10 @@ function drawScene(sc) {
     put($('fl'), '<div class="ttl">Stage order</div><div class="fl">' + (F.pairs.length ? F.pairs.map((p, k) => '<div class="' + (active && k === F.current ? 'cur' : p.completed ? 'd' : '') + '"><i>' + (p.completed ? '✓' : k + 1) + '</i><span>' + esc(p.partner || 'Team ' + p.pair) + '<small>' + (NAMES ? esc(EM.members(p) || 'Team ' + p.pair) : 'Team ' + p.pair) + '</small></span></div>').join('') : '<p style="color:var(--mut)">To be announced.</p>') + '</div>');
   } else if (sc === 'awards') {
     const pod = D.podium || [];
-    put(R, pod.length ? '<div class="ttl" style="justify-content:center;font-size:5cqh">' + (D.reveal === 'winners' ? '🏆 Congratulations' : 'Top three') + '</div><div class="pod">' + [1, 2, 3].map(rk => pod.find(p => p.rank === rk)).filter(Boolean).map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + esc(p.partner) + '</div><div class="m">' + (NAMES ? esc(EM.members(p)) : 'Team ' + p.pair) + '</div></div>').join('') + '</div>' :
-      '<div class="hero"><div class="ic">🏆</div><h2>' + esc(a.title || 'Awards') + '</h2><p>The winners will be announced shortly.</p></div>');
+    put(R, pod.length ? '<div class="ttl" style="justify-content:center;font-size:5cqh">' + (D.reveal === 'winners' ? 'Congratulations' : 'Top three') + '</div><div class="pod">' + [1, 2, 3].map(rk => pod.find(p => p.rank === rk)).filter(Boolean).map(p => '<div class="r' + p.rank + '"><div class="n">' + p.rank + '</div><div class="p">' + esc(p.partner) + '</div><div class="m">' + (NAMES ? esc(EM.members(p)) : 'Team ' + p.pair) + '</div></div>').join('') + '</div>' :
+      '<div class="hero">' + (EM.liveTheme ? EM.liveTheme.art('awards', D.design?.graphics) : '<div class="ic">🏆</div>') + '<h2>' + esc(a.title || 'Awards') + '</h2><p>The winners will be announced shortly.</p></div>');
   } else {   // message
-    put(R, '<div class="hero"><div class="ic">' + (/lunch/i.test(a.title || '') ? '🍽️' : '👋') + '</div><h2>' + esc(a.title || '') + '</h2>' + (a.line ? '<p>' + esc(a.line) + '</p>' : (a.do && a.do[0] ? '<p>' + esc(a.do[0]) + '</p>' : '')) + '</div>');
+    put(R, '<div class="hero">' + sectionArt(P.index, '<div class="ic">' + (/lunch/i.test(a.title || '') ? '🍽️' : '👋') + '</div>') + '<h2>' + esc(a.title || '') + '</h2>' + (a.line ? '<p>' + esc(a.line) + '</p>' : (a.do && a.do[0] ? '<p>' + esc(a.do[0]) + '</p>' : '')) + '</div>');
   }
   if (sc !== 'scores' && els && Object.keys(els).length) els = {};
 }
@@ -558,9 +594,19 @@ function drawHold() {
   }
   if (state === 'holding') {
     const line = D.program?.announce || 'We will be back shortly';
-    put(hold, '<div><p class="hold-event">' + esc(D.event) + '</p><p class="hold-line">' + esc(line) + '</p></div>');
+    put(hold, '<div>' + (D.logo ? eventMark() : '<p class="hold-event">' + esc(D.event) + '</p>') + '<p class="hold-line">' + esc(line) + '</p></div>');
   } else if (state === 'blank') put(hold, '');
   return Boolean(state);
+}
+
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function applyDesign() {
+  if (!EM.liveTheme || !D.design) return;
+  EM.liveTheme.apply(D.design, {backdrop:$('live-backdrop'), reduced:reducedMotion()});
+  document.body.classList.add('themed');
+}
+function eventMark() {
+  return D.logo ? '<img class="event-logo" data-plate="' + esc(D.logo.plate) + '" src="' + esc(D.logo.url) + '" alt="' + esc(D.event) + '">' : esc(D.event);
 }
 
 function draw() {
@@ -571,6 +617,7 @@ function draw() {
     document.body.classList.remove('programme-layout', 'has-standings', 'with-media');
     return;
   }
+  applyDesign();
   if (drawHold()) return;
   const current = roomScene();
   const audience = current === 'audience';
@@ -579,17 +626,17 @@ function draw() {
   const programmeCard = current === 'info' || Boolean(question);
   const board = $('quiz-leaderboard');
   const hasStandings = Array.isArray(D.quiz_leaderboard) && D.quiz_leaderboard.length > 0;
-  const useHall = Boolean(hall) && !programmeCard;
+  const useHall = Boolean(hall) && landscape.matches && !question;
   questionBlock.hidden = !question;
-  document.body.classList.toggle('programme-layout', programmeCard);
-  document.body.classList.toggle('has-standings', programmeCard && hasStandings);
+  document.body.classList.toggle('programme-layout', programmeCard && !useHall);
+  document.body.classList.toggle('has-standings', programmeCard && !useHall && hasStandings);
   document.body.classList.toggle('with-media', Boolean(question) || registration);
   document.body.classList.toggle('hall-enabled', useHall);
   if (useHall) {
     try {
       hall.show({data:D, scene:current, now:nowSec(), elapsed:(displayTime()-fetchedAt)/1000, stale:!!err,
         top:Math.min(TOP,5), page, rotate:ROT > 0, names:NAMES,
-        reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,
+        reduced:reducedMotion() || D.design?.motion === false,
         header:Q.get('embed') !== '1' && Q.get('hdr') !== '0', dir:document.documentElement.dir,
         onFailure:usePlainDisplay});
       $('connection').dataset.rendered = 'true';
@@ -601,7 +648,7 @@ function draw() {
   }
   $('hall-display').hidden = true;
   delete $('connection').dataset.rendered;
-  $('ev').textContent = D.event;
+  put($('ev'), eventMark());
   $('eventmarshal-rehearsal').hidden = !D.rehearsal;
   $('live').textContent = err ? 'RECONNECTING' : 'CONNECTED'; $('live').style.opacity = err ? .6 : 1;
   const d = new Date(nowSec() * 1000); $('clock').textContent = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});

@@ -62,6 +62,7 @@
 <script src="/static/accounts.js"></script>
 <script src="/static/agenda.js"></script>
 <script src="/static/event-basics.js"></script>
+<script src="/static/event-logo.js"></script>
 <script src="/static/signup-admin.js"></script>
 <script src="/static/engagement-settings.js"></script>
 <script>
@@ -263,7 +264,9 @@ function vEvent() {
     $('main').textContent = 'Return to your Admin profile to change the event.';
     return;
   }
-  return EM.eventBasics.mount($('main'), {get, post, onSaved: () => { EM.nav?.render?.(); }});
+  const basics = document.createElement('div'), logo = document.createElement('div');
+  $('main').replaceChildren(basics, logo);
+  return Promise.all([EM.eventBasics.mount(basics, {get, post, onSaved: () => { EM.nav?.render?.(); }}), EM.eventLogo?.mount(logo, {get, post})]);
 }
 
 function vAgenda() {

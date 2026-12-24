@@ -1,0 +1,71 @@
+/* Room screen theme layer: type, backdrop, graphics and the event logo.
+   Colours come from live-theme.js as --bg1, --glass, --c1 and friends. */
+@font-face { font-family:"EM Grotesk"; src:url(/static/fonts/bricolage-grotesque.woff2) format("woff2"); font-weight:200 800; font-display:swap; }
+@font-face { font-family:"EM Serif"; src:url(/static/fonts/dm-serif-display.woff2) format("woff2"); font-weight:400; font-display:swap; }
+@font-face { font-family:"EM Condensed"; src:url(/static/fonts/barlow-condensed.woff2) format("woff2"); font-weight:700; font-display:swap; }
+@font-face { font-family:"EM Rounded"; src:url(/static/fonts/fredoka.woff2) format("woff2"); font-weight:300 700; font-display:swap; }
+
+:root { --font-head:system-ui,sans-serif; --head-weight:700; --head-track:-.035em; --head-scale:1; --round:22px; --logo-scale:1; --on1:#0a0a0c; }
+
+/* ── backdrop ── */
+#live-backdrop { position:fixed; inset:0; z-index:0; overflow:hidden; background:var(--bg1); pointer-events:none; }
+#live-backdrop > * { position:absolute; inset:0; width:100%; height:100%; }
+.lt-glow { border-radius:50%; will-change:transform; }
+.lt-glow.a { inset:-45% -20% auto auto !important; width:85vw !important; height:85vw !important; background:radial-gradient(closest-side,color-mix(in srgb,var(--c1) 30%,transparent),transparent); }
+.lt-glow.b { inset:auto auto -60% -25% !important; width:80vw !important; height:80vw !important; background:radial-gradient(closest-side,color-mix(in srgb,var(--c2) 22%,transparent),transparent); }
+.lt-glow.c { inset:20% auto auto 30% !important; width:50vw !important; height:50vw !important; background:radial-gradient(closest-side,color-mix(in srgb,var(--c4) 11%,transparent),transparent); }
+.lt-beam { background:conic-gradient(from 197deg at 74% -12%,transparent 0deg,color-mix(in srgb,var(--c1) 17%,transparent) 9deg,color-mix(in srgb,var(--c1) 17%,transparent) 25deg,transparent 34deg); }
+.lt-floor { background:radial-gradient(50% 13% at 74% 99%,color-mix(in srgb,var(--c2) 34%,transparent),transparent); }
+.lt-horizon { background:linear-gradient(transparent 38%,color-mix(in srgb,var(--c2) 24%,transparent) 66.5%,transparent 66.8%),radial-gradient(60% 50% at 50% 66%,color-mix(in srgb,var(--c1) 22%,transparent),transparent); }
+
+/* ── graphics ── */
+.lt-art { display:block; }
+.lt-art svg { display:block; width:100%; height:auto; overflow:visible; }
+.lt-art-mark { color:var(--c1); }
+.lt-art-mark svg { stroke-width:1.1; }
+.lt-mark { width:1.15em; height:1.15em; flex:none; display:inline-block; vertical-align:-.2em; }
+
+/* ── event logo ── */
+.event-logo { display:block; width:auto; max-width:100%; object-fit:contain; object-position:left center; }
+.event-logo[data-plate="light"] { background:#fff; border-radius:min(var(--round,12px),.7em); padding:.35em .55em; }
+
+@media (prefers-reduced-motion:no-preference) {
+  [data-motion="on"] .lt-glow.a { animation:lt-roam 46s ease-in-out infinite alternate; }
+  [data-motion="on"] .lt-glow.b { animation:lt-roam 58s ease-in-out infinite alternate-reverse; }
+  [data-motion="on"] .lt-drift { animation:lt-sway 40s ease-in-out infinite alternate; }
+  [data-motion="on"] .lt-lift { animation:lt-lift 7s ease-in-out infinite alternate; }
+  [data-motion="on"] .lt-steam { animation:lt-steam 4s ease-in-out infinite alternate; }
+  [data-motion="on"] .lt-flame { animation:lt-flame .5s ease-in-out infinite alternate; transform-origin:200px 270px; }
+}
+@keyframes lt-roam { to { transform:translate(-9%,7%) scale(1.09); } }
+@keyframes lt-sway { from { transform:translateX(-2%) scale(1.06); } to { transform:translateX(2%) scale(1.06); } }
+@keyframes lt-lift { from { transform:translateY(5px); } to { transform:translateY(-7px); } }
+@keyframes lt-steam { from { transform:translateY(5px); opacity:.55; } to { transform:translateY(-4px); opacity:1; } }
+@keyframes lt-flame { from { transform:scaleY(.88); } to { transform:scaleY(1.05); } }
+
+/* ── plain renderer: phones, portrait screens and shared questions ── */
+body.themed { background:var(--bg1); }
+body.themed::before { display:none; }
+body.themed #display { position:relative; z-index:1; }
+body.themed #display, body.themed.programme-layout #display { background:none; }
+body.themed #eventmarshal-nav { z-index:60; }
+.themed :is(#now h2,#stage h2,.hero h2,#room-question h2,#top h1,.hold-event,.pod .p,.ttl) { font-family:var(--font-head); font-weight:var(--head-weight); letter-spacing:var(--head-track); }
+.themed :is(.card,#room-stage,#ann,#room-question,.agenda-window li) { border-radius:var(--round); }
+.themed #now h2 { background:none; color:var(--ink); }
+.themed #todo li i { background:var(--c1); color:var(--on1); }
+.themed #ann { background:var(--c3); color:#160b00; }
+.themed #cd .t { background:none; color:var(--c1); }
+.themed #cd.over .t { background:none; color:var(--c3); }
+.themed :is(#tbar .track i,#pbar i,#tl .now i) { background:var(--c1); box-shadow:none; }
+.themed .programme-layout #room-stage::before, .themed.programme-layout #room-stage::before { display:none; }
+.themed.programme-layout :is(#room-stage,#today,#quiz-leaderboard) { background:var(--glass); border-color:var(--line); }
+.themed .hero .lt-art { width:min(30cqh,60vw); margin:0 auto 1.5cqh; }
+.themed .hero .lt-art-mark { width:min(18cqh,40vw); }
+#ev .event-logo { height:calc(5.4cqh * var(--logo-scale)); max-width:34vw; }
+.agenda-window time + span .lt-mark { color:var(--mut); margin-inline-end:.35em; }
+@media (max-aspect-ratio:1/1) { #ev .event-logo { height:calc(2.6rem * var(--logo-scale)); max-width:55vw; } }
+
+/* ── holding screen ── */
+.themed #screen-hold.holding { background:var(--bg1); }
+#screen-hold .event-logo { max-height:34vh; max-width:52vw; margin:0 auto 5vh; font-size:3vh; }
+#screen-hold .hold-line { color:var(--mut); }

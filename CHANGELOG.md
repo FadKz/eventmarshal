@@ -8,6 +8,15 @@
   /register already shows publicly, and can show the typed password. Invite, QR and
   registration pages are one centered card, and a link that no longer works says so and
   offers sign-in.
+- Screen design (docs/SCREEN-DESIGN.md): the room screen has eight templates, editable
+  colours, type, backdrops and motion, and an illustrated graphic and layout for every
+  agenda section. Organizers preview the real screen, keep a draft and publish it, and can
+  undo the last publish. "Design it for me" proposes a whole look, using a model when
+  `EVENTMARSHAL_DESIGN_AI_ENABLED=1` and a gateway is configured. Agents can read the design
+  with `display.design` and leave a draft with `display.design_draft`, never publish.
+- Event logo: Admin uploads it in Event basics and it replaces the EventMarshal mark on every
+  page and on the room screen. Without a logo the room screen shows the event name.
+- The room screen no longer shows an empty quiz leaderboard.
 - Go Live no longer removes people who registered themselves in Live unless an Admin
   chooses to. While there are any, the preview is blocked until the Admin ticks "Discard"
   (after downloading the registrations); the choice is part of the confirmed plan and audit.
