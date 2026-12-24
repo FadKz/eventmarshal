@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The participant phone's My event and More screens are grouped lists with colored icon
+  tiles, desk notes carry the megaphone tile, and the agenda uses neutral times with a blue
+  current row, matching the approved mockup.
 - The participant app's tabs are now Today, Agenda, My event and More. My event holds
   the cards for what this event uses: My pitch and Customer nominations when Judging
   is on, My results when Judging or the quiz is on, and Guides & references. More
